@@ -9,7 +9,7 @@ A link can still work after a change and send readers to the wrong instructions.
 | See what a proposed change introduces | `python review_docs.py before/ after/` |
 | Inspect section moves in one guide | `python compare_sections.py old.md new.md` |
 
-This independent project includes [instructions for Codex](AGENTS.md), a [pull request template](.github/pull_request_template.md) and [a comparison on 22 public READMEs](research/READMES.md).
+[Read the findings](research/RESULTS.md) or [inspect the 22 public README comparisons](research/READMES.md). This independent project includes [instructions for Codex](AGENTS.md) and a [pull request template](.github/pull_request_template.md).
 
 ## Try it
 

@@ -1,5 +1,7 @@
 # When does a link disappear?
 
+[Start with the findings across studies](RESULTS.md). This page covers the original experiments on inline and reference links.
+
 Both versions extracted the same ordered destinations as a reference parser on three real READMEs. Moving one piece of text exposed a bug that all three files missed.
 
 ~~~md
