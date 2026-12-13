@@ -1,6 +1,7 @@
 """Check inline and reference Markdown links within a local directory."""
 import argparse
 import html
+import json
 import os
 import re
 import string
@@ -8,6 +9,7 @@ import sys
 from bisect import bisect_right
 from itertools import groupby
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import unquote, urlsplit
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -303,43 +305,77 @@ def problem(root, source, target):
     return None
 
 
-def check(root):
+class Finding(NamedTuple):
+    source: str
+    line: int | None
+    reason: str
+    target: str | None
+
+    def message(self):
+        if self.line is None:
+            return f"{self.source}: {self.reason}"
+        return f"{self.source}:{self.line}: {self.reason}: {self.target}"
+
+
+def scan(root):
+    """Return a deterministic file count and structured findings."""
     root = root.resolve()
     count = 0
-    errors = []
+    findings = []
 
     def unreadable(error):
-        errors.append(str(error))
+        folder = Path(error.filename) if error.filename else root
+        location = folder.relative_to(root).as_posix() if folder.is_relative_to(root) else "."
+        findings.append(Finding(location, None, "unreadable directory", None))
 
     for folder, dirs, files in os.walk(root, onerror=unreadable):
         dirs[:] = sorted(set(dirs) - IGNORE)
         for name in sorted(files):
             source = Path(folder) / name
-            if source.suffix.lower() != ".md" or source.is_symlink():
+            if source.suffix.lower() != ".md" or source.is_symlink() or not source.is_file():
                 continue
             count += 1
+            location = source.relative_to(root).as_posix()
             try:
-                with source.open(encoding="utf-8") as lines:
+                with source.open(encoding="utf-8-sig") as lines:
                     for number, target in targets(lines):
                         error = problem(root, source, target)
                         if error:
-                            errors.append(f"{source.relative_to(root)}:{number}: {error}: {target}")
-            except (OSError, UnicodeError) as exc:
-                errors.append(f"{source.relative_to(root)}: {exc}")
-    return count, errors
+                            findings.append(Finding(location, number, error, target))
+            except UnicodeError:
+                findings.append(Finding(location, None, "invalid UTF-8", None))
+            except OSError:
+                findings.append(Finding(location, None, "unreadable file", None))
+    return count, findings
+
+
+def check(root):
+    """Keep the original Python interface for callers that expect strings."""
+    count, findings = scan(root)
+    return count, [item.message() for item in findings]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, nargs="?", default=Path.cwd())
+    parser.add_argument("--format", choices=("text", "json"), default="text",
+                        help="write a human-readable summary or a JSON report")
+    parser.add_argument("--fail-empty", action="store_true",
+                        help="return status 1 if no Markdown files were found")
     args = parser.parse_args()
     if not args.folder.is_dir():
         parser.error("expected a directory")
-    count, errors = check(args.folder)
-    for error in errors:
-        print(error, file=sys.stderr)
-    print(f"Markdown files: {count}. Problems: {len(errors)}.")
-    return int(bool(errors))
+    count, findings = scan(args.folder)
+    if not count and args.fail_empty:
+        findings.append(Finding(".", None, "no Markdown files", None))
+    if args.format == "json":
+        print(json.dumps({"schema_version": 1, "files": count, "problems": len(findings),
+                          "findings": [item._asdict() for item in findings]}))
+    else:
+        for item in findings:
+            print(item.message(), file=sys.stderr)
+        print(f"Markdown files: {count}. Problems: {len(findings)}.")
+    return int(bool(findings))
 
 
 if __name__ == "__main__":

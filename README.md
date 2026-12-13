@@ -23,9 +23,30 @@ docs/guide.md:2: missing: fig.png
 
 Fix the path or restore the image, then rerun the command. Exit codes are 0 for a clean scan, 1 for reported problems and 2 for invalid arguments. Check the file count to confirm the scan covered your docs.
 
+## Use in an automated check
+
+~~~sh
+python check_links.py . --format json --fail-empty
+~~~
+
+The JSON format writes one object to standard output. The example below shows a project with one broken image. A scan with no Markdown files fails only if you pass `--fail-empty`. Invalid arguments still return status 2 and write usage information to standard error.
+
+~~~json
+{
+  "schema_version": 1,
+  "files": 2,
+  "problems": 1,
+  "findings": [
+    {"source": "docs/guide.md", "line": 2, "reason": "missing", "target": "fig.png"}
+  ]
+}
+~~~
+
+Paths are relative to the scanned directory, using forward slashes. Lines start at one. File and folder errors have null line and target fields. The count includes Markdown files with invalid UTF-8. The report contains original link destinations, so review it before posting it publicly.
+
 ## What it checks
 
-The [checker](check_links.py) scans UTF-8 Markdown files ending in .md. It checks inline and reference-style links and images relative to their page. A leading slash starts at the scanned folder. Paths outside that folder are flagged. External URLs and heading anchors are skipped. No network requests are made.
+The [checker](check_links.py) scans UTF-8 Markdown files ending in .md. It checks inline and reference-style links and images relative to their page. A leading slash starts at the scanned folder. Paths outside that folder are flagged. External URLs and heading anchors are skipped. No network requests are made. The scan skips symlinked documents, symlinked directories, `.git`, `.venv`, `node_modules` and `__pycache__`.
 
 The checker reads each paragraph as a unit. Labels, code spans and link titles can cross a line break. It reports the opening line of each link. A linked image checks both files, with the outer link first. For example, the following markup checks both the guide and its thumbnail.
 
