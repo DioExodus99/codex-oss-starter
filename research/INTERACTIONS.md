@@ -60,3 +60,25 @@ The first paragraph checker, commit `243e0680`, missed the first use of the seco
 ~~~
 
 The checker now looks ahead without discarding either line on a failed definition. Two regression tests check for the label becoming a link again at a blank line and at end of input. A separate test checks that a thematic break cannot be consumed as a destination.
+
+## Recorded runs
+
+These numbers are paired draws, not counts of distinct documents. The random generator reuses the same grammatical forms. Both checkers ran against the same reference implementation. Some errors change only order or include an empty target.
+
+1. [Starting snapshot](contexts-start.json). The starting checker passed 2,949,120 of 7,864,320 pairs. Nine families always passed. The other fifteen failed throughout this grid. The family split tells us much more than the total because it identifies 15 specific conditions to examine.
+2. [Composition pilot](join-pilot.json). The paragraph checker passed all 442,368 checks of the two isolated fragments, yet missed a path occurrence on 60 joins. Of those errors, 47 were regressions against the initial version and 13 were shared. The reference changed its interpretation at 76,092 joins. These are separate quantities. Most changes in meaning were handled correctly.
+
+The pilot used the same 24 families, with each ordered family pairing sampled 192 times per separator. Its failure cases motivated the lookahead fix. To reproduce the historical runs in a full checkout with the environment above, run from the root.
+
+~~~sh
+work=$(mktemp -d)
+mkdir -p "$work/run/research"
+cp research/interactions.py research/composition.py research/benchmark.py "$work/run/research/"
+git show 75d3b8b9ed2b9f3646b54e0fae52e99c2413b0da:check_links.py > "$work/base.py"
+cp "$work/base.py" "$work/run/check_links.py"
+python "$work/run/research/interactions.py" "$work/base.py" "$work/start.json" --rounds 80 --pairs 4096
+diff research/contexts-start.json "$work/start.json"
+git show 243e068060c2029a52a4da26fcfc5dc8091fe615:check_links.py > "$work/run/check_links.py"
+python "$work/run/research/composition.py" "$work/base.py" "$work/pilot.json" --first 100 --rounds 12 --per-cell 16
+diff research/join-pilot.json "$work/pilot.json"
+~~~

@@ -33,3 +33,17 @@ python research/spec_audit.py "$work/spec.txt" --verbose
 ~~~
 
 The specification provided an external check after the synthetic trials. Once we inspect mismatches and adapt the checker, further scores on this same file are regression results. No score here establishes broad compatibility, adoption or user impact.
+
+## Test the boundary between examples
+
+[The pair audit](spec_pairs.py) strips a single final newline from each published Markdown example and concatenates each ordered pair, including self-pairs, four ways. One experiment uses no delimiter, one adds a space, one adds a newline, and one adds a blank line. With 652² pairs per setting, this yields 1,700,416 joined documents.
+
+There is no published answer key for the concatenations. We compare against the HTML rendered by markdown-it-py 3.0.0 in CommonMark mode. Treat disagreements as candidates for investigation. A changed path count is a difference between the reference result for the whole document and the sum of its fragment counts. A join-only error requires the checker to agree with the reference for each fragment individually and disagree for the combined text. The output stores case numbers and totals, so cases can be recovered without copying the source into this repository.
+
+To rerun using the pinned source and working folder from above, install markdown-it-py 3.0.0 in an isolated Python 3.13 environment.
+
+~~~sh
+cp research/spec_pairs.py "$work/research/"
+git show 8a3c797cb4516e1d30d871281bc24a065c9c1a0c:check_links.py > "$work/check_links.py"
+python "$work/research/spec_pairs.py" "$work/spec.txt" "$work/joins.json"
+~~~
