@@ -1,0 +1,113 @@
+"""Check historical measurements and experiment designs without running the grids."""
+from collections import Counter
+import json
+from math import factorial
+from pathlib import Path
+import unittest
+
+
+DATA = Path(__file__).resolve().with_name("research")
+SEAMS = {"adjacent", "space", "newline", "blank"}
+
+
+def read(name):
+    return json.loads((DATA / (name + ".json")).read_text(encoding="utf-8"))
+
+
+class EvidenceTests(unittest.TestCase):
+    def test_inline_grid(self):
+        for name in ("before", "after"):
+            rows = read(name)
+            self.assertEqual(len(rows), 16)
+            for row in rows.values():
+                self.assertEqual(sum(row.values()), 131072)
+
+    def test_specification(self):
+        for name in ("spec-baseline", "spec-paragraph", "spec-multiline"):
+            report = read(name)
+            row = report["counts"]
+            self.assertEqual(row["examples"], 652)
+            self.assertEqual(row["with_local_path"], 121)
+            self.assertEqual(row["expected_paths"], 130)
+            self.assertEqual(row["matched_paths"] + row["missing_paths"], 130)
+            self.assertEqual(row["exact"] + len(report["mismatches"]), 652)
+
+    def test_transition_chain(self):
+        start = read("spec-pairs-second")
+        previous = start["checker"]
+        errors = {k: v["counts"]["errors"] for k, v in start["scores"].items()}
+        transitions = (("spec-transitions", "review-list"), ("changes2", "review2"),
+                       ("changes3", "review3"), ("changes4", None), ("changes5", "review5"))
+        for name, audit in transitions:
+            report = read(name)
+            self.assertEqual(report["old"], previous)
+            previous = report["new"]
+            self.assertEqual(set(report["scores"]), SEAMS)
+            for seam, data in report["scores"].items():
+                row = Counter(data["counts"])
+                self.assertEqual(sum(row[k] for k in ("both", "neither", "fixed", "regression")),
+                                 652 * 652)
+                self.assertEqual(row["neither"] + row["fixed"], errors[seam])
+                errors[seam] = row["neither"] + row["regression"]
+            if audit:
+                review = read(audit)
+                self.assertEqual(previous, review["checker"])
+                self.assertEqual({k: sum(v["counts"].values()) for k, v in review["scores"].items()},
+                                 errors)
+
+    def test_placement_partitions(self):
+        for name in ("first", "second", "context", "nested"):
+            path = DATA / ("placement-" + name + ".json")
+            with self.subTest(path=path.name):
+                report = read(path.stem)
+                self.assertEqual((report["start"], report["stop"]), (1, 652))
+                self.assertEqual(report["trials"], 652 * 8 * 12 * 4 * 2 * 4 * 4)
+                totals = Counter(report["totals"])
+                changed = totals.pop("changed")
+                self.assertLessEqual(changed, report["trials"])
+                self.assertEqual(sum(totals.values()), report["trials"])
+                self.assertEqual(len(report["breakdown"]), 6)
+                for groups in report["breakdown"].values():
+                    combined = Counter()
+                    for row in groups.values():
+                        self.assertEqual(sum(row.values()) * len(groups), report["trials"])
+                        combined.update(row)
+                    self.assertEqual(combined, totals)
+
+    def test_orderings(self):
+        sizes = read("order-results")["by_size"]
+        self.assertEqual(set(map(int, sizes)), set(range(2, 11)))
+        for key, conditions in sizes.items():
+            n = int(key)
+            self.assertEqual(len(conditions), 6)
+            for mode, row in conditions.items():
+                self.assertEqual(row["versions"], factorial(n))
+                self.assertEqual(row["moved"], 0 if mode == "unique" else (n-1)*factorial(n))
+                self.assertEqual(row["moved"], row["detected"] + row["missed"])
+
+    def test_folder_matrix(self):
+        report = read("review-results")
+        n = report["size"]
+        self.assertEqual(report["batches"], 5 * 4 * 6)
+        self.assertEqual(len(report["scores"]), 6)
+        for row in report["scores"].values():
+            self.assertEqual(row["reviews"], 5 * 4 * factorial(n) * (2**n - 1))
+            self.assertLessEqual(row["exact_policy"], row["reviews"])
+
+    def test_link_repairs(self):
+        for name in ("repair-pilot", "repair-pilot-after"):
+            report = read(name)
+            n = report["size"]
+            self.assertEqual(len(report["scores"]), 4 * 3)
+            for row in report["scores"].values():
+                self.assertEqual(row["reviews"], factorial(n) * (3**n - 1))
+                # Per moved subject, one stale choice and one repair choice.
+                # Each of the remaining subjects has three independent states.
+                self.assertEqual(row["stale"], (n - 1) * factorial(n) * 3**(n - 1))
+                self.assertEqual(row["stale"], row["repaired"])
+                self.assertEqual(row["stale"], row["correct"] + row["missed"])
+                self.assertLessEqual(row["clean_with_alert"], row["false"])
+
+
+if __name__ == "__main__":
+    unittest.main()
