@@ -134,3 +134,19 @@ Switching two names deliberately separates a reader's intended subject from the 
 ~~~sh
 python research/identity_test.py names.json --maximum 6
 ~~~
+
+## Replay after recognizing repairs
+
+[The 446,400-review replay](review-replay.json) reproduced every count and all policy decisions after the change to [recognize repaired links](REPAIRS.md). The original folder matrix does not include coordinated link fixes, so the separate repair study is essential to observe that improvement.
+
+~~~sh
+work=$(mktemp -d)
+mkdir "$work/research"
+rev=7e7ca093c61e0e68b44dbd9a3a7124adcb70d4b5
+for file in check_links.py compare_sections.py review_docs.py research/review_matrix.py
+do
+  git show "$rev:$file" > "$work/$file"
+done
+python "$work/research/review_matrix.py" "$work/replay.json" --size 5
+diff research/review-replay.json "$work/replay.json"
+~~~

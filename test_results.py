@@ -74,6 +74,22 @@ class EvidenceTests(unittest.TestCase):
                         combined.update(row)
                     self.assertEqual(combined, totals)
 
+    def test_media_controls(self):
+        original = read("placement-raw")
+        review = read("placement-review")
+        media = read("media")
+        for field in ("signature", "checker"):
+            self.assertEqual(original[field], review[field])
+            self.assertEqual(review[field], media[field])
+        self.assertEqual(review["outcomes"], media["outcomes"])
+        n = original["totals"]["extra"] + original["totals"]["missing"]
+        for counts in media["results"].values():
+            self.assertEqual(sum(counts.values()), n)
+        self.assertEqual(media["results"]["original"]["checker_only_differs"],
+                         review["counts"]["renderers_agree"])
+        self.assertEqual(sum(media["remaining_by_example"].values()),
+                         media["results"]["including_embed"]["checker_only_differs"])
+
     def test_orderings(self):
         sizes = read("order-results")["by_size"]
         self.assertEqual(set(map(int, sizes)), set(range(2, 11)))
@@ -88,6 +104,7 @@ class EvidenceTests(unittest.TestCase):
     def test_folder_matrix(self):
         report = read("review-results")
         n = report["size"]
+        self.assertEqual(report["scores"], read("review-replay")["scores"])
         self.assertEqual(report["batches"], 5 * 4 * 6)
         self.assertEqual(len(report["scores"]), 6)
         for row in report["scores"].values():

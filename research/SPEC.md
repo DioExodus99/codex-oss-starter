@@ -204,3 +204,21 @@ diff research/placement-review.json "$work/placement-review.json"
 cp research/media_test.py "$work/research/"
 python "$work/research/media_test.py" "$work/spec.txt" research/placement-review.json "$work/media.json"
 ~~~
+
+## The paired media result
+
+[Both controls](media.json) produced identical path-presence decisions on **every one of the 5,664 selected cases**. The checker and markdown-it-py kept their decisions throughout. Pandoc's recorded decision changed in 592 cases under either control.
+
+| Measurement | Pandoc matches the checker | Both renderers differ from the checker |
+| --- | ---: | ---: |
+| Count links and images on original input | 5,008 | 656 |
+| Include embedded files on original input | 5,568 | 96 |
+| Use a PNG probe and count links and images | 5,568 | 96 |
+
+The net decline of 560 hides two changes. Of the original 656 candidates, 576 dropped out and 80 remained. Another 16 entered the review queue when the metric counted an embedded resource that had been omitted. All 96 remaining cases missed a link after [example 218](https://spec.commonmark.org/0.31.2/#example-218). They share one document boundary repeated across two quote forms, two indentation styles, four paths and six probe styles.
+
+The original HTML metric was consistent with its stated scope. Treating that score as a measure of every retained file would have misdirected the investigation. Always inspect the actual output element when renderers appear to disagree about a resource.
+
+~~~sh
+diff research/media.json "$work/media.json"
+~~~

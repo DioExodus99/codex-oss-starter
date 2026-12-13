@@ -1,0 +1,50 @@
+{
+  "checker": "63a2d878d15a19c60534a01d5d9b645cb6a263270a10790b42f83c7903e1d4a8",
+  "signature": "23d617b7b52122432c8561067c45916a9ca2dd46019c248c56c97930dfe4295b",
+  "outcomes": "c005d14749b67f02248a9c21e1ad2ab34e29577218d665390abda2e98c8df636",
+  "results": {
+    "original": {
+      "only_markdown_it_differs": 5008,
+      "checker_only_differs": 656
+    },
+    "including_embed": {
+      "only_markdown_it_differs": 5568,
+      "checker_only_differs": 96
+    },
+    "png": {
+      "only_markdown_it_differs": 5568,
+      "checker_only_differs": 96
+    }
+  },
+  "changes": {
+    "checker_png": 0,
+    "markdown_it_png": 0,
+    "pandoc_png": 592,
+    "markdown_it_embed": 0,
+    "pandoc_embed": 592,
+    "png_vs_broader_metric": 0
+  },
+  "remaining_by_example": {
+    "218": 96
+  },
+  "samples": {
+    "missing/quote": [
+      218,
+      "link",
+      "quote",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "missing/nested_quote": [
+      218,
+      "link",
+      "nested_quote",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ]
+  }
+}
