@@ -1,0 +1,102 @@
+{
+  "pandoc": "pandoc 3.1.11.1",
+  "checker": "9f07f092fad053052c094243b4ee207baab8ad63eb50f77dd8d1edf8d14d858f",
+  "solo_errors": {
+    "checker": [],
+    "markdown_it": [],
+    "pandoc": []
+  },
+  "scores": {
+    "adjacent": {
+      "counts": {
+        "all_agree": 5211,
+        "only_markdown_it_differs": 4,
+        "only_pandoc_differs": 1
+      },
+      "with_path": {
+        "all_agree": 1310,
+        "only_markdown_it_differs": 4,
+        "only_pandoc_differs": 1
+      },
+      "examples": {
+        "only_markdown_it_differs": [
+          [
+            206,
+            517
+          ],
+          [
+            547,
+            591
+          ],
+          [
+            564,
+            342
+          ],
+          [
+            566,
+            634
+          ]
+        ],
+        "only_pandoc_differs": [
+          [
+            582,
+            612
+          ]
+        ]
+      },
+      "sha256": "01009b9ee8c9fac8b9464e4099074d40a544989347eb46f82c3f68aa7a67a87e"
+    },
+    "space": {
+      "counts": {
+        "all_agree": 5216
+      },
+      "with_path": {
+        "all_agree": 1265
+      },
+      "examples": {},
+      "sha256": "634a6399613fc3b521aeb1b619be0ea762890dc5b45e6d0130a5b23a88e6c690"
+    },
+    "newline": {
+      "counts": {
+        "all_agree": 5215,
+        "only_markdown_it_differs": 1
+      },
+      "with_path": {
+        "all_agree": 1624,
+        "only_markdown_it_differs": 1
+      },
+      "examples": {
+        "only_markdown_it_differs": [
+          [
+            563,
+            547
+          ]
+        ]
+      },
+      "sha256": "d34b61d8958fce807c8d23b5688f314203b86756f6f73b7ddcff11e3597cac13"
+    },
+    "blank": {
+      "counts": {
+        "all_agree": 5214,
+        "only_markdown_it_differs": 2
+      },
+      "with_path": {
+        "all_agree": 1774,
+        "only_markdown_it_differs": 2
+      },
+      "examples": {
+        "only_markdown_it_differs": [
+          [
+            198,
+            547
+          ],
+          [
+            567,
+            547
+          ]
+        ]
+      },
+      "sha256": "98757e9fc30de6f5b048b08f03ac35656afdeefde17da5155f060112d2d4c448"
+    }
+  }
+}

@@ -82,7 +82,7 @@ It handles balanced parentheses, common fences and a destination starting on the
 [guide]: CONTRIBUTING.md
 ~~~
 
-The first definition wins, including an explicitly empty destination such as `[guide]: <>`. Reports point to each use, so an unused definition produces no warning. The checker buffers one document at a time. It accounts for tabs in indentation and skips fenced examples inside common lists and block quotes. It also checks local destinations in HTML anchors and images, such as `<img src="thumb.png">`. Markdown-looking text inside HTML attributes does not create a link. Reference lookahead is capped at 32 lines per definition. Complex nesting and arbitrary HTML have limited support. For instance, this reference can put its path on a separate line.
+The first definition wins, including an explicitly empty destination such as `[guide]: <>`. Reports point to each use, so an unused definition produces no warning. The checker buffers one document at a time. It accounts for tabs in indentation and skips fenced examples inside common lists and block quotes. It treats separate raw HTML blocks independently, so a malformed tag in one block cannot swallow a link in the next. It also checks local destinations in HTML anchors and images, such as `<img src="thumb.png">`. Markdown-looking text inside HTML attributes does not create a link. Reference lookahead is capped at 32 lines per definition. Complex nesting and arbitrary HTML have limited support. For instance, this reference can put its path on a separate line.
 
 ~~~md
 See [instructions][guide].

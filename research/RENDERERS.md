@@ -60,3 +60,11 @@ python "$work/research/renderer_review.py" "$work/spec.txt" "$work/review2.json"
 diff research/changes2.json "$work/changes2.json"
 diff research/review2.json "$work/review2.json"
 ~~~
+
+## Outcome-independent sample results
+
+The [sampled comparisons](renderer-sample.json) use the definition revision, `0e0e04ac`. All three implementations matched the expected local path counts on all 652 individual examples. In the 20,864 sampled joins, all three agreed on 20,856. Only markdown-it-py differed in seven. Only Pandoc differed in one. The checker did not disagree with a consensus in this sample. Of the 5,981 joins where at least one renderer found a local path, the three agreed on 5,973.
+
+This sample contained none of the 70 disagreements with both renderers found by the exhaustive review of that revision. Sampling alone can hide rare failures even with more than twenty thousand trials. The sample was designed after exploring the full grid. It is a diagnostic comparison, not blind validation on new projects.
+
+Compare the output of the sample command above using `diff research/renderer-sample.json "$work/sample.json"`.

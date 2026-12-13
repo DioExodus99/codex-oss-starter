@@ -353,6 +353,22 @@ class ParserTests(unittest.TestCase):
     def test_empty_marker_uses_default_width(self):
         self.assertEqual(self.extract("-   \n  x\n\n    [a](real)"), [(4, "real")])
 
+    def test_html_dedent_in_nested_list(self):
+        doc = "- outer\n  - inner\n    - deep\n    <details>\n    [x](hidden)\n    </details>"
+        self.assertEqual(self.extract(doc), [])
+
+    def test_fence_dedent_in_nested_list(self):
+        doc = "- outer\n  - inner\n    - deep\n    - ~~~\n      [x](hidden)\n      ~~~"
+        self.assertEqual(self.extract(doc), [])
+
+    def test_raw_parser_resets_across_blocks(self):
+        doc = '<div id="unfinished"\n*hello*\n\n- <img src="image.png">'
+        self.assertEqual(self.extract(doc), [(4, "image.png")])
+
+    def test_raw_anchor_after_incomplete_block(self):
+        doc = '<div id="unfinished"\n*hello*\n\n<a href="actual">\n</a>'
+        self.assertEqual(self.extract(doc), [(4, "actual")])
+
 
 if __name__ == "__main__":
     unittest.main()

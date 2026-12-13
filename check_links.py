@@ -271,6 +271,7 @@ def read_definition(line, depth, remaining, position):
 def content(lines, definitions):
     """Collect block-level definitions and yield numbered lines grouped by paragraph."""
     fence = html_end = None
+    raw_group = 0
     source = list(lines)
     depth = group = list_indent = 0
     parents = [0]
@@ -296,7 +297,7 @@ def content(lines, definitions):
                         if fence.fullmatch(rest):
                             fence = None
                     else:
-                        yield number, rest, None
+                        yield number, rest, raw_group
                         if (not html_end and not rest.strip()) or (html_end and html_end in rest.lower()):
                             html_end = None
                     continue
@@ -324,13 +325,16 @@ def content(lines, definitions):
         leading = len(line) - len(line.lstrip(" "))
         if leading >= list_indent:
             line = line[list_indent:]
-        elif (not paragraph or BULLET.match(line) or HEADING.match(line) or
-              FENCE.match(line) or RULE.fullmatch(line) or BLOCK.match(line)):
-            # A dedent can return to an enclosing list instead of leaving it.
-            while parents[-1] > leading:
-                parents.pop()
-            list_indent = parents[-1]
-            line = line[list_indent:]
+        else:
+            # Test block markers relative to the enclosing list's indentation.
+            parent = bisect_right(parents, leading) - 1
+            rest = line[parents[parent]:]
+            if (not paragraph or BULLET.match(rest) or HEADING.match(rest) or
+                    FENCE.match(rest) or RULE.fullmatch(rest) or BLOCK.match(rest)
+                    or RAW.match(rest) or rest.lstrip().startswith("<!--")):
+                del parents[parent + 1:]
+                list_indent = parents[-1]
+                line = rest
         if RULE.fullmatch(line) or (paragraph and not lazy_quote and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line)):
             paragraph = False
             continue
@@ -370,7 +374,9 @@ def content(lines, definitions):
         elif BLOCK.match(line) or (not paragraph and standalone_tag(line)):
             html_end = ""
         if html_end is not None:
-            yield number, line, None
+            # Each raw block gets a separate HTML parser even when adjacent.
+            raw_group -= 1
+            yield number, line, raw_group
             if html_end and html_end in line.lower():
                 html_end = None
             paragraph = False
@@ -403,7 +409,7 @@ def targets(lines):
             texts.append(line)
             size += len(line) + 1
         text = "\n".join(texts)
-        if group is None:
+        if group < 0:
             for line_number, target in raw_links(text):
                 yield numbers[line_number - 1], target
             continue
@@ -434,7 +440,7 @@ def sections(lines):
     used = set()
     suffix = {}
     for group, rows in groupby(content(source, {}), key=lambda row: row[2]):
-        if group is None:
+        if group < 0:
             continue
         paragraph = list(rows)
         number, text, _ = paragraph[0]
@@ -465,7 +471,7 @@ def anchor_ids(source):
     for group, rows in groupby(content(source, {}), key=lambda row: row[2]):
         text = "\n".join(line for _, line, _ in rows)
         if "<" in text:
-            if group is None:
+            if group < 0:
                 raw_links(text, anchors)
             else:
                 inline(text, {}, anchors)
