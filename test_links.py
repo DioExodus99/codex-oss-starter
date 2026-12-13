@@ -40,5 +40,39 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(len(self.scan("[one](x) [two](y)")), 2)
 
 
+class ParserTests(unittest.TestCase):
+    def extract(self, doc):
+        from check_links import targets
+        return list(targets(doc.splitlines()))
+
+    def test_gap(self):
+        self.assertEqual(self.extract("[a]`x`(gone.md)"), [])
+        self.assertEqual(self.extract("[a](gone.md)`x`"), [(1, "gone.md")])
+
+    def test_code_and_unmatched_delimiters(self):
+        self.assertEqual(self.extract("``[a](x)`` ` [b](y)"), [(1, "y")])
+
+    def test_quoted_fence(self):
+        self.assertEqual(self.extract("> ~~~\n> [a](x)\n> ~~~\n[b](y)"), [(4, "y")])
+
+    def test_indented_example(self):
+        self.assertEqual(self.extract("    [a](x)\n\n[b](y)"), [(3, "y")])
+
+    def test_balanced(self):
+        self.assertEqual(self.extract("![a [b]](x(y(z)).png 't')"), [(1, "x(y(z)).png")])
+
+    def test_entities_and_escapes(self):
+        self.assertEqual(self.extract(r"[x\]](a&amp;b\(c\) (title))"), [(1, "a&b(c)")])
+
+    def test_comment(self):
+        self.assertEqual(self.extract("<!--\n[a](x)\n-->\n[b](y)"), [(4, "y")])
+
+    def test_continuation(self):
+        self.assertEqual(self.extract("[a](x) [b](\n y) [c](z)"), [(1, "x"), (1, "y"), (2, "z")])
+
+    def test_no_bridge_across_blank(self):
+        self.assertEqual(self.extract("[a](\n\nfile.md)"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,83 @@
+{
+  "human-ai-perspective-interpretation": {
+    "ordered_match": true,
+    "occurrences": 36,
+    "local_destinations": 29,
+    "results": {
+      "gap": {
+        "pairs": 29,
+        "both_correct": 29
+      },
+      "code": {
+        "pairs": 29,
+        "both_correct": 29
+      },
+      "line_break": {
+        "pairs": 29,
+        "both_correct": 29
+      },
+      "definition": {
+        "pairs": 29,
+        "both_correct": 0
+      },
+      "html_block": {
+        "pairs": 29,
+        "both_correct": 29
+      }
+    }
+  },
+  "the-question-tree": {
+    "ordered_match": true,
+    "occurrences": 12,
+    "local_destinations": 12,
+    "results": {
+      "gap": {
+        "pairs": 12,
+        "both_correct": 12
+      },
+      "code": {
+        "pairs": 12,
+        "both_correct": 12
+      },
+      "line_break": {
+        "pairs": 12,
+        "both_correct": 12
+      },
+      "definition": {
+        "pairs": 12,
+        "both_correct": 0
+      },
+      "html_block": {
+        "pairs": 12,
+        "both_correct": 12
+      }
+    }
+  },
+  "unbounded-aspect-dynamics": {
+    "ordered_match": true,
+    "occurrences": 197,
+    "local_destinations": 186,
+    "results": {
+      "gap": {
+        "pairs": 186,
+        "both_correct": 186
+      },
+      "code": {
+        "pairs": 186,
+        "both_correct": 186
+      },
+      "line_break": {
+        "pairs": 186,
+        "both_correct": 186
+      },
+      "definition": {
+        "pairs": 186,
+        "both_correct": 0
+      },
+      "html_block": {
+        "pairs": 186,
+        "both_correct": 186
+      }
+    }
+  }
+}

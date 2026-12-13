@@ -1,0 +1,98 @@
+{
+  "plain": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "list": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "quote": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "heading": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "emphasis": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "near_code": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "inline_code": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "double_code": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "fence": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "tilde": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "indent": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "quote_fence": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "comment": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "adjacent": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "after": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  },
+  "unmatched_tick": {
+    "exact": 131072,
+    "fewer": 0,
+    "extra": 0,
+    "different": 0
+  }
+}

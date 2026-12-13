@@ -27,7 +27,16 @@ Fix the path or restore the image, then rerun the command. Exit codes are 0 for 
 
 The [checker](check_links.py) scans UTF-8 Markdown files ending in .md. It checks simple inline links and images relative to their page. A leading slash starts at the scanned folder. Paths outside that folder are flagged. External URLs and heading anchors are skipped. No network requests are made.
 
-This is a lightweight pattern matcher. It skips common inline code and fenced examples, but complex Markdown can produce false positives or missed links. Reference links, HTML and nested parentheses are outside its scope.
+The checker handles balanced parentheses, common code spans and fences, and a destination starting on the next line. It can miss reference-style links and complex Markdown. HTML and nested block structures have limited support.
+
+## Why the order of characters matters
+
+~~~md
+[guide](manual.md)`x`
+[guide]`x`(manual.md)
+~~~
+
+Only the first line should trigger a file check. The old checker reported both. See [the paired experiment and its limits](research/README.md) for the fix, 2,097,152 generated cases and 227 remaining reference-style failures.
 
 ## Contribute
 
