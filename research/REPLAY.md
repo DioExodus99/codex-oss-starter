@@ -54,3 +54,9 @@ done
 To compare interpreters directly, rerun the three commands above with Python 3.12 and the directory review with Python 3.13. Compare against the same files. The interpreter version is external to the JSON reports.
 
 For quick consistency checks only, use `python -m unittest test_results -v` from the repository root. An independent sequential run of [the renderer comparison](RENDERERS.md#full-grid-using-the-lua-api) also reproduced the complete four-part JSON byte for byte. That study used the older parser identified on its page.
+
+## Exercise this repository's own links
+
+Run `python research/removal_test.py` from a clean checkout. The [removal test](removal_test.py) makes a disposable copy of the linked Markdown and uses empty placeholders for other files. It moves one target at a time out of the temporary tree, checks every referring file, line and link against the initial inventory, and restores the target. The original checkout stays untouched.
+
+On [the snapshot before adding this test](https://github.com/DioExodus99/codex-oss-starter/tree/4f1badd3c4b88659935f5234585da48125617d42), 16 documents referenced 107 different local files other than themselves. Removing those targets one at a time produced the expected 155 missing-link warnings, with none left after restoration. The counts will change as documentation grows. The inventory and reviewer share a link parser, so this checks reporting on known links and cannot reveal links the parser failed to extract in the first place.
