@@ -28,6 +28,11 @@ class ReviewTests(unittest.TestCase):
     def result(self):
         return review(self.before, self.after)
 
+    def test_demo_follows_the_server(self):
+        from demo import demonstrate
+        self.assertEqual(demonstrate(), ("[Start the server](guide.md#setup)",
+                                         "[Start the server](guide.md#server)"))
+
     def test_existing_error_moves_lines(self):
         self.pages("[x](gone)", "# Note\n\n[x](gone)")
         r = self.result()

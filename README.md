@@ -1,6 +1,15 @@
 # Codex OSS Starter
 
-Catch broken documentation links before merging a change. This independent starter pairs a small offline Python checker with [instructions for Codex](AGENTS.md) and a [pull request template](.github/pull_request_template.md).
+A link can still work after a change and send readers to the wrong instructions. Compare two versions of a documentation folder to find those links, check for missing files and flag newly broken headings. Everything runs offline with Python’s standard library.
+
+| What you want to check | Command |
+| --- | --- |
+| Try the server and client example | `python demo.py` |
+| Find broken paths and missing or ambiguous Markdown anchors | `python check_links.py . --anchors` |
+| See what a proposed change introduces | `python review_docs.py before/ after/` |
+| Inspect section moves in one guide | `python compare_sections.py old.md new.md` |
+
+This independent project includes [instructions for Codex](AGENTS.md), a [pull request template](.github/pull_request_template.md) and [a comparison on 22 public READMEs](research/READMES.md).
 
 ## Try it
 
@@ -9,9 +18,12 @@ Use Python 3.10 or later. The checker uses only the standard library. From a ter
 ```sh
 git clone https://github.com/DioExodus99/codex-oss-starter.git
 cd codex-oss-starter
+python demo.py
 python check_links.py .
 python -m unittest -v
 ```
+
+[The demonstration](demo.py) builds two temporary folders, moves the server instructions, verifies the warning and tries the suggested repair on a disposable copy. It removes both folders when finished. The checker and review commands leave your files untouched.
 
 On Windows, you can replace `python` with `py`. To check another project, run `python check_links.py "../my-project"` from this folder.
 

@@ -1,0 +1,5 @@
+# Reproducible source and data digests on every checkout.
+*.py text eol=lf
+*.json text eol=lf
+*.lua text eol=lf
+*.md text eol=lf
