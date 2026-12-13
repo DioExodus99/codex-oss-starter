@@ -128,6 +128,8 @@ The designated path changed presence in the reference output after 1,137,264 of 
 | --- | ---: | ---: | ---: |
 | [Indentation](placement-first.json) | 29,416 | 8,896 | 38,312 |
 | [List continuation](placement-second.json) | 3,960 | 8,352 | 12,312 |
+| [Context handling](placement-context.json) | 2,856 | 4,224 | 7,080 |
+| [Nested HTML](placement-nested.json) | 2,208 | 3,480 | 5,688 |
 
 All 8,352 extra detections in the second run occurred with four spaces or a tab. Of the 3,960 missed paths, 3,888 also used one of those indentation styles. The remaining 72 came from unindented or two-space examples. This is evidence about the constructed grid. The design deliberately gives deeply indented probes substantial weight.
 
@@ -140,4 +142,17 @@ diff research/placement-first.json "$work/first-placement.json"
 git show b90f722b88279ab3bc36d25b567805a77cda49c4:check_links.py > "$work/check_links.py"
 python "$work/research/sentinels.py" "$work/spec.txt" "$work/second-placement.json"
 diff research/placement-second.json "$work/second-placement.json"
+~~~
+
+## Further placement checks
+
+The context and nested HTML versions reduced the total discrepancies, but the wrapper breakdown reveals a regression. The context version had zero errors for a bare probe. The nested HTML version had 24. The first occurred after example 156 when a blank line preceded an HTML image. This is the same unfinished-tag boundary implicated in [the other grid](RENDERERS.md#how-a-new-regression-appeared).
+
+~~~sh
+git show 8974f7bb764ebfaf07c3064829d3399e66c2a082:check_links.py > "$work/check_links.py"
+python "$work/research/sentinels.py" "$work/spec.txt" "$work/context.json"
+diff research/placement-context.json "$work/context.json"
+git show fbc121b15c7f729188660f41289a7cc28ed64f41:check_links.py > "$work/check_links.py"
+python "$work/research/sentinels.py" "$work/spec.txt" "$work/nested.json"
+diff research/placement-nested.json "$work/nested.json"
 ~~~

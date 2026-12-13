@@ -1,0 +1,194 @@
+{
+  "label": "foo",
+  "checker": "4c84bfb93c0d959606f83c9222b5fd4ed15a91c8e01d40e3506fb33cf048d3f2",
+  "scores": {
+    "backtick/control": {
+      "pairs": 7824,
+      "before_changed": 48,
+      "before_error": 0,
+      "after_changed": 98,
+      "after_error": 0,
+      "reference_asymmetric": 130,
+      "both_wrong": 0
+    },
+    "backtick/edit": {
+      "pairs": 7824,
+      "before_changed": 202,
+      "before_error": 0,
+      "after_changed": 2093,
+      "after_error": 0,
+      "reference_asymmetric": 2291,
+      "both_wrong": 0
+    },
+    "double_tick/control": {
+      "pairs": 7824,
+      "before_changed": 62,
+      "before_error": 0,
+      "after_changed": 30,
+      "after_error": 0,
+      "reference_asymmetric": 66,
+      "both_wrong": 0
+    },
+    "double_tick/edit": {
+      "pairs": 7824,
+      "before_changed": 66,
+      "before_error": 0,
+      "after_changed": 2064,
+      "after_error": 0,
+      "reference_asymmetric": 2124,
+      "both_wrong": 0
+    },
+    "fence/control": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 3900,
+      "after_error": 24,
+      "reference_asymmetric": 3900,
+      "both_wrong": 0,
+      "after_extra": 24
+    },
+    "fence/edit": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 3900,
+      "after_error": 24,
+      "reference_asymmetric": 3900,
+      "both_wrong": 0,
+      "after_extra": 24
+    },
+    "comment/control": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 2,
+      "after_error": 0,
+      "reference_asymmetric": 2,
+      "both_wrong": 0
+    },
+    "comment/edit": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 3713,
+      "after_error": 24,
+      "reference_asymmetric": 3713,
+      "both_wrong": 0,
+      "after_extra": 24
+    },
+    "closing_tick/control": {
+      "pairs": 7824,
+      "before_changed": 48,
+      "before_error": 0,
+      "after_changed": 98,
+      "after_error": 0,
+      "reference_asymmetric": 130,
+      "both_wrong": 0
+    },
+    "closing_tick/edit": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 2120,
+      "after_error": 0,
+      "reference_asymmetric": 2120,
+      "both_wrong": 0
+    },
+    "opening_link/control": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 2094,
+      "after_error": 0,
+      "reference_asymmetric": 2094,
+      "both_wrong": 0
+    },
+    "opening_link/edit": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 0,
+      "after_error": 0,
+      "reference_asymmetric": 0,
+      "both_wrong": 0
+    },
+    "label/control": {
+      "pairs": 7824,
+      "before_changed": 2594,
+      "before_error": 0,
+      "after_changed": 889,
+      "after_error": 0,
+      "reference_asymmetric": 2595,
+      "both_wrong": 0
+    },
+    "label/edit": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 60,
+      "after_error": 0,
+      "reference_asymmetric": 60,
+      "both_wrong": 0
+    },
+    "reference/control": {
+      "pairs": 7824,
+      "before_changed": 112,
+      "before_error": 32,
+      "after_changed": 3759,
+      "after_error": 0,
+      "reference_asymmetric": 3647,
+      "both_wrong": 0,
+      "before_miss": 14,
+      "before_extra": 18
+    },
+    "reference/edit": {
+      "pairs": 7824,
+      "before_changed": 112,
+      "before_error": 32,
+      "after_changed": 3759,
+      "after_error": 0,
+      "reference_asymmetric": 3647,
+      "both_wrong": 0,
+      "before_miss": 14,
+      "before_extra": 18
+    }
+  },
+  "first_errors": {
+    "fence/control/after": [
+      9,
+      4,
+      "newline",
+      false,
+      true
+    ],
+    "fence/edit/after": [
+      9,
+      4,
+      "newline",
+      false,
+      true
+    ],
+    "comment/edit/after": [
+      9,
+      4,
+      "newline",
+      false,
+      true
+    ],
+    "reference/control/before": [
+      342,
+      0,
+      "adjacent",
+      true,
+      false
+    ],
+    "reference/edit/before": [
+      342,
+      0,
+      "adjacent",
+      true,
+      false
+    ]
+  }
+}

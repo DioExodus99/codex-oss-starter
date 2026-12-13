@@ -33,3 +33,13 @@ diff research/direction-distinct.json "$work/distinct.json"
 ~~~
 
 The JSON files also count how often the renderer itself changed the path's presence after joining. Each first error lists the example number, indentation width, separator, expected presence and observed presence. Missing count fields mean zero.
+
+## Context revision
+
+[The later revision](direction-context.json) had 64 errors with the probe first and 72 with it last using the original label. Every first-position error was in a reference form. All 72 last-position errors were extra detections across the two fence forms and the edited comment form. The counts apply to this specific grid, which gives the two positions equal weight.
+
+~~~sh
+git show 8974f7bb764ebfaf07c3064829d3399e66c2a082:check_links.py > "$work/check_links.py"
+python "$work/research/direction.py" "$work/spec.txt" "$work/direction-context.json"
+diff research/direction-context.json "$work/direction-context.json"
+~~~
