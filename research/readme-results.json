@@ -1,0 +1,266 @@
+{
+  "manifest": "28f2b451eba0eb293793edce26fa22b68143f7c76451abbf226d9521a9056961",
+  "previous": "45cb651f644f97792df16afda7f11b76a221be9ac32deb6a22c23da1d6d4f3b5",
+  "checker": "ff617b9fe827c586fad0464ae9bea86f6c7592aed5416b1514ff8230917d04ee",
+  "pandoc_version": "pandoc 3.1.11.1",
+  "before_classes": {
+    "all_agree": 17,
+    "checker_only_differs": 5
+  },
+  "after_classes": {
+    "all_agree": 22
+  },
+  "totals": {
+    "markdown_it": 79,
+    "pandoc": 79,
+    "before": 68,
+    "after": 79,
+    "before_only": 0,
+    "after_only": 11,
+    "positive": 15
+  },
+  "scores": {
+    "markdown-it/markdown-it": {
+      "markdown_it": 2,
+      "pandoc": 2,
+      "before": 2,
+      "after": 2,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": true
+    },
+    "executablebooks/markdown-it-py": {
+      "markdown_it": 0,
+      "pandoc": 0,
+      "before": 0,
+      "after": 0,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": false
+    },
+    "commonmark/cmark": {
+      "markdown_it": 1,
+      "pandoc": 1,
+      "before": 1,
+      "after": 1,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": true
+    },
+    "github/cmark-gfm": {
+      "markdown_it": 1,
+      "pandoc": 1,
+      "before": 1,
+      "after": 1,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": true
+    },
+    "remarkjs/remark": {
+      "markdown_it": 3,
+      "pandoc": 3,
+      "before": 3,
+      "after": 3,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": true
+    },
+    "markedjs/marked": {
+      "markdown_it": 0,
+      "pandoc": 0,
+      "before": 0,
+      "after": 0,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": false
+    },
+    "lepture/mistune": {
+      "markdown_it": 2,
+      "pandoc": 2,
+      "before": 1,
+      "after": 2,
+      "before_class": "checker_only_differs",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 1,
+      "positive": true
+    },
+    "showdownjs/showdown": {
+      "markdown_it": 6,
+      "pandoc": 6,
+      "before": 3,
+      "after": 6,
+      "before_class": "checker_only_differs",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 3,
+      "positive": true
+    },
+    "mkdocs/mkdocs": {
+      "markdown_it": 0,
+      "pandoc": 0,
+      "before": 0,
+      "after": 0,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": false
+    },
+    "vuejs/vitepress": {
+      "markdown_it": 0,
+      "pandoc": 0,
+      "before": 0,
+      "after": 0,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": false
+    },
+    "docsifyjs/docsify": {
+      "markdown_it": 4,
+      "pandoc": 4,
+      "before": 3,
+      "after": 4,
+      "before_class": "checker_only_differs",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 1,
+      "positive": true
+    },
+    "squidfunk/mkdocs-material": {
+      "markdown_it": 0,
+      "pandoc": 0,
+      "before": 0,
+      "after": 0,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": false
+    },
+    "rust-lang/mdBook": {
+      "markdown_it": 1,
+      "pandoc": 1,
+      "before": 1,
+      "after": 1,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": true
+    },
+    "gohugoio/hugo": {
+      "markdown_it": 3,
+      "pandoc": 3,
+      "before": 3,
+      "after": 3,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": true
+    },
+    "jekyll/jekyll": {
+      "markdown_it": 1,
+      "pandoc": 1,
+      "before": 1,
+      "after": 1,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": true
+    },
+    "cli/cli": {
+      "markdown_it": 17,
+      "pandoc": 17,
+      "before": 17,
+      "after": 17,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": true
+    },
+    "sharkdp/bat": {
+      "markdown_it": 12,
+      "pandoc": 12,
+      "before": 7,
+      "after": 12,
+      "before_class": "checker_only_differs",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 5,
+      "positive": true
+    },
+    "BurntSushi/ripgrep": {
+      "markdown_it": 13,
+      "pandoc": 13,
+      "before": 12,
+      "after": 13,
+      "before_class": "checker_only_differs",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 1,
+      "positive": true
+    },
+    "junegunn/fzf": {
+      "markdown_it": 8,
+      "pandoc": 8,
+      "before": 8,
+      "after": 8,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": true
+    },
+    "astral-sh/ruff": {
+      "markdown_it": 0,
+      "pandoc": 0,
+      "before": 0,
+      "after": 0,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": false
+    },
+    "git-lfs/git-lfs": {
+      "markdown_it": 5,
+      "pandoc": 5,
+      "before": 5,
+      "after": 5,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": true
+    },
+    "pre-commit/pre-commit": {
+      "markdown_it": 0,
+      "pandoc": 0,
+      "before": 0,
+      "after": 0,
+      "before_class": "all_agree",
+      "after_class": "all_agree",
+      "before_only": 0,
+      "after_only": 0,
+      "positive": false
+    }
+  }
+}

@@ -1,6 +1,7 @@
 """Check historical measurements and experiment designs without running the grids."""
 from collections import Counter
 import json
+from hashlib import sha256
 from math import factorial
 from pathlib import Path
 import unittest
@@ -21,6 +22,19 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(len(rows), 16)
             for row in rows.values():
                 self.assertEqual(sum(row.values()), 131072)
+
+    def test_external_documents(self):
+        report = read("readme-results")
+        self.assertEqual(report["manifest"], sha256((DATA / "readmes.json").read_bytes()).hexdigest())
+        included = {item["repo"] for item in read("readmes") if "sha256" in item}
+        self.assertEqual(included, set(report["scores"]))
+        for key, count in report["totals"].items():
+            self.assertEqual(count, sum(r[key] for r in report["scores"].values()))
+        for stage in ("before", "after"):
+            self.assertEqual(Counter(r[stage + "_class"] for r in report["scores"].values()),
+                             report[stage + "_classes"])
+        for row in report["scores"].values():
+            self.assertEqual(row["before"] - row["before_only"], row["after"] - row["after_only"])
 
     def test_specification(self):
         for name in ("spec-baseline", "spec-paragraph", "spec-multiline"):
