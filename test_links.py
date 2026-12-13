@@ -101,6 +101,55 @@ class ParserTests(unittest.TestCase):
     def test_no_intervening_block(self):
         self.assertEqual(self.extract("[x](\n~~~\n~~~\nfile.md)"), [])
 
+    def test_definition_on_next_line(self):
+        self.assertEqual(self.extract("[a][t]\n\n[t]:\n  <manual draft.md> 'memo'"), [(1, "manual draft.md")])
+        self.assertEqual(self.extract("[t]\n\n[t]:\n\nmissing"), [])
+
+    def test_definition_after_structural_breaks(self):
+        for prefix in ("## Title", "#", "---", "***", "___", "intro\n---"):
+            with self.subTest(prefix=prefix):
+                self.assertEqual([p for _, p in self.extract(prefix + "\n[id]: path\n\n[id]")], ["path"])
+
+    def test_heading_and_rule_close_paragraph(self):
+        self.assertEqual(self.extract("# Title\n    [example](hidden)\n***\n    [ex](hidden)"), [])
+
+    def test_quote_depth(self):
+        self.assertEqual(self.extract("> > ~~~\n> > [x](hidden)\n> [guide](path)"), [(3, "path")])
+
+    def test_list_fence(self):
+        for bullet in ("- ", "* ", "+ ", "12. "):
+            with self.subTest(bullet=bullet):
+                indent = " " * len(bullet)
+                text = f"{bullet}```md\n{indent}[x](hidden)\n{indent}```\n[guide](path)"
+                self.assertEqual(self.extract(text), [(4, "path")])
+
+    def test_exit_unclosed_list_fence(self):
+        self.assertEqual(self.extract("- ~~~\n  [x](hidden)\n[guide](path)"), [(3, "path")])
+
+    def test_list_definition(self):
+        self.assertEqual(self.extract("- [id]: file\n\n[read][id]"), [(3, "file")])
+
+    def test_block_html(self):
+        for tag in ("div", "table", "pre", "script", "style", "textarea"):
+            with self.subTest(tag=tag):
+                text = f"<{tag}>\n[a](hidden)\n</{tag}>\n\n[b](show)"
+                self.assertEqual(self.extract(text), [(5, "show")])
+
+    def test_fence_keeps_literal_quote_mark(self):
+        self.assertEqual(self.extract("~~~\n> ~~~\n[a](hidden)\n~~~\n[x](y)"), [(5, "y")])
+
+    def test_code_block_does_not_define(self):
+        self.assertEqual(self.extract("    [id]:\n    a.md\n\n[id]"), [])
+
+    def test_no_definition_from_heading_text(self):
+        self.assertEqual(self.extract("# [id]: x\n\n[id]"), [])
+
+    def test_indented_after_list_bullet(self):
+        self.assertEqual(self.extract("-     [eg](x)"), [])
+
+    def test_ordinary_tag_inside_prose(self):
+        self.assertEqual(self.extract("see <em>[doc](guide)</em>"), [(1, "guide")])
+
 
 if __name__ == "__main__":
     unittest.main()

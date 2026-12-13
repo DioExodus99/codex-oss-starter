@@ -27,7 +27,7 @@ Fix the path or restore the image, then rerun the command. Exit codes are 0 for 
 
 The [checker](check_links.py) scans UTF-8 Markdown files ending in .md. It checks inline and reference-style links and images relative to their page. A leading slash starts at the scanned folder. Paths outside that folder are flagged. External URLs and heading anchors are skipped. No network requests are made.
 
-The checker handles balanced parentheses, common code spans and fences, and a destination starting on the next line. It recognizes full, collapsed and shortcut references with a single-line definition. For example, both links below resolve to the same file.
+The checker handles balanced parentheses, common code spans and fences, and a destination starting on the next line. It recognizes full, collapsed and shortcut references with a definition on one line or a destination on the line below its label. For example, both links below resolve to the same file.
 
 ~~~md
 [Read the guide][guide] or open [guide][].
@@ -35,7 +35,14 @@ The checker handles balanced parentheses, common code spans and fences, and a de
 [guide]: CONTRIBUTING.md
 ~~~
 
-The first definition wins. Reports point to each use, so an unused definition produces no warning. The checker buffers one document at a time. Multiline definitions, complex HTML and nested block structures have limited support.
+The first definition wins. Reports point to each use, so an unused definition produces no warning. The checker buffers one document at a time. It skips fenced examples inside common lists and block quotes and ignores common HTML blocks. Complex nesting, multiline definition titles and arbitrary HTML have limited support. For instance, this reference can put its path on a separate line.
+
+~~~md
+See [instructions][guide].
+
+[guide]:
+  CONTRIBUTING.md
+~~~
 
 ## Why the order of characters matters
 

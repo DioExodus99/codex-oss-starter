@@ -119,39 +119,118 @@ def inline(line, definitions):
         i += 1
 
 
+QUOTE = re.compile(r"^ {0,3}>[ \t]?")
+BULLET = re.compile(r"^ {0,3}(?:[*+-]|[0-9]{1,9}[.)])(?:[ \t]+|$)")
+HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
+RULE = re.compile(r"^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$")
+RAW = re.compile(r"^ {0,3}<(script|pre|style|textarea)(?:[ \t>]|$)", re.I)
+BLOCK = re.compile(
+    r"^ {0,3}</?(?:address|article|aside|blockquote|body|caption|center|details|dialog|"
+    r"div|dl|dt|dd|fieldset|figure|figcaption|footer|form|h[1-6]|head|header|hr|html|"
+    r"li|main|nav|ol|p|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)(?:[ \t>]|/?>|$)",
+    re.I,
+)
+
+
+def containers(line):
+    depth = 0
+    while match := QUOTE.match(line):
+        line = line[match.end():]
+        depth += 1
+    return depth, line
+
+
 def content(lines, definitions):
-    """Collect definitions outside code while preserving original use locations."""
-    fence = None
+    """Collect block-level definitions and yield numbered lines grouped by paragraph."""
+    fence = html_end = pending = None
+    depth = group = list_indent = 0
     paragraph = False
-    comment = False
-    for number, line in enumerate(lines, 1):
-        quoted = re.match(r"^ {0,3}>[ \t]?", line)
-        if quoted:
-            line = line[quoted.end():]
-        if fence and in_quote and not quoted:
-            fence = None
-        if fence:
-            if bool(quoted) == in_quote and fence.fullmatch(line):
-                fence = None
-            continue
-        if comment or re.match(r"^ {0,3}<!--", line):
-            comment = "-->" not in line
+    for number, original in enumerate(lines, 1):
+        line = original.rstrip("\r\n")
+        # A quote or bullet *inside* a fence is literal text. Strip only the
+        # container that was open when the fence started.
+        if fence or html_end is not None:
+            rest = line
+            for _ in range(depth):
+                marker = QUOTE.match(rest)
+                if not marker:
+                    break
+                rest = rest[marker.end():]
+            else:
+                if not rest.strip() or rest.startswith(" " * list_indent):
+                    rest = rest[list_indent:]
+                    if fence:
+                        if fence.fullmatch(rest):
+                            fence = None
+                    elif (not html_end and not rest.strip()) or (html_end and html_end in rest.lower()):
+                        html_end = None
+                    continue
+            fence = html_end = None
+
+        quote_depth, line = containers(line)
+        if depth != quote_depth:
+            depth = quote_depth
+            paragraph = False
+            list_indent = 0
+            pending = None
+        if pending is not None:
+            entry = definition(pending + " " + line.lstrip())
+            pending = None
+            if entry:
+                definitions.setdefault(*entry)
+                continue
+        if not line.strip():
             paragraph = False
             continue
-        opener = FENCE.match(line)
-        if opener:
-            marks = opener[1]
-            fence = re.compile(r" {0,3}" + marks[0] + "{%d,}" % len(marks) + r"\s*")
-            in_quote = bool(quoted)
+
+        if list_indent and line.startswith(" " * list_indent):
+            line = line[list_indent:]
+        else:
+            list_indent = 0
+        if RULE.fullmatch(line):
             paragraph = False
             continue
+        bullet = BULLET.match(line)
+        if bullet:
+            paragraph = False
+            spaces = len(bullet[0]) - len(bullet[0].rstrip())
+            width = bullet.end() - (spaces - 1 if spaces > 4 else 0)
+            list_indent += width
+            line = line[width:]
         if not paragraph and line.startswith(("    ", "\t")):
             continue
-        if not paragraph and (entry := definition(line)):
-            definitions.setdefault(*entry)
+
+        opener = FENCE.match(line)
+        if opener and not (opener[1][0] == "`" and "`" in line[opener.end():]):
+            marks = opener[1]
+            fence = re.compile(r" {0,3}" + marks[0] + "{%d,}" % len(marks) + r"\s*")
+            paragraph = False
             continue
-        paragraph = bool(line.strip())
-        yield number, line, bool(quoted)
+
+        if re.match(r"^ {0,3}<!--", line):
+            html_end = "-->"
+        elif raw := RAW.match(line):
+            html_end = f"</{raw[1].lower()}>"
+        elif BLOCK.match(line):
+            html_end = ""
+        if html_end is not None:
+            if html_end and html_end in line.lower():
+                html_end = None
+            paragraph = False
+            continue
+
+        if not paragraph:
+            if entry := definition(line):
+                definitions.setdefault(*entry)
+                continue
+            if (match := DEFINITION.match(line)) and not match[2].strip():
+                pending = line
+                continue
+        heading = HEADING.match(line)
+        if not paragraph or heading:
+            group += 1
+        yield number, line, group
+        paragraph = not heading
 
 
 def targets(lines):
@@ -159,18 +238,18 @@ def targets(lines):
     definitions = {}
     body = list(content(lines, definitions))
     continuation = None
-    for number, line, quoted in body:
+    for number, line, group in body:
         if continuation:
-            previous, was_quoted = continuation
+            previous, previous_group = continuation
             continuation = None
-            if previous + 1 == number and was_quoted == quoted and line.strip():
+            if previous + 1 == number and previous_group == group and line.strip():
                 parsed = destination(line, 0)
                 if parsed:
                     yield previous, parsed[0]
                     line = line[parsed[1]:]
         for target in inline(line.rstrip(), definitions):
             if target is None:
-                continuation = number, bool(quoted)
+                continuation = number, group
             else:
                 yield number, target
 
