@@ -1,0 +1,167 @@
+[
+  {
+    "repo": "markdown-it/markdown-it",
+    "group": "parsers",
+    "ref": "63ec56af172ee98653a40c8418d1af4446cb0d3e",
+    "path": "README.md",
+    "sha256": "4be181f1920ecce286589cdf3863fac8dedd0aa674a54fb8a7d299978b9701fa"
+  },
+  {
+    "repo": "executablebooks/markdown-it-py",
+    "group": "parsers",
+    "ref": "d504583a458edfa399ee800074244fceec288862",
+    "path": "README.md",
+    "sha256": "2bc9eb0992c24c4a150634b823dc67b114c32b0cd5cd144c5be0b2693db1338f"
+  },
+  {
+    "repo": "commonmark/cmark",
+    "group": "parsers",
+    "ref": "67e04302ad37a169f76fc2460ad54ccf6577f85f",
+    "path": "README.md",
+    "sha256": "ec78b2377f00e855171940222a1595785aff26211e0334dbb49c6b4a26715e10"
+  },
+  {
+    "repo": "github/cmark-gfm",
+    "group": "parsers",
+    "ref": "7fe8904ee31fa24b772ae565c4908b1394850de6",
+    "path": "README.md",
+    "sha256": "7beb500a5a7e9a996fcc91db8d5c2aa2a1b211be5531c9d7b64c09dde663c17b"
+  },
+  {
+    "repo": "remarkjs/remark",
+    "group": "parsers",
+    "ref": "1146b3a274fc1f4607111e5d6607a3a769a0e89a",
+    "path": "readme.md",
+    "sha256": "ae0195c8b845ad871c9d0429f9ca8d72b6ae959116242fe433d1e0a9cfde1be2"
+  },
+  {
+    "repo": "markedjs/marked",
+    "group": "parsers",
+    "ref": "b72b8abb3899f9539ccefe9fc5ce18c683924942",
+    "path": "README.md",
+    "sha256": "b2f958f05b55e66a736a99745c3bb2629793867b39c05f1bb8532722dddabd54"
+  },
+  {
+    "repo": "lepture/mistune",
+    "group": "parsers",
+    "ref": "f7ec702edfc1ad5579a76f881238841af266d93c",
+    "path": "README.md",
+    "sha256": "66cdd65654373416b4484f1914267173a64178f85a344ca510ea6ed53cc69ba4"
+  },
+  {
+    "repo": "showdownjs/showdown",
+    "group": "parsers",
+    "ref": "d1a8d16344b855ea2f37677ee8a9e0cc2c597ea4",
+    "path": "README.md",
+    "sha256": "2aa7ec726ef6228b2229179191935266088b151ed65ccb85ab5b4b9b0267139c"
+  },
+  {
+    "repo": "mkdocs/mkdocs",
+    "group": "docs",
+    "ref": "2862536793b3c67d9d83c33e0dd6d50a791928f8",
+    "path": "README.md",
+    "sha256": "46cf6024fc50fca19117e869cdbaa750edfb6586e28bc9ecfe5e3517dbd15c26"
+  },
+  {
+    "repo": "facebook/docusaurus",
+    "group": "docs",
+    "status": "no snapshot"
+  },
+  {
+    "repo": "vuejs/vitepress",
+    "group": "docs",
+    "ref": "9ef5c7c7c58a90a8de7db6a799c9e8b8e06c257f",
+    "path": "README.md",
+    "sha256": "dc3dc2c3e4e0acf576dbb415d3587f95c04a4738814c2bb75e359350fb6b1206"
+  },
+  {
+    "repo": "docsifyjs/docsify",
+    "group": "docs",
+    "ref": "ab59728a896b656a4a23c15b5b5d1c5c882a4ded",
+    "path": "README.md",
+    "sha256": "429de872840bed235cb1eec4a072c9bab5991092821b98cc1851e61807298cb8"
+  },
+  {
+    "repo": "squidfunk/mkdocs-material",
+    "group": "docs",
+    "ref": "72dc8e97f18e85171f42704becd43cd9454d58de",
+    "path": "README.md",
+    "sha256": "548271ab139289e024accca33614118fcd88eaf7fd49f6f5b153eb1e7c4f1dd5"
+  },
+  {
+    "repo": "rust-lang/mdBook",
+    "group": "docs",
+    "ref": "c14af2ea0a140c43ab1575686836c8691de60dda",
+    "path": "README.md",
+    "sha256": "25d6f218da18298d5b9d61c6a50d5bd3ea83237b30ff47ddfd52138dbc855ef8"
+  },
+  {
+    "repo": "gohugoio/hugo",
+    "group": "docs",
+    "ref": "f236948f925152e947bc4c64d1a8b92ab140da11",
+    "path": "README.md",
+    "sha256": "996bd8ce6847f66a45646b4f40c3f331ac392b6d41366db2ec11c4e911599be3"
+  },
+  {
+    "repo": "jekyll/jekyll",
+    "group": "docs",
+    "ref": "97c3bdc822df9d5bea4c269b29a28de5a5e29d70",
+    "path": "README.markdown",
+    "sha256": "d79252963502ed5c0b24d1b773765139504903aa1cdf0c6d8779bb23c14748f7"
+  },
+  {
+    "repo": "cli/cli",
+    "group": "tools",
+    "ref": "402901daf95f1035868ff9b3ca73ed4e5a9c9e5c",
+    "path": "README.md",
+    "sha256": "5816da6f27253e6e5544e9c8d7b0f652e03200a0345fae1693e50d72fabb8cc4"
+  },
+  {
+    "repo": "sharkdp/bat",
+    "group": "tools",
+    "ref": "696d60bf7920ee35a99b5dff685abbbbcfa24e86",
+    "path": "README.md",
+    "sha256": "d6b185c8617e3fe50b218520da501d6224573a7737c82f1537321a8997057b24"
+  },
+  {
+    "repo": "BurntSushi/ripgrep",
+    "group": "tools",
+    "ref": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+    "path": "README.md",
+    "sha256": "d447f5df7240510e16d4c2d539bcc1d4c74441a33fd0fd2f6d9704691ee31264"
+  },
+  {
+    "repo": "junegunn/fzf",
+    "group": "tools",
+    "ref": "9fe00e0d787d792deabfc246bb9b8a6aa94f8c04",
+    "path": "README.md",
+    "sha256": "53052b14f266a31befe7a9a3594525400261323c9f963b92d4c3146101ee5fd7"
+  },
+  {
+    "repo": "astral-sh/ruff",
+    "group": "tools",
+    "ref": "bab77822f0922be81b6a7eb80601c5638b75a3aa",
+    "path": "README.md",
+    "sha256": "b6c33848a27d17914e8f5c5f8dd873733050e2d37c4cffdc0e14f8ca5a20950c"
+  },
+  {
+    "repo": "pypa/pip",
+    "group": "tools",
+    "ref": "4e925389b1d23e9e157e6190e2a700c27434c17f",
+    "status": "README.rst"
+  },
+  {
+    "repo": "git-lfs/git-lfs",
+    "group": "tools",
+    "ref": "70ab27b7190ed1ff46675cee08bcac90390f5072",
+    "path": "README.md",
+    "sha256": "8912bec18736cf5af1c50860932128fac83d7f9c358e825863ae9e5b6e89b747"
+  },
+  {
+    "repo": "pre-commit/pre-commit",
+    "group": "tools",
+    "ref": "60fc0f46df50e81255d3db66477bcea4222f5155",
+    "path": "README.md",
+    "sha256": "e247ace0ab84c08b12ebee0c304e2e9c66af77f6f43c685ac102d51a02c72cb6"
+  }
+]
