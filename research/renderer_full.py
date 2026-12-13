@@ -22,7 +22,7 @@ def initialize(source, api):
     grid.initialize(source)
 
 
-def render_many(texts):
+def render_html(texts):
     blocks = [{"t": "CodeBlock", "c": [[str(i), [], []], text]} for i, text in enumerate(texts)]
     data = {"pandoc-api-version": API, "meta": {}, "blocks": blocks}
     result = subprocess.run(
@@ -34,8 +34,13 @@ def render_many(texts):
     for i, block in enumerate(output):
         if block["t"] != "CodeBlock" or block["c"][0][0] != str(i):
             raise ValueError("page order changed")
+        yield block["c"][1]
+
+
+def render_many(texts):
+    for html in render_html(texts):
         parser = Destinations()
-        parser.feed(block["c"][1])
+        parser.feed(html)
         parser.close()
         yield paths(parser.urls)
 

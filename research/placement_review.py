@@ -17,7 +17,7 @@ def setup(source, api):
     grid.initialize(source)
 
 
-def replay(number):
+def select(number):
     # The saved report has no errors outside these strata. Verify that the
     # resulting discrepancy coordinates have the original SHA-256 signature.
     digest = sha256()
@@ -30,13 +30,18 @@ def replay(number):
         if actual != expected:
             digest.update((json.dumps(params) + "\n").encode())
             mismatches.append((params, text, target, actual))
+    return digest.hexdigest(), mismatches
+
+
+def replay(number):
+    signature, mismatches = select(number)
     rows = []
     if mismatches:
         rendered = renderer.render_many([row[1] for row in mismatches])
         for (params, _, target, actual), output in zip(mismatches, rendered, strict=True):
             key = "pandoc_matches_checker" if actual == bool(output[target]) else "renderers_agree"
             rows.append((params, "extra" if actual else "missing", key))
-    return number, digest.hexdigest(), rows
+    return number, signature, rows
 
 
 def main():

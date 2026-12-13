@@ -177,3 +177,30 @@ cp research/placement_review.py research/renderer_full.py research/batch.lua "$w
 cp research/renderer_sample.py research/renderer_review.py "$work/research/"
 python "$work/research/placement_review.py" "$work/spec.txt" research/placement-raw.json "$work/placement-review.json"
 ~~~
+
+## A tag choice can change the result
+
+[Replay results](placement-review.json) matched the original mismatch coordinates exactly. Only 23 of the 652 source examples participated in the 5,664 disagreements. Using the original metric limited to HTML links and images gave the following counts.
+
+| Probe result relative to markdown-it-py | Pandoc matches the checker | Both renderers differ from the checker |
+| --- | ---: | ---: |
+| Missing | 2,128 | 80 |
+| Extra | 2,880 | 576 |
+| Total | 5,008 | 656 |
+
+Treat those 656 as a review queue. The HTML tag used to display a resource can change the classification. For example, try these two commands with Pandoc 3.1.11.1.
+
+~~~sh
+printf '%s\n' '![sample](manual.md)' | pandoc --sandbox -f commonmark -t html
+printf '%s\n' '![sample](manual.png)' | pandoc --sandbox -f commonmark -t html
+~~~
+
+The first produces an `embed` element, while the second produces an `img` element. Both name the requested file in `src`. A metric limited to `a` and `img` loses the first file. This affects conclusions about whether a resource was retained even when the original count was computed correctly.
+
+[The media control](media_test.py) checks each selected coordinate again in two ways. First it counts `embed` sources in both renderers without changing the input. Then it replaces just the probe's `.md` suffix with `.png` and applies the original metric. It checks both the selection digest and the original per-case classifications before writing output. The PNG inputs are paired controls selected by their Markdown counterparts. They are not a random sample of all image links.
+
+~~~sh
+diff research/placement-review.json "$work/placement-review.json"
+cp research/media_test.py "$work/research/"
+python "$work/research/media_test.py" "$work/spec.txt" research/placement-review.json "$work/media.json"
+~~~
