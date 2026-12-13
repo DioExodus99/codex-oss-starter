@@ -63,3 +63,34 @@ python research/review_matrix.py review-results.json --size 2
 ~~~
 
 The small run uses two movable sections and three fixed ones. For the full grid pass `--size 5`. All temporary projects are removed automatically.
+
+## Completed permutation sweep
+
+[Counts by size and condition](order-results.json). We enumerated 4,037,912 orderings across sizes 2 through 10 and exercised each order in six conditions, for 24,227,472 version comparisons. The generated anchor **set** stayed identical in every comparison. Comparing anchor sets alone therefore cannot detect the section moves in this design.
+
+| Condition | Moved identities | Exact suggestions | Missed moves |
+| --- | ---: | ---: | ---: |
+| Same title | 35,878,886 | 35,878,886 | 0 |
+| Different style, same slug | 35,878,886 | 35,878,886 | 0 |
+| Distinct titles | 0 | 0 | 0 |
+| First body edited | 35,878,886 | 32,250,087 | 3,628,799 |
+| Every body edited | 35,878,886 | 0 | 35,878,886 |
+| Indistinguishable bodies | 35,878,886 | 0 | 35,878,886 |
+
+The tool made zero false suggestions in this particular grid. That is a consequence of the limited edit model. An author who swaps the text while keeping each section's intended role unchanged can create misleading matches. The tool identifies moved text, not an author's intention.
+
+For size ten alone, each repeated-title condition produced 32,659,200 moves across 3,628,800 permutations, or nine per permutation on average. Real authors rarely shuffle whole guides uniformly. The result is a stress test of the matching rule, not an estimate of how often links break in practice.
+
+Reproduce with Python 3.12 at commit `59485707`. The saved SHA-256 hashes identify the checker and comparison module.
+
+~~~sh
+work=$(mktemp -d)
+mkdir -p "$work/research"
+rev=5948570717604780c4302b9ad5bc946aa7b20fa1
+for file in check_links.py compare_sections.py research/order_test.py
+do
+  git show "$rev:$file" > "$work/$file"
+done
+python "$work/research/order_test.py" "$work/order.json" --maximum 10 --jobs 4
+diff research/order-results.json "$work/order.json"
+~~~
