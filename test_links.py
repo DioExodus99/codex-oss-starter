@@ -150,6 +150,47 @@ class ParserTests(unittest.TestCase):
     def test_ordinary_tag_inside_prose(self):
         self.assertEqual(self.extract("see <em>[doc](guide)</em>"), [(1, "guide")])
 
+    def test_multiline_positions(self):
+        self.assertEqual(self.extract("[one](a) [two\nlines](b)\n[three](c)"),
+                         [(1, "a"), (1, "b"), (3, "c")])
+
+    def test_multiline_title(self):
+        self.assertEqual(self.extract("[x](a.md\n  'A title')\n[z](t)"), [(1, "a.md"), (3, "t")])
+
+    def test_code_on_two_lines(self):
+        self.assertEqual(self.extract("before ``x\n[ex](a)`` [real](b)"), [(2, "b")])
+
+    def test_comments_continue(self):
+        self.assertEqual(self.extract("see <!--\n[ex](a) --> [real](b)"), [(2, "b")])
+
+    def test_new_paragraph_resets(self):
+        self.assertEqual(self.extract("before `x\n\n[real](b)`"), [(3, "b")])
+        self.assertEqual(self.extract("[a\n# b](c)"), [])
+
+    def test_nested_links(self):
+        self.assertEqual(self.extract("[see [inner](a)](b)"), [(1, "a")])
+
+    def test_linked_image(self):
+        self.assertEqual(self.extract("[![alt](pic.png)](guide)"), [(1, "guide"), (1, "pic.png")])
+
+    def test_alt_label_hides_link(self):
+        self.assertEqual(self.extract("![example [alt](a)](pic.png)"), [(1, "pic.png")])
+
+    def test_empty_link(self):
+        self.assertEqual(self.extract("[empty]() [x](<>) [ok](doc)"), [(1, ""), (1, ""), (1, "doc")])
+
+    def test_empty_definition_value(self):
+        self.assertEqual(self.extract("[a]\n\n[a]:"), [])
+
+    def test_unclosed_inline_comment(self):
+        self.assertEqual(self.extract("x <!-- [a](x)"), [(1, "x")])
+
+    def test_incomplete_link(self):
+        self.assertEqual(self.extract("[hi](\n\n[there](ok)"), [(3, "ok")])
+
+    def test_quoted_break(self):
+        self.assertEqual(self.extract("> [x](\n> abc)\n> [y](\nplain)"), [(1, "abc")])
+
 
 if __name__ == "__main__":
     unittest.main()

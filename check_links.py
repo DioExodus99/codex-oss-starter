@@ -5,19 +5,21 @@ import os
 import re
 import string
 import sys
+from bisect import bisect_right
+from itertools import groupby
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 IGNORE = {".git", ".venv", "node_modules", "__pycache__"}
-END = re.compile(r"""(?:[ \t]+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?[ \t]*\)""")
+END = re.compile(r"""(?:[ \t\n]+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?[ \t\n]*\)""")
 TICKS = re.compile(r"`+")
 ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])|&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]+);")
 
 
 def destination(line, start):
     """Read one destination, respecting balanced parentheses and backslashes."""
-    while start < len(line) and line[start] in " \t":
+    while start < len(line) and line[start] in " \t\n":
         start += 1
     angled = line.startswith("<", start)
     start += int(angled)
@@ -42,7 +44,7 @@ def destination(line, start):
                 break
             depth -= 1
         i += 1
-    if depth or i == start or i >= len(line):
+    if depth or i >= len(line):
         return None
     end = END.match(line, i + int(angled))
     if end:
@@ -66,11 +68,12 @@ def definition(line):
     # Reuse the balanced destination and title parser with a synthetic terminator.
     value = match[2].rstrip() + ")"
     parsed = destination(value, 0)
-    if key and parsed and parsed[1] == len(value):
+    if key and parsed and parsed[0] and parsed[1] == len(value):
         return key, parsed[0]
 
 
 def inline(line, definitions):
+    """Return destination offsets in reading order for a single paragraph."""
     # Pair equal-length runs. Skipping code in place keeps text on either
     # side separate, so a code span cannot join a label to a destination.
     runs = list(TICKS.finditer(line))
@@ -82,41 +85,61 @@ def inline(line, definitions):
         following[width] = run.end()
     i = 0
     brackets = []
+    found = []
+    active_image = 0
+    last_link = -1
     while i < len(line):
         if i in closing:
             i = closing[i]
             continue
         if line.startswith("<!--", i):
             end = line.find("-->", i + 4)
-            if end < 0:
-                break
-            i = end + 3
-            continue
+            if end >= 0:
+                i = end + 3
+                continue
         if line[i] == "\\":
             i += 2
             continue
+        if line[i] == "!" and line.startswith("![", i):
+            active_image += 1
+            brackets.append((i + 1, True, len(found), active_image))
+            i += 2
+            continue
         if line[i] == "[":
-            brackets.append(i)
+            brackets.append((i, False, len(found), active_image))
         elif line[i] == "]" and brackets:
-            opening = brackets.pop()
+            opening, image, start, level = brackets.pop()
+            if image:
+                active_image -= 1
+            elif opening < last_link and level == 0:
+                # A link cannot contain another link.
+                i += 1
+                continue
+            parsed = None
             if line.startswith("](", i):
-                if i + 2 == len(line):
-                    yield None  # The destination may begin on the next line.
-                    return
                 parsed = destination(line, i + 2)
-                if parsed:
-                    target, i = parsed
-                    yield target
-                    continue
-            if definitions:
-                following_label = LABEL.match(line, i + 1)
-                key = label_key(following_label[1] if following_label and following_label[1]
-                                else line[opening + 1:i])
+            if not parsed and definitions:
+                label = LABEL.match(line, i + 1)
+                if label and label[1]:
+                    key = label_key(label[1])
+                elif i - opening <= 1000:
+                    key = label_key(line[opening + 1:i])
+                else:
+                    key = ""
                 if key in definitions:
-                    yield definitions[key]
-                    i = following_label.end() if following_label else i + 1
-                    continue
+                    parsed = definitions[key], label.end() if label else i + 1
+            if parsed:
+                target, i = parsed
+                if image:
+                    # Children in an image description contribute alt text only.
+                    del found[start:]
+                elif level == 0:
+                    last_link = opening
+                found.append((opening, target))
+                continue
         i += 1
+    # A linked image closes before its parent. Emit the parent first.
+    return sorted(found)
 
 
 QUOTE = re.compile(r"^ {0,3}>[ \t]?")
@@ -234,24 +257,21 @@ def content(lines, definitions):
 
 
 def targets(lines):
-    # Forward references need definitions that can occur later in the document.
+    """Resolve forward references, reporting the opening line of each link."""
     definitions = {}
     body = list(content(lines, definitions))
-    continuation = None
-    for number, line, group in body:
-        if continuation:
-            previous, previous_group = continuation
-            continuation = None
-            if previous + 1 == number and previous_group == group and line.strip():
-                parsed = destination(line, 0)
-                if parsed:
-                    yield previous, parsed[0]
-                    line = line[parsed[1]:]
-        for target in inline(line.rstrip(), definitions):
-            if target is None:
-                continuation = number, group
-            else:
-                yield number, target
+    for _, rows in groupby(body, key=lambda row: row[2]):
+        numbers = []
+        offsets = []
+        texts = []
+        size = 0
+        for number, line, _ in rows:
+            numbers.append(number)
+            offsets.append(size)
+            texts.append(line)
+            size += len(line) + 1
+        for offset, target in inline("\n".join(texts), definitions):
+            yield numbers[bisect_right(offsets, offset) - 1], target
 
 
 def problem(root, source, target):
