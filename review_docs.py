@@ -75,7 +75,7 @@ def review(before, after):
         if move:
             for line, target in links[source, document, fragment]:
                 warnings.append(dict(source=source, line=line, target=target,
-                                     document=document, suggested_anchor=move.new_anchor))
+                                     document=document, suggested_anchor=move.stable_anchor or move.new_anchor))
     return dict(schema_version=1, before_files=old_count, after_files=new_count,
                 previous_problems=len(previous), current_problems=len(current),
                 no_longer_reported=cleared, introduced=introduced,
@@ -104,7 +104,7 @@ def main():
             print(f"{location}: {item['reason']} {item['target'] or ''}".rstrip())
         for item in result["possible_retargets"]:
             print(f"{item['source']}:{item['line']}: check {item['target']} "
-                  f"(same text now at #{item['suggested_anchor']})")
+                  f"(review #{item['suggested_anchor']})")
         print(f"New problems: {len(result['introduced'])}. "
               f"No longer reported: {result['no_longer_reported']}. "
               f"Possible retargets: {len(result['possible_retargets'])}.")

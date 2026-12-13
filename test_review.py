@@ -90,6 +90,12 @@ class ReviewTests(unittest.TestCase):
         self.pages("[x](missing.md)", "[x](missing.md)")
         self.assertEqual(run().returncode, 0)
 
+    def test_suggest_stable_name(self):
+        self.pages('[g](guide.md#go) [ok](guide.md#server)', '[g](guide.md#go) [ok](guide.md#server)')
+        (self.before / "guide.md").write_text('# Go\n<a name="server"></a>\nOld')
+        (self.after / "guide.md").write_text('# Go\nOther\n# Go\n<a name="server"></a>\nNew')
+        self.assertEqual([m["suggested_anchor"] for m in self.result()["possible_retargets"]], ["server"])
+
 
 if __name__ == "__main__":
     unittest.main()

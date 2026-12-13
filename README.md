@@ -60,7 +60,23 @@ Suppose a guide has two headings called “Setup”, one for a server and one fo
 python compare_sections.py before.md after.md
 ~~~
 
-The comparison reports a possible move when a unique section body with the same normalized heading reappears at a new anchor and the old anchor still exists. It suggests an anchor to review without rewriting files. It skips empty, ambiguous and edited bodies. It cannot tell which links people saved. Prefer distinct headings such as “Server setup” and “Client setup”.
+The comparison reports a possible move when a unique section body with the same normalized heading reappears at a new anchor and the old anchor still exists. It suggests an anchor to review without rewriting files. Without a marker it skips empty, ambiguous and edited bodies. It cannot tell which links people saved. Prefer distinct headings such as “Server setup” and “Client setup”.
+
+If the same title is unavoidable, give each section a unique name on its first nonblank body line in **both** versions. Keep the name with its instructions when moving or editing them.
+
+~~~md
+## Setup
+
+<a name="server-setup"></a>
+Start the server.
+
+## Setup
+
+<a name="client-setup"></a>
+Prepare the client.
+~~~
+
+Link directly to `#server-setup`. If older links to `#setup` still exist and the sections swap places, the directory review suggests `#server-setup` even after text edits. It also recognizes an empty `a` element using `id`. Use a single quoted attribute, an ASCII letter followed by letters, digits or `_ . : -`, and a line of its own. Avoid collisions with any existing IDs. Repeated marker lines or names colliding with generated headings suppress the match. A name left in the wrong section can mislead the review. Check the rendered page on your hosting service.
 
 Use `--format json` for machine-readable output. Exit status is 1 for possible moves, 0 for none and 2 for invalid input. See [the experiment and limits](research/ORDER.md).
 

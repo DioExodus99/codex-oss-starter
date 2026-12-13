@@ -14,7 +14,7 @@ Prepare the client.
 
 Swap the sections. The set of anchor names is unchanged. A check for missing anchors still succeeds, yet the old first anchor now leads to the client instructions.
 
-[Compare two versions](../compare_sections.py) to identify these candidates for review. For each generated heading the tool extracts the body up to the next heading at any level, strips empty lines from the ends and compares the pair of normalized title and body. It skips a match if the body changed, is empty or occurs multiple times under the same normalized title. It also skips a move when the old anchor disappeared, which is a different kind of defect. Output includes only anchor names and line numbers. Distinct, descriptive headings prevent the ambiguity in this example.
+[Compare two versions](../compare_sections.py) to identify these candidates for review. For sections without a stable marker, the original comparison rule applies. For each generated heading the tool extracts the body up to the next heading at any level, strips empty lines from the ends and compares the pair of normalized title and body. It skips a match if the body changed, is empty or occurs multiple times under the same normalized title. It also skips a move when the old anchor disappeared, which is a different kind of defect. Output includes only anchor names and line numbers. Distinct, descriptive headings prevent the ambiguity in this example.
 
 ## Study design
 

@@ -57,6 +57,33 @@ class RetargetTests(unittest.TestCase):
             self.assertEqual(old.read_text(), "# Run\nPrivate details")
             self.assertEqual(new.read_text(), "# Run\nOther\n# Run\nPrivate details")
 
+    def test_explicit_edited(self):
+        old = '## Setup\n\n<a name="server"></a>\nOld'
+        new = '## Setup\nOther\n## Setup\n<a id="server"></a>\nNew'
+        move, = compare(index(old), index(new))
+        self.assertEqual((move.old_anchor, move.new_anchor, move.stable_anchor),
+                         ("setup", "setup-1", "server"))
+
+    def test_duplicate_marker_suppresses(self):
+        old = '# Setup\n<a name="item"></a>\nA'
+        new = '# Setup\n<a name="item"></a>\nB\n# Setup\n<a name="item"></a>\nA'
+        self.assertEqual(self.changes(old, new), [])
+
+    def test_heading_marker_collision(self):
+        old = '# Setup\n<a name="setup"></a>\nA'
+        new = '# Setup\nB\n# Setup\n<a name="setup"></a>\nA'
+        self.assertEqual(self.changes(old, new), [])
+
+    def test_marker_removed(self):
+        old = '# Setup\n<a name="old"></a>\nA'
+        new = '# Setup\nB\n# Setup\n<a name="new"></a>\nA'
+        self.assertEqual(self.changes(old, new), [])
+
+    def test_code_sample_is_not_a_marker(self):
+        old = '# A\n~~~\n<a name="one"></a>\n~~~\nx'
+        new = '# A\ny\n# A\n~~~\n<a name="one"></a>\n~~~\nz'
+        self.assertEqual(self.changes(old, new), [])
+
 
 if __name__ == "__main__":
     unittest.main()
