@@ -88,6 +88,21 @@ class EvidenceTests(unittest.TestCase):
                         combined.update(row)
                     self.assertEqual(combined, totals)
 
+    def test_full_renderer_grid(self):
+        full = read("renderer-full")
+        selective = read("review5")
+        self.assertEqual(full["checker"], selective["checker"])
+        self.assertEqual(full["filter_sha256"], sha256((DATA / "batch.lua").read_bytes()).hexdigest())
+        self.assertEqual(set(full["scores"]), SEAMS)
+        for seam, row in full["scores"].items():
+            self.assertEqual(sum(row["counts"].values()), 652**2)
+            self.assertEqual(sum(row["sampled"].values()), 652*8)
+            for column in ("sampled", "with_path"):
+                for key, count in row[column].items():
+                    self.assertLessEqual(count, row["counts"][key])
+            self.assertEqual(row["counts"]["only_markdown_it_differs"],
+                             sum(selective["scores"][seam]["counts"].values()))
+
     def test_media_controls(self):
         original = read("placement-raw")
         review = read("placement-review")

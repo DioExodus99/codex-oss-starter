@@ -1,0 +1,405 @@
+{
+  "pandoc": "pandoc 3.1.11.1",
+  "checker": "63a2d878d15a19c60534a01d5d9b645cb6a263270a10790b42f83c7903e1d4a8",
+  "filter_sha256": "90433716055ff86bdca21161640baaa3473aa93865f22b03f697615cb8a075b5",
+  "left_examples": 652,
+  "comparisons_to_cli": 652,
+  "scores": {
+    "adjacent": {
+      "counts": {
+        "all_agree": 424669,
+        "only_pandoc_differs": 14,
+        "only_markdown_it_differs": 421
+      },
+      "with_path": {
+        "all_agree": 106373,
+        "only_pandoc_differs": 14,
+        "only_markdown_it_differs": 421
+      },
+      "sampled": {
+        "all_agree": 5211,
+        "only_markdown_it_differs": 4,
+        "only_pandoc_differs": 1
+      },
+      "examples": {
+        "only_pandoc_differs": [
+          [
+            11,
+            195
+          ],
+          [
+            54,
+            195
+          ],
+          [
+            171,
+            642
+          ],
+          [
+            171,
+            643
+          ],
+          [
+            178,
+            642
+          ],
+          [
+            178,
+            643
+          ],
+          [
+            181,
+            642
+          ],
+          [
+            181,
+            643
+          ],
+          [
+            239,
+            195
+          ],
+          [
+            240,
+            195
+          ]
+        ],
+        "only_markdown_it_differs": [
+          [
+            192,
+            342
+          ],
+          [
+            192,
+            512
+          ],
+          [
+            192,
+            517
+          ],
+          [
+            192,
+            518
+          ],
+          [
+            192,
+            519
+          ],
+          [
+            192,
+            524
+          ],
+          [
+            192,
+            525
+          ],
+          [
+            192,
+            526
+          ],
+          [
+            192,
+            528
+          ],
+          [
+            192,
+            531
+          ]
+        ]
+      },
+      "sha256": "429b6189c1ac1228eb7a2b89dbd22c3bd842dce2a11f2b9b611992e4bd86e6e7"
+    },
+    "space": {
+      "counts": {
+        "all_agree": 425043,
+        "only_pandoc_differs": 14,
+        "only_markdown_it_differs": 47
+      },
+      "with_path": {
+        "all_agree": 103122,
+        "only_pandoc_differs": 14,
+        "only_markdown_it_differs": 47
+      },
+      "sampled": {
+        "all_agree": 5216
+      },
+      "examples": {
+        "only_pandoc_differs": [
+          [
+            11,
+            195
+          ],
+          [
+            51,
+            195
+          ],
+          [
+            61,
+            195
+          ],
+          [
+            171,
+            642
+          ],
+          [
+            171,
+            643
+          ],
+          [
+            178,
+            642
+          ],
+          [
+            178,
+            643
+          ],
+          [
+            181,
+            642
+          ],
+          [
+            181,
+            643
+          ],
+          [
+            239,
+            195
+          ]
+        ],
+        "only_markdown_it_differs": [
+          [
+            192,
+            547
+          ],
+          [
+            193,
+            547
+          ],
+          [
+            196,
+            547
+          ],
+          [
+            198,
+            547
+          ],
+          [
+            202,
+            547
+          ],
+          [
+            204,
+            547
+          ],
+          [
+            205,
+            547
+          ],
+          [
+            208,
+            547
+          ],
+          [
+            210,
+            547
+          ],
+          [
+            214,
+            547
+          ]
+        ]
+      },
+      "sha256": "76a7de1637e861413168f919a6ffd27799da18bbe73bd0306ed51ea4667e081a"
+    },
+    "newline": {
+      "counts": {
+        "all_agree": 425001,
+        "only_markdown_it_differs": 72,
+        "only_pandoc_differs": 31
+      },
+      "with_path": {
+        "all_agree": 134318,
+        "only_markdown_it_differs": 72,
+        "only_pandoc_differs": 31
+      },
+      "sampled": {
+        "all_agree": 5215,
+        "only_markdown_it_differs": 1
+      },
+      "examples": {
+        "only_markdown_it_differs": [
+          [
+            23,
+            547
+          ],
+          [
+            33,
+            547
+          ],
+          [
+            192,
+            547
+          ],
+          [
+            193,
+            547
+          ],
+          [
+            196,
+            547
+          ],
+          [
+            198,
+            547
+          ],
+          [
+            202,
+            547
+          ],
+          [
+            203,
+            547
+          ],
+          [
+            204,
+            547
+          ],
+          [
+            205,
+            547
+          ]
+        ],
+        "only_pandoc_differs": [
+          [
+            218,
+            195
+          ],
+          [
+            527,
+            211
+          ],
+          [
+            528,
+            211
+          ],
+          [
+            529,
+            211
+          ],
+          [
+            530,
+            211
+          ],
+          [
+            531,
+            211
+          ],
+          [
+            532,
+            211
+          ],
+          [
+            533,
+            211
+          ],
+          [
+            534,
+            211
+          ],
+          [
+            535,
+            211
+          ]
+        ]
+      },
+      "sha256": "69587b6b93c35dd1a2616f2111cfc267d04ed6b00bfc91af0f60de3d57cdee46"
+    },
+    "blank": {
+      "counts": {
+        "all_agree": 425020,
+        "only_markdown_it_differs": 78,
+        "only_pandoc_differs": 6
+      },
+      "with_path": {
+        "all_agree": 142480,
+        "only_markdown_it_differs": 78,
+        "only_pandoc_differs": 6
+      },
+      "sampled": {
+        "all_agree": 5214,
+        "only_markdown_it_differs": 2
+      },
+      "examples": {
+        "only_markdown_it_differs": [
+          [
+            23,
+            547
+          ],
+          [
+            33,
+            547
+          ],
+          [
+            192,
+            547
+          ],
+          [
+            193,
+            547
+          ],
+          [
+            196,
+            547
+          ],
+          [
+            198,
+            547
+          ],
+          [
+            202,
+            547
+          ],
+          [
+            203,
+            547
+          ],
+          [
+            204,
+            547
+          ],
+          [
+            205,
+            547
+          ]
+        ],
+        "only_pandoc_differs": [
+          [
+            156,
+            21
+          ],
+          [
+            156,
+            31
+          ],
+          [
+            157,
+            21
+          ],
+          [
+            157,
+            31
+          ],
+          [
+            158,
+            21
+          ],
+          [
+            158,
+            31
+          ]
+        ]
+      },
+      "sha256": "f3181730503fb76bd0f3b30f2df9f945f8562f2f601e14d30689c5a95a87f370"
+    }
+  }
+}

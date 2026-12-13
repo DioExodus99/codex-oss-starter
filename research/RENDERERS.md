@@ -131,3 +131,36 @@ python "$work/research/renderer_full.py" "$work/spec.txt" "$work/full.json" --li
 ~~~
 
 Omit `--limit 2` to evaluate all left-hand examples. Use Pandoc 3.1.11.1 with Lua support and the versions of Python and markdown-it-py listed above.
+
+## Full grid using the Lua API
+
+[The exhaustive comparison](renderer-full.json) used checker `1ac817a2` and the same link and image metric as the earlier checks. Pandoc processed each joined input through its **Lua API**, without appending a final newline. The earlier selective review used its command-line interface. That distinction affected the HTML in some cases.
+
+| Join | All three agree | Only markdown-it-py differs | Only Pandoc Lua differs |
+| --- | ---: | ---: | ---: |
+| Adjacent | 424,669 | 421 | 14 |
+| Space | 425,043 | 47 | 14 |
+| Newline | 425,001 | 72 | 31 |
+| Blank line | 425,020 | 78 | 6 |
+| Total | 1,699,733 | 618 | 65 |
+
+Of 1,700,416 joined documents, 486,976 contained at least one local path in either rendered output. All three agreed on 486,293 of those positive inputs. In this grid the checker always matched at least one renderer. This cannot establish that one of them was correct, especially because both renderers share the same path extraction code. The [separate placement study](SPEC.md#the-paired-media-result) shows how which HTML elements count can affect an interpretation.
+
+To reproduce, use the [same versions and specification download](SPEC.md#reproduce-the-snapshots). The full comparison stores one digest per join type so independently completed parts can be checked against a single pass.
+
+~~~sh
+cp research/*.py research/batch.lua "$work/research/"
+git show 1ac817a29c7e8698f01ba74def28a10e8986a1d5:check_links.py > "$work/check_links.py"
+python "$work/research/renderer_full.py" "$work/spec.txt" "$work/full.json"
+diff research/renderer-full.json "$work/full.json"
+~~~
+
+## Can the entry point change a path count?
+
+For examples 156 and 21 joined with a blank line, the command-line renderer omitted a path that the Lua run included. The first input ends in an unfinished tag. A paragraph tag added by the Lua render changes what the downstream HTML parser can see. Adding a trailing newline to the same Lua input eliminated the discrepancy for this pair.
+
+[The entry-point test](transport.py) takes every left-hand example, all four separators and seven right-hand examples selected after inspecting the discrepancy list. For each input we compare the command line, the Lua API and the Lua API with one added newline. The seven right-hand IDs are 21, 31, 162, 195, 211, 642 and 643. The 18,256 comparisons measure sensitivity within the selected families. They do not constitute a full command-line run.
+
+~~~sh
+python "$work/research/transport.py" "$work/spec.txt" "$work/transport.json"
+~~~
