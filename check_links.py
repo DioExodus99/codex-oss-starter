@@ -7,6 +7,7 @@ import re
 import string
 import sys
 from bisect import bisect_right
+from html.parser import HTMLParser
 from itertools import groupby
 from pathlib import Path
 from typing import NamedTuple
@@ -37,7 +38,7 @@ def destination(line, start):
                 break
             if char in "<\n":
                 return None
-        elif char.isspace():
+        elif ord(char) <= 32 or ord(char) == 127:
             break
         elif char == "(":
             depth += 1
@@ -74,6 +75,40 @@ def definition(line):
         return key, parsed[0]
 
 
+TAG = re.compile(
+    r"</?([A-Za-z][A-Za-z0-9-]*)"
+    r"(?:\s+[a-zA-Z_:][a-zA-Z0-9_.:-]*"
+    r"""(?:\s*=\s*(?:[^\s\"'=<>`]+|"[^"]*"|'[^']*'))?)*\s*/?>"""
+)
+AUTOLINK = re.compile(r"<[a-zA-Z][a-zA-Z0-9+.\-]{1,31}:[^\x00-\x20<>]*>")
+
+
+class RawLinks(HTMLParser):
+    """Only inspect link-bearing attributes. No requests or script execution."""
+    def __init__(self):
+        super().__init__()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        key = {"a": "href", "img": "src"}.get(tag)
+        if key:
+            for name, value in attrs:
+                if name == key and value is not None:
+                    self.links.append((self.getpos()[0], value))
+                    break
+
+
+def raw_links(text):
+    parser = RawLinks()
+    try:
+        parser.feed(text)
+        parser.close()
+    except (AssertionError, ValueError):
+        # HTMLParser can reject a malformed declaration. Keep earlier links.
+        pass
+    return parser.links
+
+
 def inline(line, definitions):
     """Return destination offsets in reading order for a single paragraph."""
     # Pair equal-length runs. Skipping code in place keeps text on either
@@ -98,6 +133,17 @@ def inline(line, definitions):
             end = line.find("-->", i + 4)
             if end >= 0:
                 i = end + 3
+                continue
+        if line[i] == "<":
+            auto = AUTOLINK.match(line, i)
+            if auto:
+                i = auto.end()
+                continue
+            tag = TAG.match(line, i)
+            if tag:
+                if tag[1].lower() in ("a", "img"):
+                    found.extend((i, dest) for _, dest in raw_links(tag[0]))
+                i = tag.end()
                 continue
         if line[i] == "\\":
             i += 2
@@ -194,8 +240,10 @@ def content(lines, definitions):
                     if fence:
                         if fence.fullmatch(rest):
                             fence = None
-                    elif (not html_end and not rest.strip()) or (html_end and html_end in rest.lower()):
-                        html_end = None
+                    else:
+                        yield number, rest, None
+                        if (not html_end and not rest.strip()) or (html_end and html_end in rest.lower()):
+                            html_end = None
                     continue
             fence = html_end = None
 
@@ -239,6 +287,7 @@ def content(lines, definitions):
         elif BLOCK.match(line):
             html_end = ""
         if html_end is not None:
+            yield number, line, None
             if html_end and html_end in line.lower():
                 html_end = None
             paragraph = False
@@ -274,7 +323,7 @@ def targets(lines):
     """Resolve forward references, reporting the opening line of each link."""
     definitions = {}
     body = list(content(lines, definitions))
-    for _, rows in groupby(body, key=lambda row: row[2]):
+    for group, rows in groupby(body, key=lambda row: row[2]):
         numbers = []
         offsets = []
         texts = []
@@ -284,7 +333,12 @@ def targets(lines):
             offsets.append(size)
             texts.append(line)
             size += len(line) + 1
-        for offset, target in inline("\n".join(texts), definitions):
+        text = "\n".join(texts)
+        if group is None:
+            for line_number, target in raw_links(text):
+                yield numbers[line_number - 1], target
+            continue
+        for offset, target in inline(text, definitions):
             yield numbers[bisect_right(offsets, offset) - 1], target
 
 

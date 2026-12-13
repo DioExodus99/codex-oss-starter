@@ -205,6 +205,42 @@ class ParserTests(unittest.TestCase):
         doc = "[a][x]\n\n[x]:\n   doc.md\n[x]: later"
         self.assertEqual(self.extract(doc), [(1, "doc.md")])
 
+    def test_inline_anchor(self):
+        self.assertEqual(self.extract('go <a href="a&amp;b.md">now</a> [x](ok)'),
+                         [(1, 'a&b.md'), (1, 'ok')])
+
+    def test_html_opening_line(self):
+        self.assertEqual(self.extract('<div>\n<a\nhref="a">link</a>\n<IMG SRC=pic.png>\n</div>'),
+                         [(2, "a"), (4, "pic.png")])
+
+    def test_html_multiline_attribute(self):
+        self.assertEqual(self.extract('<a href="a\nb">'), [(1, "a\nb")])
+
+    def test_tags_in_comments_and_examples(self):
+        for template in ('<!-- {} -->', '`{}`', '~~~html\n{}\n~~~', '    {}', '<script>{}</script>'):
+            with self.subTest(template=template):
+                self.assertEqual(self.extract(template.format('<img src="hidden">')), [])
+
+    def test_html_attribute_is_not_link_syntax(self):
+        self.assertEqual(self.extract('[label <i title="](fake)">'), [])
+        self.assertEqual(self.extract('[label <https://example.org/?q=](fake)>'), [])
+
+    def test_quoted_angle_dest_is_not_html(self):
+        self.assertEqual(self.extract('[x](<doc>)'), [(1, "doc")])
+
+    def test_nonbreaking_space_is_path_text(self):
+        self.assertEqual(self.extract('[a](one\u00a0two)'), [(1, "one\u00a0two")])
+
+    def test_mixed_html_is_not_markdown(self):
+        self.assertEqual(self.extract('<div>\n[example](x)\n<a href="y">real</a>\n</div>'), [(3, "y")])
+
+    def test_non_link_attributes(self):
+        self.assertEqual(self.extract('go <a name="section">Hi</a> <img alt="preview">'), [])
+
+    def test_attributes_need_separation(self):
+        self.assertEqual(self.extract('<a href="a"name="b">'), [])
+        self.assertEqual(self.extract('<a href="a" name="b">'), [(1, "a")])
+
 
 if __name__ == "__main__":
     unittest.main()

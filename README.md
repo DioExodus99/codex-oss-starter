@@ -62,7 +62,7 @@ It handles balanced parentheses, common fences and a destination starting on the
 [guide]: CONTRIBUTING.md
 ~~~
 
-The first definition wins. Reports point to each use, so an unused definition produces no warning. The checker buffers one document at a time. It skips fenced examples inside common lists and block quotes and ignores common HTML blocks. Complex nesting, multiline definition titles and arbitrary HTML have limited support. For instance, this reference can put its path on a separate line.
+The first definition wins. Reports point to each use, so an unused definition produces no warning. The checker buffers one document at a time. It skips fenced examples inside common lists and block quotes. It also checks local destinations in HTML anchors and images, such as `<img src="thumb.png">`. Markdown-looking text inside HTML attributes does not create a link. Complex nesting, multiline definition titles and arbitrary HTML have limited support. For instance, this reference can put its path on a separate line.
 
 ~~~md
 See [instructions][guide].
