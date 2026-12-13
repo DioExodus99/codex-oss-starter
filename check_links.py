@@ -6,6 +6,7 @@ import os
 import re
 import string
 import sys
+import unicodedata
 from bisect import bisect_right
 from html.parser import HTMLParser
 from itertools import groupby
@@ -91,8 +92,11 @@ class RawLinks(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links = []
+        self.anchors = set()
 
     def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.anchors.update(value for name, value in attrs if name in ("id", "name") and value)
         key = {"a": "href", "img": "src"}.get(tag)
         if key:
             for name, value in attrs:
@@ -101,7 +105,7 @@ class RawLinks(HTMLParser):
                     break
 
 
-def raw_links(text):
+def raw_links(text, anchors=None):
     parser = RawLinks()
     try:
         parser.feed(text)
@@ -109,10 +113,12 @@ def raw_links(text):
     except (AssertionError, ValueError):
         # HTMLParser can reject a malformed declaration. Keep earlier links.
         pass
+    if anchors is not None:
+        anchors.update(parser.anchors)
     return parser.links
 
 
-def inline(line, definitions):
+def inline(line, definitions, anchors=None):
     """Return destination offsets in reading order for a single paragraph."""
     # Pair equal-length runs. Skipping code in place keeps text on either
     # side separate, so a code span cannot join a label to a destination.
@@ -145,7 +151,7 @@ def inline(line, definitions):
             tag = TAG.match(line, i)
             if tag:
                 if tag[1].lower() in ("a", "img"):
-                    found.extend((i, dest) for _, dest in raw_links(tag[0]))
+                    found.extend((i, dest) for _, dest in raw_links(tag[0], anchors))
                 i = tag.end()
                 continue
         if line[i] == "\\":
@@ -391,18 +397,93 @@ def targets(lines):
             yield numbers[bisect_right(offsets, offset) - 1], target
 
 
-def problem(root, source, target):
+class Section(NamedTuple):
+    line: int
+    title: str
+    anchor: str
+
+
+def slug(title):
+    """Approximate GitHub's common heading IDs, without making network calls."""
+    text = TAG.sub("", title)
+    text = re.sub(r"!?\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"(?<!\w)_{1,2}([^_]+)_{1,2}(?!\w)", r"\1", text)
+    text = html.unescape(text).strip().lower()
+    return "".join("-" if char == " " else char for char in text
+                   if char in " -_" or unicodedata.category(char)[0] in "LMN")
+
+
+def sections(lines):
+    """Return ordinary ATX and setext headings with document-local unique IDs."""
+    source = list(lines)
+    used = set()
+    suffix = {}
+    for group, rows in groupby(content(source, {}), key=lambda row: row[2]):
+        if group is None:
+            continue
+        paragraph = list(rows)
+        number, text, _ = paragraph[0]
+        heading = HEADING.match(text)
+        if heading:
+            title = re.sub(r"[ \t]+#+[ \t]*$", "", text[heading.end():]).strip()
+        else:
+            last = paragraph[-1][0]
+            if last == len(source):
+                continue
+            _, underline = containers(source[last].rstrip("\r\n"))
+            if not re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", underline):
+                continue
+            title = " ".join(line.strip() for _, line, _ in paragraph)
+        base = slug(title)
+        anchor = base
+        n = suffix.get(base, 0)
+        while anchor in used:
+            n += 1
+            anchor = f"{base}-{n}"
+        suffix[base] = n
+        used.add(anchor)
+        yield Section(number, title, anchor)
+
+
+def anchor_ids(source):
+    anchors = {item.anchor for item in sections(source)}
+    for group, rows in groupby(content(source, {}), key=lambda row: row[2]):
+        text = "\n".join(line for _, line, _ in rows)
+        if "<" in text:
+            if group is None:
+                raw_links(text, anchors)
+            else:
+                inline(text, {}, anchors)
+    return anchors
+
+
+def problem(root, source, target, sections_cache=None):
     try:
         url = urlsplit(target)
-        if url.scheme or url.netloc or not url.path:
+        if url.scheme or url.netloc:
+            return None
+        fragment = unquote(url.fragment) if sections_cache is not None else ""
+        if not url.path and not fragment:
             return None
         path = unquote(url.path)
         base = root if path.startswith("/") else source.parent
-        dest = (base / path.lstrip("/")).resolve()
+        dest = (base / path.lstrip("/")).resolve() if path else source
         if not dest.is_relative_to(root):
             return "outside root"
         if not dest.exists():
             return "missing"
+        if (fragment and dest.suffix.lower() == ".md" and dest.is_file()
+                and IGNORE.isdisjoint(dest.relative_to(root).parts)):
+            if dest not in sections_cache:
+                try:
+                    with dest.open(encoding="utf-8-sig") as handle:
+                        sections_cache[dest] = anchor_ids(list(handle))
+                except (OSError, UnicodeError):
+                    # The file scanner reports unreadable documents separately.
+                    sections_cache[dest] = None
+            anchors = sections_cache[dest]
+            if anchors is not None and fragment not in anchors:
+                return "missing anchor"
     except (ValueError, OSError, RuntimeError):
         return "invalid path"
     return None
@@ -420,11 +501,12 @@ class Finding(NamedTuple):
         return f"{self.source}:{self.line}: {self.reason}: {self.target}"
 
 
-def scan(root):
+def scan(root, *, anchors=False):
     """Return a deterministic file count and structured findings."""
     root = root.resolve()
     count = 0
     findings = []
+    cache = {} if anchors else None
 
     def unreadable(error):
         folder = Path(error.filename) if error.filename else root
@@ -442,7 +524,7 @@ def scan(root):
             try:
                 with source.open(encoding="utf-8-sig") as lines:
                     for number, target in targets(lines):
-                        error = problem(root, source, target)
+                        error = problem(root, source, target, cache)
                         if error:
                             findings.append(Finding(location, number, error, target))
             except UnicodeError:
@@ -465,10 +547,12 @@ def main():
                         help="write a human-readable summary or a JSON report")
     parser.add_argument("--fail-empty", action="store_true",
                         help="return status 1 if no Markdown files were found")
+    parser.add_argument("--anchors", action="store_true",
+                        help="check fragments against local Markdown headings and custom anchors")
     args = parser.parse_args()
     if not args.folder.is_dir():
         parser.error("expected a directory")
-    count, findings = scan(args.folder)
+    count, findings = scan(args.folder, anchors=args.anchors)
     if not count and args.fail_empty:
         findings.append(Finding(".", None, "no Markdown files", None))
     if args.format == "json":

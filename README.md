@@ -44,9 +44,17 @@ The JSON format writes one object to standard output. The example below shows a 
 
 Paths are relative to the scanned directory, using forward slashes. Lines start at one. File and folder errors have null line and target fields. The count includes Markdown files with invalid UTF-8. The report contains original link destinations, so review it before posting it publicly.
 
+## Find links to renamed headings
+
+Run `python check_links.py . --anchors` to check destinations such as [the contribution section](#contribute) or [the audit instructions](research/SPEC.md#reproduce-the-snapshots). Combine it with `--format json` for a structured report. A link to an existing file with an unknown heading produces a `missing anchor` finding.
+
+This optional check approximates [GitHub's heading rules](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#section-links). It recognizes common Markdown headings, numbered duplicates and explicit HTML anchor names or IDs on anchor tags. Unusual punctuation, nested formatting, nonstandard HTML, generated content and differences between renderers can affect results. It checks only Markdown fragment targets. A valid anchor can still point at the wrong section if headings were reordered.
+
+See [the section rename experiment](research/SECTIONS.md) for a small reproducible example.
+
 ## What it checks
 
-The [checker](check_links.py) scans UTF-8 Markdown files ending in .md. It checks inline and reference-style links and images relative to their page. A leading slash starts at the scanned folder. Paths outside that folder are flagged. External URLs and heading anchors are skipped. No network requests are made. The scan skips symlinked documents, symlinked directories, `.git`, `.venv`, `node_modules` and `__pycache__`.
+The [checker](check_links.py) scans UTF-8 Markdown files ending in .md. It checks inline and reference-style links and images relative to their page. A leading slash starts at the scanned folder. Paths outside that folder are flagged. External URLs are skipped. Heading checks are off by default. No network requests are made. The scan skips symlinked documents, symlinked directories, `.git`, `.venv`, `node_modules` and `__pycache__`.
 
 The checker reads each paragraph as a unit. Labels, code spans and link titles can cross a line break. A paragraph can continue a quote without repeating its marker, and a nested list can return to its parent indentation. It reports the opening line of each link. A linked image checks both files, with the outer link first. For example, the following markup checks both the guide and its thumbnail.
 
