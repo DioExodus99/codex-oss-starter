@@ -1,0 +1,14 @@
+{
+  "counts": {
+    "examples": 652,
+    "with_local_path": 121,
+    "expected_paths": 130,
+    "matched_paths": 130,
+    "missing_paths": 0,
+    "extra_paths": 0,
+    "exact": 652,
+    "exact_with_local_path": 121
+  },
+  "mismatches": [],
+  "checker_sha256": "ff617b9fe827c586fad0464ae9bea86f6c7592aed5416b1514ff8230917d04ee"
+}

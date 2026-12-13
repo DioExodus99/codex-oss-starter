@@ -131,6 +131,7 @@ The designated path changed presence in the reference output after 1,137,264 of 
 | [Context handling](placement-context.json) | 2,856 | 4,224 | 7,080 |
 | [Nested HTML](placement-nested.json) | 2,208 | 3,480 | 5,688 |
 | [Separate nested streams](placement-raw.json) | 2,208 | 3,456 | 5,664 |
+| [Quoted definition](placement-quote.json) | 2,112 | 3,456 | 5,568 |
 
 All 8,352 extra detections in the second run occurred with four spaces or a tab. Of the 3,960 missed paths, 3,888 also used one of those indentation styles. The remaining 72 came from unindented or two-space examples. This is evidence about the constructed grid. The design deliberately gives deeply indented probes substantial weight.
 
@@ -222,3 +223,5 @@ The original HTML metric was consistent with its stated scope. Treating that sco
 ~~~sh
 diff research/media.json "$work/media.json"
 ~~~
+
+The [quoted-definition experiment](QUOTES.md) follows those 96 cases through an independent variation grid, a focused parser change and a paired replay of the original placements.

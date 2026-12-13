@@ -37,7 +37,7 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(row["before"] - row["before_only"], row["after"] - row["after_only"])
 
     def test_specification(self):
-        for name in ("spec-baseline", "spec-paragraph", "spec-multiline"):
+        for name in ("spec-baseline", "spec-paragraph", "spec-multiline", "spec-quote"):
             report = read(name)
             row = report["counts"]
             self.assertEqual(row["examples"], 652)
@@ -51,7 +51,7 @@ class EvidenceTests(unittest.TestCase):
         previous = start["checker"]
         errors = {k: v["counts"]["errors"] for k, v in start["scores"].items()}
         transitions = (("spec-transitions", "review-list"), ("changes2", "review2"),
-                       ("changes3", "review3"), ("changes4", None), ("changes5", "review5"))
+                       ("changes3", "review3"), ("changes4", None), ("changes5", "review5"), ("changes6", None))
         for name, audit in transitions:
             report = read(name)
             self.assertEqual(report["old"], previous)
@@ -70,7 +70,7 @@ class EvidenceTests(unittest.TestCase):
                                  errors)
 
     def test_placement_partitions(self):
-        for name in ("first", "second", "context", "nested", "raw"):
+        for name in ("first", "second", "context", "nested", "raw", "quote"):
             path = DATA / ("placement-" + name + ".json")
             with self.subTest(path=path.name):
                 report = read(path.stem)
@@ -103,6 +103,23 @@ class EvidenceTests(unittest.TestCase):
                          review["counts"]["renderers_agree"])
         self.assertEqual(sum(media["remaining_by_example"].values()),
                          media["results"]["including_embed"]["checker_only_differs"])
+
+    def test_quoted_boundary(self):
+        data = read("quote-results")
+        before = read("placement-raw")
+        after = read("placement-quote")
+        audit = read("placement-delta")
+        self.assertEqual(data["checker"], after["checker"])
+        self.assertEqual(data["checker"], read("changes6")["new"])
+        self.assertEqual(sum(data["counts"].values()), 7 * 4 * 3 * 10 * 6 * 6)
+        self.assertEqual(sum((Counter(v) for v in data["by_start"].values()), Counter()),
+                         data["counts"])
+        self.assertEqual(audit["signatures"], [before["signature"], after["signature"]])
+        difference = before["totals"]["missing"] - after["totals"]["missing"]
+        self.assertEqual(difference, audit["counts"]["fixed"])
+        self.assertEqual(sum(r["added"] for r in audit["changed"].values()), difference)
+        self.assertEqual(audit["counts"]["split_unchanged"],
+                         after["totals"]["extra"] + after["totals"]["missing"])
 
     def test_orderings(self):
         sizes = read("order-results")["by_size"]
