@@ -117,3 +117,5 @@ diff research/spec-transitions.json "$work/changes.json"
 ~~~
 
 [Compare placement order and reference labels](DIRECTION.md).
+
+[Compare two renderers on the remaining discrepancies](RENDERERS.md).

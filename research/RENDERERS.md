@@ -1,0 +1,44 @@
+# Which parser should a maintainer trust?
+
+Two Markdown engines can select different files from the same source. Consider this synthetic example.
+
+~~~md
+[ref][bad[name]]
+
+[ref]: file.md
+~~~
+
+With markdown-it-py 3.0.0 in CommonMark mode, the local destination list is empty. Pandoc 3.1.11.1 in CommonMark mode and our list revision include `file.md`. A nested pair of brackets changes whether the second token is treated as a reference label and whether the first can be read on its own. See the [reference link rules](https://spec.commonmark.org/0.31.2/#reference-links). Keep a concrete example like this when reporting a mismatch and specify the renderer.
+
+## Review only the discrepancies
+
+From the [joined example grid](SPEC.md), select all 808 inputs where our list revision and markdown-it-py had different local path counts. Run Pandoc separately on each of those inputs, using its CommonMark reader and HTML writer. Extract paths with the same HTML parser and compare multisets. The published CommonMark source is by John MacFarlane, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+| Join | Both renderers agree | Pandoc matches checker | Three distinct results |
+| --- | ---: | ---: | ---: |
+| Adjacent | 98 | 317 | 84 |
+| Space | 7 | 49 | 0 |
+| Newline | 98 | 72 | 0 |
+| Blank line | 5 | 78 | 0 |
+| Total | 208 | 516 | 84 |
+
+[Full review counts](review-list.json) include sample example numbers, participation counts and a digest of failing pairs and classifications. When both engines agree we prioritize the discrepancy for investigation. Agreement does not prove correctness. The two engines can share a mistake, and the checker deliberately implements a limited dialect.
+
+**Selection matters.** The 808 inputs were chosen because one engine disagreed with us. The table cannot rank the two engines on arbitrary Markdown. In particular, it provides no information about cases where markdown-it-py and our tool agree but Pandoc differs.
+
+## Check a sample without filtering on outcomes
+
+[The second procedure](renderer_sample.py) draws eight distinct right-hand examples per left example and separator. It uses a deterministic seed for each stratum. This yields 20,864 comparisons regardless of which tools agree. It also measures each tool against the 652 published HTML outputs in isolation. The checker version in this second study includes multiline reference changes. The two study designs and versions differ, so their percentages should not be compared as a trend.
+
+## Reproduce
+
+Use the temporary working directory and pinned specification from [the specification audit](SPEC.md), Python 3.13, markdown-it-py 3.0.0 and Pandoc 3.1.11.1. The optional renderer studies invoke the local Pandoc executable in sandbox mode. The normal checker requires none of these extra packages.
+
+~~~sh
+cp research/spec_audit.py research/spec_pairs.py research/renderer_review.py research/renderer_sample.py "$work/research/"
+git show b90f722b88279ab3bc36d25b567805a77cda49c4:check_links.py > "$work/check_links.py"
+python "$work/research/renderer_review.py" "$work/spec.txt" "$work/review.json"
+diff research/review-list.json "$work/review.json"
+git show 0e0e04ac9cdf4c69ee1acf07e729b84c1cacb4a9:check_links.py > "$work/check_links.py"
+python "$work/research/renderer_sample.py" "$work/spec.txt" "$work/sample.json"
+~~~
