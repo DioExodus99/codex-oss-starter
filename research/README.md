@@ -84,3 +84,5 @@ diff research/pairs-references.json "$work/pairs-references.json"
 diff research/pairs-before.json "$work/pairs-before.json"
 diff research/pairs-after.json "$work/pairs-after.json"
 ```
+
+[Follow the next study of 24 Markdown contexts](INTERACTIONS.md).
