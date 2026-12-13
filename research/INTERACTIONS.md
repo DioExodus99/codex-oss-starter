@@ -82,3 +82,14 @@ git show 243e068060c2029a52a4da26fcfc5dc8091fe615:check_links.py > "$work/run/ch
 python "$work/run/research/composition.py" "$work/base.py" "$work/pilot.json" --first 100 --rounds 12 --per-cell 16
 diff research/join-pilot.json "$work/pilot.json"
 ~~~
+
+## Replay the 60 misses
+
+[The updated checker](join-replay.json) repaired all 60 missing occurrences with no new disagreements on the 442,368 pilot trials. The old checker in this comparison is the first paragraph implementation, not the initial project. The comparison uses exactly the same randomly generated inputs and reference parser as the pilot. This is a regression check.
+
+~~~sh
+git show 243e068060c2029a52a4da26fcfc5dc8091fe615:check_links.py > "$work/paragraph.py"
+git show 64dcb9e228de699c9fd8738b59126ae54dc7383d:check_links.py > "$work/run/check_links.py"
+python "$work/run/research/composition.py" "$work/paragraph.py" "$work/replay.json" --first 100 --rounds 12 --per-cell 16
+diff research/join-replay.json "$work/replay.json"
+~~~

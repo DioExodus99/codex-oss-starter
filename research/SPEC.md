@@ -47,3 +47,18 @@ cp research/spec_pairs.py "$work/research/"
 git show 8a3c797cb4516e1d30d871281bc24a065c9c1a0c:check_links.py > "$work/check_links.py"
 python "$work/research/spec_pairs.py" "$work/spec.txt" "$work/joins.json"
 ~~~
+
+### First combined results
+
+All 652 fragments agreed with the reference on local path counts in isolation. Joining them produced **4,986 disagreements in 1,700,416 trials**. Each row below uses exactly the same ordered pairs of examples.
+
+| Separator | Reference path counts changed | Checker disagreed | Missing path occurrences | Extra path occurrences |
+| --- | ---: | ---: | ---: | ---: |
+| None | 51,286 | 1,884 | 746 | 1,329 |
+| Space | 50,339 | 1,558 | 491 | 1,231 |
+| Newline | 12,502 | 1,366 | 265 | 1,321 |
+| Blank line | 2,457 | 178 | 9 | 239 |
+
+[Download the counts and example IDs](spec-pairs-first.json) or compare them with `diff research/spec-pairs-first.json "$work/joins.json"`. The error digest hashes each failing pair in ascending order as UTF-8 decimal integers separated by a comma and followed by a newline.
+
+A blank line reduced disagreements in this test but did not eliminate them. Markdown definitions have document-wide effects, and a block can continue across blank lines. A build tool that combines Markdown fragments should check the assembled document too. These artificial joins include malformed constructs. The counts do not estimate error rates on working repositories.
