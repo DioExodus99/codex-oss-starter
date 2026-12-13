@@ -105,3 +105,29 @@ git show fbc121b15c7f729188660f41289a7cc28ed64f41:check_links.py > "$work/check_
 python "$work/research/changes.py" "$work/spec.txt" "$work/previous.py" "$work/changes4.json"
 diff research/changes4.json "$work/changes4.json"
 ~~~
+
+## Replay after separating nested HTML
+
+[The paired comparison](changes5.json) found nine corrections at the blank-line boundary and no newly disagreeing pairs across 1,700,416 joins. That reverses all nine regressions reported above. The [second-renderer check](review5.json) returned the same discrepancy IDs and classifications as the earlier context revision, with 421 adjacent, 47 space, 72 newline and 78 blank-line disagreements. Pandoc matched the checker on each of these 618 inputs. The original 2,097,152-case [inline regression test](README.md) also reproduced its stored results.
+
+~~~sh
+git show fbc121b15c7f729188660f41289a7cc28ed64f41:check_links.py > "$work/previous.py"
+git show 1ac817a29c7e8698f01ba74def28a10e8986a1d5:check_links.py > "$work/check_links.py"
+python "$work/research/changes.py" "$work/spec.txt" "$work/previous.py" "$work/changes5.json"
+python "$work/research/renderer_review.py" "$work/spec.txt" "$work/review5.json"
+diff research/changes5.json "$work/changes5.json"
+diff research/review5.json "$work/review5.json"
+~~~
+
+## Remove the selection step
+
+[The full comparison](renderer_full.py) sends all the joined documents to Pandoc, regardless of the result from the first renderer. To reduce startup overhead it uses [a Lua filter](batch.lua) to transport 652 separate inputs as numbered JSON blocks. Each input has its own CommonMark read and HTML write. The program verifies the order of the outputs and checks the extracted paths from each of the 652 original examples against an individual Pandoc process before scoring joins. All inputs come from the pinned specification.
+
+A pair can be positive if either renderer includes a local path. We record these counts separately. The sampled column recreates the same eight right-hand IDs per stratum as the smaller study on the current checker revision. Its counts are a subset of the full grid.
+
+~~~sh
+cp research/renderer_full.py research/batch.lua "$work/research/"
+python "$work/research/renderer_full.py" "$work/spec.txt" "$work/full.json" --limit 2
+~~~
+
+Omit `--limit 2` to evaluate all left-hand examples. Use Pandoc 3.1.11.1 with Lua support and the versions of Python and markdown-it-py listed above.
