@@ -85,5 +85,21 @@ class RetargetTests(unittest.TestCase):
         self.assertEqual(self.changes(old, new), [])
 
 
+    def test_partial_line_duplicate_forbids_suggestion(self):
+        old = '# Setup\n<a name="server"></a>\nOld'
+        new = '# Setup\nSee <a id="server"></a> copy\n# Setup\n<a name="server"></a>\nNew'
+        self.assertEqual(list(compare(index(old), index(new))), [])
+
+    def test_fenced_example_does_not_hide_suggestion(self):
+        old = '# Setup\n<a name="server"></a>\nOld'
+        new = '# Setup\n~~~\n<a name="server"></a>\n~~~\n# Setup\n<a name="server"></a>\nNew'
+        self.assertEqual(len(list(compare(index(old), index(new)))), 1)
+
+    def test_ambiguous_generated_anchor_is_not_suggested(self):
+        old = '# Setup\nA'
+        new = '# Setup\n<a id="setup-1"></a>\nB\n# Setup\nA'
+        self.assertEqual(list(compare(index(old), index(new))), [])
+
+
 if __name__ == "__main__":
     unittest.main()

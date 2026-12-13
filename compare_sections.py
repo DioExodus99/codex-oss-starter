@@ -1,13 +1,13 @@
 """Look for valid Markdown anchors that now lead to a different section."""
 import argparse
-from collections import Counter, defaultdict
+from collections import defaultdict
 import json
 from pathlib import Path
 import re
 import sys
 from typing import NamedTuple
 
-from check_links import sections, slug
+from check_links import anchor_counts, sections, slug
 
 
 MARKER = re.compile(
@@ -29,8 +29,8 @@ def index(text):
     lines = text.splitlines()
     headings = list(sections(lines))
     bodies = defaultdict(list)
-    anchors = {h.anchor for h in headings if h.anchor}
-    marker_counts = Counter(m[2] for line in lines if (m := MARKER.fullmatch(line)))
+    counts = anchor_counts(lines, headings)
+    anchors = {h.anchor for h in headings if h.anchor and counts[h.anchor] == 1}
     for i, heading in enumerate(headings):
         stop = headings[i+1].line - 1 if i+1 < len(headings) else len(lines)
         body = "\n".join(lines[heading.end_line:stop]).strip("\n")
@@ -38,7 +38,7 @@ def index(text):
         marker = MARKER.fullmatch(first)
         if marker:
             name = marker[2]
-            if marker_counts[name] == 1 and name not in anchors:
+            if counts[name] == 1 and name not in anchors:
                 bodies["marker", name].append(heading)
         elif body.strip():
             bodies["body", slug(heading.title), body].append(heading)
@@ -47,14 +47,15 @@ def index(text):
 
 def compare(original, revised):
     """Compare indexes. Require one unambiguous match and a surviving old anchor."""
-    _, old = original
+    original_anchors, old = original
     anchors, new = revised
     for key, candidates in old.items():
         matches = new.get(key, ())
         if len(candidates) != 1 or len(matches) != 1:
             continue
         before, after = candidates[0], matches[0]
-        if before.anchor in anchors and before.anchor != after.anchor and after.anchor:
+        if (before.anchor in original_anchors and before.anchor in anchors
+                and before.anchor != after.anchor and after.anchor in anchors):
             stable = key[1] if key[0] == "marker" else None
             yield Move(before.anchor, after.anchor, before.line, after.line, stable)
 

@@ -58,5 +58,40 @@ class Anchors(unittest.TestCase):
             self.assertEqual(scan(root, anchors=True)[1][0].reason, "outside root")
 
 
+    def check_fragment(self, text, name="server"):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "target.md").write_text(text, encoding="utf-8")
+            (root / "index.md").write_text(f"[Read](target.md#{name})", encoding="utf-8")
+            self.assertEqual(scan(root)[1], [])
+            return [f.reason for f in scan(root, anchors=True)[1]]
+
+    def test_same_heading_and_marker(self):
+        self.assertEqual(self.check_fragment('# Server\n\n<a name="server"></a>'),
+                         ["ambiguous anchor"])
+
+    def test_duplicate_in_one_html_block(self):
+        text = '<div>\n<a name="server"></a>\n<a id="server"></a>\n</div>'
+        self.assertEqual(self.check_fragment(text), ["ambiguous anchor"])
+
+    def test_same_name_and_id_one_element(self):
+        self.assertEqual(self.check_fragment('<a name="server" id="server"></a>'), [])
+
+    def test_example_does_not_duplicate(self):
+        text = '<a id="server"></a>\n\n~~~html\n<a id="server"></a>\n~~~'
+        self.assertEqual(self.check_fragment(text), [])
+
+    def test_duplicate_only_when_referenced(self):
+        text = '# Server\n\n<a name="server"></a>\n\n# Client'
+        self.assertEqual(self.check_fragment(text, "client"), [])
+
+    def test_duplicate_percent_encoded_target(self):
+        text = '<a id="server"></a> and <a id="serv&#101;r"></a>'
+        self.assertEqual(self.check_fragment(text, "s%65rver"), ["ambiguous anchor"])
+
+    def test_distinct_case(self):
+        self.assertEqual(self.check_fragment('<a name="Server"></a> and <a id="server"></a>'), [])
+
+
 if __name__ == "__main__":
     unittest.main()

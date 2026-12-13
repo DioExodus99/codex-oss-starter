@@ -8,6 +8,7 @@ import string
 import sys
 import unicodedata
 from bisect import bisect_right
+from collections import Counter
 from html.parser import HTMLParser
 from itertools import groupby
 from pathlib import Path
@@ -92,11 +93,12 @@ class RawLinks(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links = []
-        self.anchors = set()
+        self.anchors = Counter()
 
     def handle_starttag(self, tag, attrs):
         if tag == "a":
-            self.anchors.update(value for name, value in attrs if name in ("id", "name") and value)
+            # The same name and id on one tag still identify one location.
+            self.anchors.update({value for name, value in attrs if name in ("id", "name") and value})
         key = {"a": "href", "img": "src"}.get(tag)
         if key:
             for name, value in attrs:
@@ -472,8 +474,11 @@ def sections(lines):
         yield Section(number, title, anchor, number if heading else last + 1)
 
 
-def anchor_ids(source):
-    anchors = {item.anchor for item in sections(source)}
+def anchor_counts(source, headings=None):
+    """Count distinct locations per anchor, including explicit HTML markers."""
+    if headings is None:
+        headings = sections(source)
+    anchors = Counter(item.anchor for item in headings)
     for group, rows in groupby(content(source, {}), key=lambda row: row[2]):
         text = "\n".join(line for _, line, _ in rows)
         if "<" in text:
@@ -482,6 +487,10 @@ def anchor_ids(source):
             else:
                 inline(text, {}, anchors)
     return anchors
+
+
+def anchor_ids(source):
+    return set(anchor_counts(list(source)))
 
 
 def problem(root, source, target, sections_cache=None):
@@ -504,13 +513,15 @@ def problem(root, source, target, sections_cache=None):
             if dest not in sections_cache:
                 try:
                     with dest.open(encoding="utf-8-sig") as handle:
-                        sections_cache[dest] = anchor_ids(list(handle))
+                        sections_cache[dest] = anchor_counts(list(handle))
                 except (OSError, UnicodeError):
                     # The file scanner reports unreadable documents separately.
                     sections_cache[dest] = None
             anchors = sections_cache[dest]
             if anchors is not None and fragment not in anchors:
                 return "missing anchor"
+            if anchors is not None and anchors[fragment] > 1:
+                return "ambiguous anchor"
     except (ValueError, OSError, RuntimeError):
         return "invalid path"
     return None
