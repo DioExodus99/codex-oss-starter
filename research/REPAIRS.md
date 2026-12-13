@@ -65,3 +65,30 @@ done
 python "$work/research/repair_test.py" "$work/after.json" --size 3
 diff research/repair-pilot-after.json "$work/after.json"
 ~~~
+
+## Five-topic results
+
+We evaluated 348,480 folder pairs per revision. There were 120 topic orders, 242 nonempty link configurations and 12 presentation conditions. The [original](repair-before.json) and [revised](repair-after.json) versions used the same generator, link parser and section comparison code. Only the folder reviewer differed.
+
+| Reviewer | Correct suggestions | False alerts | Missed stale links | Clean reviews with an alert |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 466,560 | 311,040 | 0 | 36,228 |
+| With line matching | 466,560 | 77,760 | 0 | 9,057 |
+
+The new rule removed 233,280 false alerts in this grid. Each of the 12 conditions originally contributed 25,920 false alerts. Nine conditions lost all of them. Three with indistinguishable lines retained all of them. **The 75% reduction depends directly on this mixture of templates.** It does not predict the reduction on any given project.
+
+Every review here has valid file and fragment targets. The test also assumes that the subject of a link persists through the change. It cannot measure what happens when an author intentionally reuses a label to introduce a different subject. For an indistinguishable pair, review the links in their surrounding paragraphs.
+
+~~~sh
+for version in before after
+do
+  rev=1a9c8afc0bacdd59995d2fd3c2bbd75424ddb0e5
+  if [ "$version" = after ]; then rev=7e7ca093c61e0e68b44dbd9a3a7124adcb70d4b5; fi
+  for file in check_links.py compare_sections.py review_docs.py
+  do
+    git show "$rev:$file" > "$work/$file"
+  done
+  python "$work/research/repair_test.py" "$work/$version.json" --size 5 --jobs 2
+  diff "research/repair-$version.json" "$work/$version.json"
+done
+~~~

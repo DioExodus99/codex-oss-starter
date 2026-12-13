@@ -95,7 +95,7 @@ class EvidenceTests(unittest.TestCase):
             self.assertLessEqual(row["exact_policy"], row["reviews"])
 
     def test_link_repairs(self):
-        for name in ("repair-pilot", "repair-pilot-after"):
+        for name in ("repair-pilot", "repair-pilot-after", "repair-before", "repair-after"):
             report = read(name)
             n = report["size"]
             self.assertEqual(len(report["scores"]), 4 * 3)

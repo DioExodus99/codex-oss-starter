@@ -1,0 +1,119 @@
+{
+  "sha256": {
+    "check_links.py": "63a2d878d15a19c60534a01d5d9b645cb6a263270a10790b42f83c7903e1d4a8",
+    "compare_sections.py": "534d8aeac87dc5053ff4bce49516d6af5d130978fc8b9a44f9754642e091688c",
+    "review_docs.py": "9631f0401b621829e611bcae9256918498391a8a214f08b9e797ed5124a69015",
+    "repair_test.py": "a23d6cefb660e7037ebf9e189d5379c0e407ea273e94247698c06f5ecd4c23e6"
+  },
+  "size": 5,
+  "scores": {
+    "inline/distinct": {
+      "reviews": 29040,
+      "stale": 38880,
+      "repaired": 38880,
+      "correct": 38880,
+      "false": 25920,
+      "missed": 0,
+      "clean_with_alert": 3019
+    },
+    "inline/generic": {
+      "reviews": 29040,
+      "stale": 38880,
+      "repaired": 38880,
+      "correct": 38880,
+      "false": 25920,
+      "missed": 0,
+      "clean_with_alert": 3019
+    },
+    "inline/reverse": {
+      "reviews": 29040,
+      "stale": 38880,
+      "repaired": 38880,
+      "correct": 38880,
+      "false": 25920,
+      "missed": 0,
+      "clean_with_alert": 3019
+    },
+    "html/distinct": {
+      "reviews": 29040,
+      "stale": 38880,
+      "repaired": 38880,
+      "correct": 38880,
+      "false": 25920,
+      "missed": 0,
+      "clean_with_alert": 3019
+    },
+    "html/generic": {
+      "reviews": 29040,
+      "stale": 38880,
+      "repaired": 38880,
+      "correct": 38880,
+      "false": 25920,
+      "missed": 0,
+      "clean_with_alert": 3019
+    },
+    "html/reverse": {
+      "reviews": 29040,
+      "stale": 38880,
+      "repaired": 38880,
+      "correct": 38880,
+      "false": 25920,
+      "missed": 0,
+      "clean_with_alert": 3019
+    },
+    "reference/distinct": {
+      "reviews": 29040,
+      "stale": 38880,
+      "repaired": 38880,
+      "correct": 38880,
+      "false": 25920,
+      "missed": 0,
+      "clean_with_alert": 3019
+    },
+    "reference/generic": {
+      "reviews": 29040,
+      "stale": 38880,
+      "repaired": 38880,
+      "correct": 38880,
+      "false": 25920,
+      "missed": 0,
+      "clean_with_alert": 3019
+    },
+    "reference/reverse": {
+      "reviews": 29040,
+      "stale": 38880,
+      "repaired": 38880,
+      "correct": 38880,
+      "false": 25920,
+      "missed": 0,
+      "clean_with_alert": 3019
+    },
+    "named/distinct": {
+      "reviews": 29040,
+      "stale": 38880,
+      "repaired": 38880,
+      "correct": 38880,
+      "false": 25920,
+      "missed": 0,
+      "clean_with_alert": 3019
+    },
+    "named/generic": {
+      "reviews": 29040,
+      "stale": 38880,
+      "repaired": 38880,
+      "correct": 38880,
+      "false": 25920,
+      "missed": 0,
+      "clean_with_alert": 3019
+    },
+    "named/reverse": {
+      "reviews": 29040,
+      "stale": 38880,
+      "repaired": 38880,
+      "correct": 38880,
+      "false": 25920,
+      "missed": 0,
+      "clean_with_alert": 3019
+    }
+  }
+}
