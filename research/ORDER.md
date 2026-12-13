@@ -94,3 +94,43 @@ done
 python "$work/research/order_test.py" "$work/order.json" --maximum 10 --jobs 4
 diff research/order-results.json "$work/order.json"
 ~~~
+
+## Completed directory review
+
+[Directory results](review-results.json) cover 74,400 reviews for each of the six edits. The reviewer matched the specified policy in all 446,400 comparisons. Renaming headings introduced 192,000 missing anchors. Removing the guide introduced 192,000 missing files counted per link. Duplicating an existing problem added 74,400 warnings. The three conditions that preserved bodies and headings each produced 153,600 correct suggestions.
+
+That success hides a limitation. In the condition where all instructions changed, **153,600 linked moves went undetected**. The policy explicitly allowed the reviewer to abstain. A clean result cannot establish that every link retained its meaning.
+
+To reproduce the run, use a full clone and Python 3.12. The test program lives alongside these results and the reviewed code comes from the earlier snapshot.
+
+~~~sh
+work=$(mktemp -d)
+mkdir "$work/research"
+cp research/review_matrix.py "$work/research/"
+rev=bb43d69b40f9ca5a588204ddadd5d73ada47463f
+for file in check_links.py compare_sections.py review_docs.py
+do
+  git show "$rev:$file" > "$work/$file"
+done
+python "$work/research/review_matrix.py" "$work/reviews.json" --size 5 --jobs 2
+diff research/review-results.json "$work/reviews.json"
+~~~
+
+## Can a permanent name preserve the destination?
+
+[The identity experiment](identity_test.py) edits every body and varies what happens to the section name. The expected subject follows its instructions. A correct suggestion must identify the old generated anchor, its new position and the subject's correct permanent name together.
+
+| Label condition | Change |
+| --- | --- |
+| absent | No section has a marker |
+| stable | Each unique name stays with its subject |
+| duplicate | Every section uses the same name |
+| position | Each name stays at its original page position |
+| switched | Swap the names of subjects zero and one regardless of order |
+| deleted | Remove the name of subject zero |
+
+Switching two names deliberately separates a reader's intended subject from the identifier the program sees. A wrong suggested destination counts as a false suggestion and can also leave a real move undetected. We count the number of affected documents separately.
+
+~~~sh
+python research/identity_test.py names.json --maximum 6
+~~~

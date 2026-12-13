@@ -1,0 +1,61 @@
+{
+  "size": 5,
+  "batches": 120,
+  "hashes": {
+    "check_links": "8bcbbb22c2895b4b5e6d00635dc13808a267617141c413913c96b8dc98f4ce2f",
+    "compare_sections": "80f2d4b6bd874284881b03bb54b30097d0e4d5b6b1fd5aaf56ea68a6e2ccb896",
+    "review_docs": "9b320e1c05bbb7c787f36df8b76748e2f3c831a285592f381155034f74683bae"
+  },
+  "scores": {
+    "keep": {
+      "reviews": 74400,
+      "exact_policy": 74400,
+      "expected_new": 0,
+      "reported_new": 0,
+      "expected_suggestions": 153600,
+      "reported_suggestions": 153600
+    },
+    "swap_with_edits": {
+      "reviews": 74400,
+      "exact_policy": 74400,
+      "expected_new": 0,
+      "reported_new": 0,
+      "expected_suggestions": 0,
+      "reported_suggestions": 0,
+      "moves_hidden_by_edits": 153600
+    },
+    "rename": {
+      "reviews": 74400,
+      "exact_policy": 74400,
+      "expected_new": 192000,
+      "reported_new": 192000,
+      "expected_suggestions": 0,
+      "reported_suggestions": 0
+    },
+    "add_missing": {
+      "reviews": 74400,
+      "exact_policy": 74400,
+      "expected_new": 74400,
+      "reported_new": 74400,
+      "expected_suggestions": 153600,
+      "reported_suggestions": 153600
+    },
+    "remove_guide": {
+      "reviews": 74400,
+      "exact_policy": 74400,
+      "expected_new": 192000,
+      "reported_new": 192000,
+      "expected_suggestions": 0,
+      "reported_suggestions": 0
+    },
+    "repair": {
+      "reviews": 74400,
+      "exact_policy": 74400,
+      "expected_new": 0,
+      "reported_new": 0,
+      "expected_suggestions": 153600,
+      "reported_suggestions": 153600
+    }
+  },
+  "examples": {}
+}
