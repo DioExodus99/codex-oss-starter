@@ -130,6 +130,7 @@ The designated path changed presence in the reference output after 1,137,264 of 
 | [List continuation](placement-second.json) | 3,960 | 8,352 | 12,312 |
 | [Context handling](placement-context.json) | 2,856 | 4,224 | 7,080 |
 | [Nested HTML](placement-nested.json) | 2,208 | 3,480 | 5,688 |
+| [Separate nested streams](placement-raw.json) | 2,208 | 3,456 | 5,664 |
 
 All 8,352 extra detections in the second run occurred with four spaces or a tab. Of the 3,960 missed paths, 3,888 also used one of those indentation styles. The remaining 72 came from unindented or two-space examples. This is evidence about the constructed grid. The design deliberately gives deeply indented probes substantial weight.
 
@@ -155,4 +156,12 @@ diff research/placement-context.json "$work/context.json"
 git show fbc121b15c7f729188660f41289a7cc28ed64f41:check_links.py > "$work/check_links.py"
 python "$work/research/sentinels.py" "$work/spec.txt" "$work/nested.json"
 diff research/placement-nested.json "$work/nested.json"
+~~~
+
+The revised stream rule brought bare probes back to zero mismatches. Total extra detections fell by 24 while missing detections stayed at 2,208. Every remaining disagreement in this grid involved a probe indented by four spaces or a tab. Those groups each had 1,104 missing and 1,728 extra detections. Across both groups, the 5,664 discrepancies represent 0.071% of the full grid. That percentage depends on the chosen distribution of probes.
+
+~~~sh
+git show 1ac817a29c7e8698f01ba74def28a10e8986a1d5:check_links.py > "$work/check_links.py"
+python "$work/research/sentinels.py" "$work/spec.txt" "$work/raw.json"
+diff research/placement-raw.json "$work/raw.json"
 ~~~

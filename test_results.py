@@ -56,7 +56,7 @@ class EvidenceTests(unittest.TestCase):
                                  errors)
 
     def test_placement_partitions(self):
-        for name in ("first", "second", "context", "nested"):
+        for name in ("first", "second", "context", "nested", "raw"):
             path = DATA / ("placement-" + name + ".json")
             with self.subTest(path=path.name):
                 report = read(path.stem)
