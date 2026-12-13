@@ -1,0 +1,457 @@
+{
+  "checker": "fa613bf5da39e89b9552bd79629d2464f39b3a89df4f357d507e7608466152e1",
+  "generator": "4b47015618ccf83cf0b5296e1707c6fc3545fea428313ba9b5714dbe7d5c9123",
+  "start": 1,
+  "stop": 652,
+  "trials": 8011776,
+  "totals": {
+    "present": 3011720,
+    "changed": 1137264,
+    "absent": 4987744,
+    "missing": 3960,
+    "extra": 8352
+  },
+  "breakdown": {
+    "style": {
+      "link": {
+        "present": 424620,
+        "absent": 575052,
+        "missing": 584,
+        "extra": 1216
+      },
+      "image": {
+        "present": 424628,
+        "absent": 575044,
+        "missing": 584,
+        "extra": 1216
+      },
+      "titled": {
+        "present": 424852,
+        "absent": 574820,
+        "missing": 584,
+        "extra": 1216
+      },
+      "angle": {
+        "present": 424620,
+        "absent": 575052,
+        "missing": 584,
+        "extra": 1216
+      },
+      "html": {
+        "present": 469084,
+        "absent": 530628,
+        "missing": 568,
+        "extra": 1192
+      },
+      "html_image": {
+        "present": 468988,
+        "absent": 530652,
+        "missing": 640,
+        "extra": 1192
+      },
+      "reference": {
+        "absent": 813244,
+        "present": 187468,
+        "extra": 552,
+        "missing": 208
+      },
+      "shortcut": {
+        "absent": 813252,
+        "present": 187460,
+        "extra": 552,
+        "missing": 208
+      }
+    },
+    "wrapper": {
+      "bare": {
+        "present": 382596,
+        "absent": 284412,
+        "extra": 528,
+        "missing": 112
+      },
+      "prose": {
+        "present": 320688,
+        "absent": 346528,
+        "extra": 384,
+        "missing": 48
+      },
+      "heading": {
+        "present": 382384,
+        "absent": 283760,
+        "extra": 1392,
+        "missing": 112
+      },
+      "quote": {
+        "present": 382936,
+        "absent": 283232,
+        "missing": 376,
+        "extra": 1104
+      },
+      "list": {
+        "present": 382936,
+        "absent": 283760,
+        "extra": 816,
+        "missing": 136
+      },
+      "bold": {
+        "present": 320340,
+        "absent": 346876,
+        "extra": 384,
+        "missing": 48
+      },
+      "inline_code": {
+        "absent": 662560,
+        "present": 5088
+      },
+      "fence": {
+        "absent": 578736,
+        "present": 86256,
+        "missing": 2432,
+        "extra": 224
+      },
+      "comment": {
+        "absent": 667600,
+        "present": 48
+      },
+      "details": {
+        "absent": 449624,
+        "present": 216408,
+        "extra": 1472,
+        "missing": 144
+      },
+      "nested_quote": {
+        "present": 382936,
+        "absent": 283232,
+        "missing": 376,
+        "extra": 1104
+      },
+      "list_fence": {
+        "absent": 517424,
+        "present": 149104,
+        "extra": 944,
+        "missing": 176
+      }
+    },
+    "indent": {
+      "none": {
+        "present": 1140776,
+        "absent": 862132,
+        "missing": 36
+      },
+      "two": {
+        "present": 1137800,
+        "absent": 865108,
+        "missing": 36
+      },
+      "four": {
+        "absent": 1630832,
+        "present": 365992,
+        "missing": 1944,
+        "extra": 4176
+      },
+      "tab": {
+        "absent": 1629672,
+        "present": 367152,
+        "missing": 1944,
+        "extra": 4176
+      }
+    },
+    "side": {
+      "before": {
+        "present": 1022896,
+        "absent": 2982992
+      },
+      "after": {
+        "absent": 2004752,
+        "present": 1988824,
+        "missing": 3960,
+        "extra": 8352
+      }
+    },
+    "separator": {
+      "adjacent": {
+        "present": 836424,
+        "absent": 1165016,
+        "missing": 1328,
+        "extra": 176
+      },
+      "space": {
+        "present": 836192,
+        "absent": 1165248,
+        "missing": 1328,
+        "extra": 176
+      },
+      "newline": {
+        "present": 755568,
+        "absent": 1240304,
+        "missing": 800,
+        "extra": 6272
+      },
+      "blank": {
+        "present": 583536,
+        "absent": 1417176,
+        "missing": 504,
+        "extra": 1728
+      }
+    },
+    "path": {
+      "sentinel-73.md": {
+        "present": 752930,
+        "absent": 1246936,
+        "missing": 990,
+        "extra": 2088
+      },
+      "docs/sentinel%2073.md": {
+        "present": 752930,
+        "absent": 1246936,
+        "missing": 990,
+        "extra": 2088
+      },
+      "sentinel(73).md": {
+        "present": 752930,
+        "absent": 1246936,
+        "missing": 990,
+        "extra": 2088
+      },
+      "\u03b4/sentinel-73.md": {
+        "present": 752930,
+        "absent": 1246936,
+        "missing": 990,
+        "extra": 2088
+      }
+    }
+  },
+  "highest": [
+    [
+      279,
+      944
+    ],
+    [
+      280,
+      944
+    ],
+    [
+      285,
+      592
+    ],
+    [
+      367,
+      592
+    ],
+    [
+      81,
+      432
+    ],
+    [
+      82,
+      432
+    ],
+    [
+      83,
+      432
+    ],
+    [
+      84,
+      432
+    ],
+    [
+      284,
+      432
+    ],
+    [
+      250,
+      288
+    ],
+    [
+      251,
+      288
+    ],
+    [
+      258,
+      288
+    ]
+  ],
+  "first_examples": {
+    "missing/quote": [
+      6,
+      "link",
+      "quote",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "missing/nested_quote": [
+      6,
+      "link",
+      "nested_quote",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "missing/fence": [
+      9,
+      "link",
+      "fence",
+      "four",
+      "after",
+      "adjacent",
+      "sentinel-73.md"
+    ],
+    "extra/details": [
+      9,
+      "link",
+      "details",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "extra/list_fence": [
+      9,
+      "link",
+      "list_fence",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "extra/fence": [
+      9,
+      "reference",
+      "fence",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "extra/bare": [
+      81,
+      "link",
+      "bare",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "extra/prose": [
+      81,
+      "link",
+      "prose",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "extra/heading": [
+      81,
+      "link",
+      "heading",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "extra/quote": [
+      81,
+      "link",
+      "quote",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "extra/list": [
+      81,
+      "link",
+      "list",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "extra/bold": [
+      81,
+      "link",
+      "bold",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "extra/nested_quote": [
+      81,
+      "link",
+      "nested_quote",
+      "four",
+      "after",
+      "newline",
+      "sentinel-73.md"
+    ],
+    "missing/list": [
+      156,
+      "html_image",
+      "list",
+      "none",
+      "after",
+      "blank",
+      "sentinel-73.md"
+    ],
+    "missing/bare": [
+      279,
+      "link",
+      "bare",
+      "four",
+      "after",
+      "blank",
+      "sentinel-73.md"
+    ],
+    "missing/prose": [
+      279,
+      "link",
+      "prose",
+      "four",
+      "after",
+      "blank",
+      "sentinel-73.md"
+    ],
+    "missing/heading": [
+      279,
+      "link",
+      "heading",
+      "four",
+      "after",
+      "blank",
+      "sentinel-73.md"
+    ],
+    "missing/bold": [
+      279,
+      "link",
+      "bold",
+      "four",
+      "after",
+      "blank",
+      "sentinel-73.md"
+    ],
+    "missing/details": [
+      279,
+      "html",
+      "details",
+      "four",
+      "after",
+      "blank",
+      "sentinel-73.md"
+    ],
+    "missing/list_fence": [
+      279,
+      "reference",
+      "list_fence",
+      "four",
+      "after",
+      "adjacent",
+      "sentinel-73.md"
+    ]
+  },
+  "signature": "3d7a6cb216358246af81827a3fb2a9d05e1426b5c19f4181e114aa8a37956733"
+}

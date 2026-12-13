@@ -119,3 +119,25 @@ diff research/spec-transitions.json "$work/changes.json"
 [Compare placement order and reference labels](DIRECTION.md).
 
 [Compare two renderers on the remaining discrepancies](RENDERERS.md).
+
+## Placement results
+
+The designated path changed presence in the reference output after 1,137,264 of the 8,011,776 joins. Comparing each checker to the joined reference produced the following results.
+
+| Revision | Missing | Extra | Total disagreements |
+| --- | ---: | ---: | ---: |
+| [Indentation](placement-first.json) | 29,416 | 8,896 | 38,312 |
+| [List continuation](placement-second.json) | 3,960 | 8,352 | 12,312 |
+
+All 8,352 extra detections in the second run occurred with four spaces or a tab. Of the 3,960 missed paths, 3,888 also used one of those indentation styles. The remaining 72 came from unindented or two-space examples. This is evidence about the constructed grid. The design deliberately gives deeply indented probes substantial weight.
+
+The first run had no disagreement with the probe placed before the published example. That finding is sensitive to the probe design. A [follow-up with reference definitions](DIRECTION.md) found failures in that direction as well.
+
+~~~sh
+git show 973ac2f7dcee48616d277d8cca1f3fb42398221a:check_links.py > "$work/check_links.py"
+python "$work/research/sentinels.py" "$work/spec.txt" "$work/first-placement.json"
+diff research/placement-first.json "$work/first-placement.json"
+git show b90f722b88279ab3bc36d25b567805a77cda49c4:check_links.py > "$work/check_links.py"
+python "$work/research/sentinels.py" "$work/spec.txt" "$work/second-placement.json"
+diff research/placement-second.json "$work/second-placement.json"
+~~~
