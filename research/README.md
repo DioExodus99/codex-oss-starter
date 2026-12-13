@@ -86,3 +86,5 @@ diff research/pairs-after.json "$work/pairs-after.json"
 ```
 
 [Follow the next study of 24 Markdown contexts](INTERACTIONS.md).
+
+[Compare local paths against published CommonMark examples](SPEC.md).
