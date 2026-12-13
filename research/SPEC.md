@@ -165,3 +165,15 @@ git show 1ac817a29c7e8698f01ba74def28a10e8986a1d5:check_links.py > "$work/check_
 python "$work/research/sentinels.py" "$work/spec.txt" "$work/raw.json"
 diff research/placement-raw.json "$work/raw.json"
 ~~~
+
+## Distinguish a checker error from a renderer difference
+
+[The placement review](placement_review.py) repeats the final rule's four-space and tab probes that came after the published example. That covers one quarter of the grid. The review compares a SHA-256 digest of all mismatch coordinates against the original full run. It also verifies the checker and generator fingerprints and the number of extra and missing probes. A mismatch causes the review to stop before writing its output.
+
+For each disagreement we independently render the input with Pandoc using [the same batched transport](RENDERERS.md#remove-the-selection-step). The question is binary. Does this one path appear at least once? Pandoc can agree with either side. This study samples only disagreements with markdown-it-py and cannot detect cases where both the checker and markdown-it-py miss a path.
+
+~~~sh
+cp research/placement_review.py research/renderer_full.py research/batch.lua "$work/research/"
+cp research/renderer_sample.py research/renderer_review.py "$work/research/"
+python "$work/research/placement_review.py" "$work/spec.txt" research/placement-raw.json "$work/placement-review.json"
+~~~

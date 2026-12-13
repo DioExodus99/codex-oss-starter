@@ -18,3 +18,17 @@ diff research/section-probe.json "$work/output.json"
 ~~~
 
 Only three files are needed for this experiment. A full file-existence scan of the partial download would flag other assets that were deliberately omitted.
+
+## What happens when two anchors share a name?
+
+A heading can produce the same fragment as a custom marker. A set of names loses this distinction. The checker now counts recognized locations and reports an ambiguous destination at the link that uses it. Identical `id` and `name` attributes on one tag count as one location. Two tags with the same name count as two.
+
+[The collision experiment](collision_test.py) constructs a guide from 18 block types and a second page with six links. Each block has a declared list of explicit locations and a flag indicating whether it introduces a heading. The expected inventory numbers repeated headings independently and adds each explicit location, ignoring code examples and comments. It tries a case variant, a percent-encoded equivalent, a second topic and two suffixed headings among the six links. A document is exact only if every link gets its correct classification.
+
+These are constructed expectations for the project's rule. They cannot establish how a hosting service sanitizes HTML or how a browser chooses between duplicate locations. Test a small grid from the repository root with Python 3.12.
+
+~~~sh
+python research/collision_test.py collisions.json --size 2
+~~~
+
+At size four the test uses all 18⁴ ordered block combinations with repetition.
