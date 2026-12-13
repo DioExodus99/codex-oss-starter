@@ -101,6 +101,22 @@ class EvidenceTests(unittest.TestCase):
                 self.assertEqual(row["moved"], 0 if mode == "unique" else (n-1)*factorial(n))
                 self.assertEqual(row["moved"], row["detected"] + row["missed"])
 
+    def test_name_permutations(self):
+        sizes = read("identity-results")["by_size"]
+        self.assertEqual(set(map(int, sizes)), set(range(2, 11)))
+        for key, modes in sizes.items():
+            n = int(key)
+            self.assertEqual(len(modes), 6)
+            for row in modes.values():
+                self.assertEqual(row["versions"], factorial(n))
+                self.assertEqual(row["moved"], (n-1)*factorial(n))
+                self.assertEqual(row["exact"] + row["missed"], row["moved"])
+                self.assertLessEqual(row["version_with_false"], row["false"])
+            # Each subject changes slot in all but (n-1)! of the n! orders.
+            one = factorial(n) - factorial(n-1)
+            self.assertEqual(modes["deleted"]["missed"], one)
+            self.assertEqual(modes["switched"]["missed"], 2*one)
+
     def test_folder_matrix(self):
         report = read("review-results")
         n = report["size"]

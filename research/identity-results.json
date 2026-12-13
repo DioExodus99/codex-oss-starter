@@ -1,0 +1,459 @@
+{
+  "sha256": {
+    "check_links.py": "63a2d878d15a19c60534a01d5d9b645cb6a263270a10790b42f83c7903e1d4a8",
+    "compare_sections.py": "534d8aeac87dc5053ff4bce49516d6af5d130978fc8b9a44f9754642e091688c",
+    "identity_test.py": "883f40156fdc7a7b1e6f1848d2bc4856404212733bc73069e4704e8385e6e3f1"
+  },
+  "by_size": {
+    "2": {
+      "absent": {
+        "versions": 2,
+        "moved": 2,
+        "exact": 0,
+        "false": 0,
+        "missed": 2,
+        "version_with_false": 0
+      },
+      "stable": {
+        "versions": 2,
+        "moved": 2,
+        "exact": 2,
+        "false": 0,
+        "missed": 0,
+        "version_with_false": 0
+      },
+      "duplicate": {
+        "versions": 2,
+        "moved": 2,
+        "exact": 0,
+        "false": 0,
+        "missed": 2,
+        "version_with_false": 0
+      },
+      "position": {
+        "versions": 2,
+        "moved": 2,
+        "exact": 0,
+        "false": 0,
+        "missed": 2,
+        "version_with_false": 0
+      },
+      "switched": {
+        "versions": 2,
+        "moved": 2,
+        "exact": 0,
+        "false": 2,
+        "missed": 2,
+        "version_with_false": 1
+      },
+      "deleted": {
+        "versions": 2,
+        "moved": 2,
+        "exact": 1,
+        "false": 0,
+        "missed": 1,
+        "version_with_false": 0
+      }
+    },
+    "3": {
+      "absent": {
+        "versions": 6,
+        "moved": 12,
+        "exact": 0,
+        "false": 0,
+        "missed": 12,
+        "version_with_false": 0
+      },
+      "stable": {
+        "versions": 6,
+        "moved": 12,
+        "exact": 12,
+        "false": 0,
+        "missed": 0,
+        "version_with_false": 0
+      },
+      "duplicate": {
+        "versions": 6,
+        "moved": 12,
+        "exact": 0,
+        "false": 0,
+        "missed": 12,
+        "version_with_false": 0
+      },
+      "position": {
+        "versions": 6,
+        "moved": 12,
+        "exact": 0,
+        "false": 0,
+        "missed": 12,
+        "version_with_false": 0
+      },
+      "switched": {
+        "versions": 6,
+        "moved": 12,
+        "exact": 4,
+        "false": 8,
+        "missed": 8,
+        "version_with_false": 5
+      },
+      "deleted": {
+        "versions": 6,
+        "moved": 12,
+        "exact": 8,
+        "false": 0,
+        "missed": 4,
+        "version_with_false": 0
+      }
+    },
+    "4": {
+      "absent": {
+        "versions": 24,
+        "moved": 72,
+        "exact": 0,
+        "false": 0,
+        "missed": 72,
+        "version_with_false": 0
+      },
+      "stable": {
+        "versions": 24,
+        "moved": 72,
+        "exact": 72,
+        "false": 0,
+        "missed": 0,
+        "version_with_false": 0
+      },
+      "duplicate": {
+        "versions": 24,
+        "moved": 72,
+        "exact": 0,
+        "false": 0,
+        "missed": 72,
+        "version_with_false": 0
+      },
+      "position": {
+        "versions": 24,
+        "moved": 72,
+        "exact": 0,
+        "false": 0,
+        "missed": 72,
+        "version_with_false": 0
+      },
+      "switched": {
+        "versions": 24,
+        "moved": 72,
+        "exact": 36,
+        "false": 36,
+        "missed": 36,
+        "version_with_false": 22
+      },
+      "deleted": {
+        "versions": 24,
+        "moved": 72,
+        "exact": 54,
+        "false": 0,
+        "missed": 18,
+        "version_with_false": 0
+      }
+    },
+    "5": {
+      "absent": {
+        "versions": 120,
+        "moved": 480,
+        "exact": 0,
+        "false": 0,
+        "missed": 480,
+        "version_with_false": 0
+      },
+      "stable": {
+        "versions": 120,
+        "moved": 480,
+        "exact": 480,
+        "false": 0,
+        "missed": 0,
+        "version_with_false": 0
+      },
+      "duplicate": {
+        "versions": 120,
+        "moved": 480,
+        "exact": 0,
+        "false": 0,
+        "missed": 480,
+        "version_with_false": 0
+      },
+      "position": {
+        "versions": 120,
+        "moved": 480,
+        "exact": 0,
+        "false": 0,
+        "missed": 480,
+        "version_with_false": 0
+      },
+      "switched": {
+        "versions": 120,
+        "moved": 480,
+        "exact": 288,
+        "false": 192,
+        "missed": 192,
+        "version_with_false": 114
+      },
+      "deleted": {
+        "versions": 120,
+        "moved": 480,
+        "exact": 384,
+        "false": 0,
+        "missed": 96,
+        "version_with_false": 0
+      }
+    },
+    "6": {
+      "absent": {
+        "versions": 720,
+        "moved": 3600,
+        "exact": 0,
+        "false": 0,
+        "missed": 3600,
+        "version_with_false": 0
+      },
+      "stable": {
+        "versions": 720,
+        "moved": 3600,
+        "exact": 3600,
+        "false": 0,
+        "missed": 0,
+        "version_with_false": 0
+      },
+      "duplicate": {
+        "versions": 720,
+        "moved": 3600,
+        "exact": 0,
+        "false": 0,
+        "missed": 3600,
+        "version_with_false": 0
+      },
+      "position": {
+        "versions": 720,
+        "moved": 3600,
+        "exact": 0,
+        "false": 0,
+        "missed": 3600,
+        "version_with_false": 0
+      },
+      "switched": {
+        "versions": 720,
+        "moved": 3600,
+        "exact": 2400,
+        "false": 1200,
+        "missed": 1200,
+        "version_with_false": 696
+      },
+      "deleted": {
+        "versions": 720,
+        "moved": 3600,
+        "exact": 3000,
+        "false": 0,
+        "missed": 600,
+        "version_with_false": 0
+      }
+    },
+    "7": {
+      "absent": {
+        "versions": 5040,
+        "moved": 30240,
+        "exact": 0,
+        "false": 0,
+        "missed": 30240,
+        "version_with_false": 0
+      },
+      "stable": {
+        "versions": 5040,
+        "moved": 30240,
+        "exact": 30240,
+        "false": 0,
+        "missed": 0,
+        "version_with_false": 0
+      },
+      "duplicate": {
+        "versions": 5040,
+        "moved": 30240,
+        "exact": 0,
+        "false": 0,
+        "missed": 30240,
+        "version_with_false": 0
+      },
+      "position": {
+        "versions": 5040,
+        "moved": 30240,
+        "exact": 0,
+        "false": 0,
+        "missed": 30240,
+        "version_with_false": 0
+      },
+      "switched": {
+        "versions": 5040,
+        "moved": 30240,
+        "exact": 21600,
+        "false": 8640,
+        "missed": 8640,
+        "version_with_false": 4920
+      },
+      "deleted": {
+        "versions": 5040,
+        "moved": 30240,
+        "exact": 25920,
+        "false": 0,
+        "missed": 4320,
+        "version_with_false": 0
+      }
+    },
+    "8": {
+      "absent": {
+        "versions": 40320,
+        "moved": 282240,
+        "exact": 0,
+        "false": 0,
+        "missed": 282240,
+        "version_with_false": 0
+      },
+      "stable": {
+        "versions": 40320,
+        "moved": 282240,
+        "exact": 282240,
+        "false": 0,
+        "missed": 0,
+        "version_with_false": 0
+      },
+      "duplicate": {
+        "versions": 40320,
+        "moved": 282240,
+        "exact": 0,
+        "false": 0,
+        "missed": 282240,
+        "version_with_false": 0
+      },
+      "position": {
+        "versions": 40320,
+        "moved": 282240,
+        "exact": 0,
+        "false": 0,
+        "missed": 282240,
+        "version_with_false": 0
+      },
+      "switched": {
+        "versions": 40320,
+        "moved": 282240,
+        "exact": 211680,
+        "false": 70560,
+        "missed": 70560,
+        "version_with_false": 39600
+      },
+      "deleted": {
+        "versions": 40320,
+        "moved": 282240,
+        "exact": 246960,
+        "false": 0,
+        "missed": 35280,
+        "version_with_false": 0
+      }
+    },
+    "9": {
+      "absent": {
+        "versions": 362880,
+        "moved": 2903040,
+        "exact": 0,
+        "false": 0,
+        "missed": 2903040,
+        "version_with_false": 0
+      },
+      "stable": {
+        "versions": 362880,
+        "moved": 2903040,
+        "exact": 2903040,
+        "false": 0,
+        "missed": 0,
+        "version_with_false": 0
+      },
+      "duplicate": {
+        "versions": 362880,
+        "moved": 2903040,
+        "exact": 0,
+        "false": 0,
+        "missed": 2903040,
+        "version_with_false": 0
+      },
+      "position": {
+        "versions": 362880,
+        "moved": 2903040,
+        "exact": 0,
+        "false": 0,
+        "missed": 2903040,
+        "version_with_false": 0
+      },
+      "switched": {
+        "versions": 362880,
+        "moved": 2903040,
+        "exact": 2257920,
+        "false": 645120,
+        "missed": 645120,
+        "version_with_false": 357840
+      },
+      "deleted": {
+        "versions": 362880,
+        "moved": 2903040,
+        "exact": 2580480,
+        "false": 0,
+        "missed": 322560,
+        "version_with_false": 0
+      }
+    },
+    "10": {
+      "absent": {
+        "versions": 3628800,
+        "moved": 32659200,
+        "exact": 0,
+        "false": 0,
+        "missed": 32659200,
+        "version_with_false": 0
+      },
+      "stable": {
+        "versions": 3628800,
+        "moved": 32659200,
+        "exact": 32659200,
+        "false": 0,
+        "missed": 0,
+        "version_with_false": 0
+      },
+      "duplicate": {
+        "versions": 3628800,
+        "moved": 32659200,
+        "exact": 0,
+        "false": 0,
+        "missed": 32659200,
+        "version_with_false": 0
+      },
+      "position": {
+        "versions": 3628800,
+        "moved": 32659200,
+        "exact": 0,
+        "false": 0,
+        "missed": 32659200,
+        "version_with_false": 0
+      },
+      "switched": {
+        "versions": 3628800,
+        "moved": 32659200,
+        "exact": 26127360,
+        "false": 6531840,
+        "missed": 6531840,
+        "version_with_false": 3588480
+      },
+      "deleted": {
+        "versions": 3628800,
+        "moved": 32659200,
+        "exact": 29393280,
+        "false": 0,
+        "missed": 3265920,
+        "version_with_false": 0
+      }
+    }
+  }
+}

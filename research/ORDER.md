@@ -150,3 +150,32 @@ done
 python "$work/research/review_matrix.py" "$work/replay.json" --size 5
 diff research/review-replay.json "$work/replay.json"
 ~~~
+
+## Completed identity sweep
+
+[Results for named sections](identity-results.json) cover 4,037,912 orders tested six ways, giving 24,227,472 comparisons. Each condition contains 35,878,886 moves. Every instruction changed.
+
+| Section names | Correct suggestions | False suggestions | Missed moves |
+| --- | ---: | ---: | ---: |
+| None | 0 | 0 | 35,878,886 |
+| Unique and carried with each subject | 35,878,886 | 0 | 0 |
+| Same name everywhere | 0 | 0 | 35,878,886 |
+| Fixed to position | 0 | 0 | 35,878,886 |
+| Two names exchanged | 28,621,288 | 7,257,598 | 7,257,598 |
+| First name deleted | 32,250,087 | 0 | 3,628,799 |
+
+Exchanging two valid names generated a false suggestion in 3,991,678 of the 4,037,912 orders. Deleting one name instead left the other subjects identifiable. If you move a section, move its name with it. If you change its purpose, review existing links before reusing the name. A linter cannot recover the intended topic from a unique but incorrect identifier.
+
+The experiment used the initial named-section implementation. Later changes also consider collisions with inline markers elsewhere in the file. To reproduce the historical run, use Python 3.12 and the first commit containing the study.
+
+~~~sh
+work=$(mktemp -d)
+mkdir "$work/research"
+rev=5dabae3986b32b8be635b4063017ef2647a42cc3
+for file in check_links.py compare_sections.py research/identity_test.py
+do
+  git show "$rev:$file" > "$work/$file"
+done
+python "$work/research/identity_test.py" "$work/identity.json" --maximum 10 --jobs 4
+diff research/identity-results.json "$work/identity.json"
+~~~
