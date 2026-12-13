@@ -42,3 +42,24 @@ python research/order_test.py order-results.json --maximum 6
 ~~~
 
 Use `--maximum 10` for the long run. The program writes cumulative results after each completed size. These synthetic permutations share a small set of assumptions. Accuracy on the unchanged bodies cannot be generalized to arbitrary edits, nested content or a specific hosting service.
+
+## Does the warning reach the right source file?
+
+[The directory test](review_matrix.py) writes disposable before and after projects locally and calls the public review function. It checks all 120 orders of five sections, all 31 nonempty subsets of their anchors, four destination syntaxes, five path spellings and six edits. A full run covers 446,400 reviews. Each version uses a different line for the pre-existing problem. The review should count it only once across versions unless a second copy appears.
+
+| Edit | Expected review behavior |
+| --- | --- |
+| Keep bodies | Suggest a new anchor only when a linked identity moved |
+| Edit all bodies | Withhold suggestions even when identities moved |
+| Rename all headings | Report the missing anchors |
+| Add a copy of an old issue | Report one new issue plus qualifying moves |
+| Remove the target document | Report a missing file per link |
+| Repair the old issue | Count a cleared finding plus qualifying moves |
+
+The four forms are inline links, HTML anchors, references and image notation. An image pointing to a Markdown file is a deliberate synthetic edge case. The five path spellings include a subdirectory, an encoded space and an absolute path rooted at the scanned folder. Expected locations come from permuting section identities. A policy pass includes withholding uncertain results, so it cannot be used as a measure of sensitivity to edits.
+
+~~~sh
+python research/review_matrix.py review-results.json --size 2
+~~~
+
+The small run uses two movable sections and three fixed ones. For the full grid pass `--size 5`. All temporary projects are removed automatically.
