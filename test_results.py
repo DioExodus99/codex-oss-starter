@@ -173,6 +173,25 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(modes["deleted"]["missed"], one)
             self.assertEqual(modes["switched"]["missed"], 2*one)
 
+    def test_frozen_replays(self):
+        final = read("review-final")
+        self.assertEqual(final["scores"], read("review-results")["scores"])
+        self.assertEqual(final["hashes"]["check_links"], read("readme-results")["checker"])
+        for module, digest in final["hashes"].items():
+            self.assertEqual(digest, read("repair-final")["sha256"][module + ".py"])
+        for name in ("order", "identity"):
+            short = read(name + "-replay")
+            self.assertEqual(set(map(int, short["by_size"])), set(range(2, 9)))
+            original = read(name + "-results")["by_size"]
+            self.assertEqual(short["by_size"], {str(n): original[str(n)] for n in range(2, 9)})
+            for module in ("check_links", "compare_sections"):
+                key = module if name == "order" else module + ".py"
+                self.assertEqual(short["sha256"][key], final["hashes"][module])
+        collision = read("collision-replay")
+        self.assertEqual(collision["checker"], final["hashes"]["check_links"])
+        for key in ("generator", "size", "docs", "exact", "confusion", "examples"):
+            self.assertEqual(collision[key], read("collision-after")[key])
+
     def test_folder_matrix(self):
         report = read("review-results")
         n = report["size"]
