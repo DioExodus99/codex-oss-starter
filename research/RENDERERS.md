@@ -83,3 +83,25 @@ python "$work/research/renderer_review.py" "$work/spec.txt" "$work/review3.json"
 diff research/changes3.json "$work/changes3.json"
 diff research/review3.json "$work/review3.json"
 ~~~
+
+## How a new regression appeared
+
+A later change reset the raw HTML parser at every block. That allowed an unfinished HTML tag followed by a list containing an image to be handled correctly, but [nine previously correct joins changed](changes4.json). They combined examples 156–158 with 21, 31 or 162 across a blank line. Both renderers omitted the same path that the checker included.
+
+In the revised rule, consecutive top-level HTML shares a parser across blank lines. A list, quote or intervening content separates the streams. For instance, in this synthetic case the unfinished start tag absorbs the second tag in the rendered stream.
+
+~~~md
+<div id="unfinished"
+text
+
+<a href="sample.md">
+~~~
+
+Prefix the last line with a list marker or a block quote marker, and both renderers expose the link again. Ideally the author would also repair the malformed HTML. The link checker is not an HTML validator.
+
+~~~sh
+git show 8974f7bb764ebfaf07c3064829d3399e66c2a082:check_links.py > "$work/previous.py"
+git show fbc121b15c7f729188660f41289a7cc28ed64f41:check_links.py > "$work/check_links.py"
+python "$work/research/changes.py" "$work/spec.txt" "$work/previous.py" "$work/changes4.json"
+diff research/changes4.json "$work/changes4.json"
+~~~

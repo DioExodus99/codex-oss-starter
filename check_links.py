@@ -272,6 +272,7 @@ def content(lines, definitions):
     """Collect block-level definitions and yield numbered lines grouped by paragraph."""
     fence = html_end = None
     raw_group = 0
+    last_top_html = None
     source = list(lines)
     depth = group = list_indent = 0
     parents = [0]
@@ -297,6 +298,7 @@ def content(lines, definitions):
                         if fence.fullmatch(rest):
                             fence = None
                     else:
+                        last_top_html = number if not (depth or list_indent) else None
                         yield number, rest, raw_group
                         if (not html_end and not rest.strip()) or (html_end and html_end in rest.lower()):
                             html_end = None
@@ -374,8 +376,12 @@ def content(lines, definitions):
         elif BLOCK.match(line) or (not paragraph and standalone_tag(line)):
             html_end = ""
         if html_end is not None:
-            # Each raw block gets a separate HTML parser even when adjacent.
-            raw_group -= 1
+            # Neighboring top-level HTML blocks share a parse stream.
+            # A list or quotation inserts a container boundary in rendered HTML.
+            if (last_top_html is None or depth or list_indent or
+                    any(s.strip() for s in source[last_top_html:number - 1])):
+                raw_group -= 1
+            last_top_html = number if not (depth or list_indent) else None
             yield number, line, raw_group
             if html_end and html_end in line.lower():
                 html_end = None

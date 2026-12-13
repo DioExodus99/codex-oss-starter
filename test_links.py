@@ -365,9 +365,17 @@ class ParserTests(unittest.TestCase):
         doc = '<div id="unfinished"\n*hello*\n\n- <img src="image.png">'
         self.assertEqual(self.extract(doc), [(4, "image.png")])
 
-    def test_raw_anchor_after_incomplete_block(self):
+    def test_adjacent_unclosed_raw_block_swallows_tag(self):
         doc = '<div id="unfinished"\n*hello*\n\n<a href="actual">\n</a>'
+        self.assertEqual(self.extract(doc), [])
+
+    def test_quote_separates_raw_blocks(self):
+        doc = '<div id="unfinished"\n*hello*\n\n> <a href="actual">'
         self.assertEqual(self.extract(doc), [(4, "actual")])
+
+    def test_fence_separates_raw_blocks(self):
+        doc = '<div id="unfinished"\n\n~~~\nhello\n~~~\n<a href="actual">'
+        self.assertEqual(self.extract(doc), [(6, "actual")])
 
 
 if __name__ == "__main__":
