@@ -378,5 +378,23 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(self.extract(doc), [(6, "actual")])
 
 
+    def test_indented_quote_after_quoted_definition(self):
+        self.assertEqual(self.extract("> [a]: a.md\n    > [x](test.md)"),
+                         [(2, "test.md")])
+
+    def test_deep_quote_after_definition(self):
+        self.assertEqual(self.extract("> > [a]: a.md\n\t> > [x](test.md)"),
+                         [(2, "test.md")])
+
+    def test_blank_ends_quoted_definition(self):
+        self.assertEqual(self.extract("> [a]: a.md\n\n    > [x](test.md)"), [])
+
+    def test_unquoted_definition_then_indented_quote(self):
+        self.assertEqual(self.extract("[a]: a.md\n    > [x](test.md)"), [])
+
+    def test_indented_example_in_new_block(self):
+        self.assertEqual(self.extract("> [a]: a.md\n    [x](test.md)"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

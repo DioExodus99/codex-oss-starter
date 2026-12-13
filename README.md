@@ -124,6 +124,15 @@ It handles balanced parentheses, common fences and a destination starting on the
 [guide]: CONTRIBUTING.md
 ~~~
 
+When you put a code example after a quoted reference definition, leave a blank line before the example. Without it, an indented quotation can still contain a live link. In this example the checker examines `guide.md`.
+
+~~~md
+> [source]: reference.md
+    > [Read](guide.md)
+~~~
+
+See the [quote experiment](research/QUOTES.md) for boundary cases and the [media control](research/SPEC.md#the-paired-media-result) for the measurement that exposed this behavior.
+
 The first definition wins, including an explicitly empty destination such as `[guide]: <>`. Reports point to each use, so an unused definition produces no warning. The checker buffers one document at a time. It accounts for tabs in indentation and skips fenced examples inside common lists and block quotes. Adjacent top-level HTML blocks share a parse stream. An unclosed tag can hide the next link, while a new list or quote starts a separate block. It also checks local destinations in HTML anchors and images, such as `<img src="thumb.png">`. Markdown-looking text inside HTML attributes does not create a link. Reference lookahead is capped at 32 lines per definition. Complex nesting and arbitrary HTML have limited support. For instance, this reference can put its path on a separate line.
 
 ~~~md

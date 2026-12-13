@@ -275,6 +275,7 @@ def content(lines, definitions):
     fence = html_end = None
     raw_group = 0
     last_top_html = None
+    quoted_definition_end = None
     source = list(lines)
     depth = group = list_indent = 0
     parents = [0]
@@ -307,6 +308,11 @@ def content(lines, definitions):
                     continue
             fence = html_end = None
 
+        # Immediately following a quoted definition, an indented quote
+        # marker can continue the paragraph instead of opening a code block.
+        if (quoted_definition_end == number - 1 and line.startswith("    ")
+                and line.lstrip(" ").startswith(">")):
+            paragraph = True
         quote_depth, line = containers(line)
         if depth != quote_depth:
             # Ordinary prose may continue a quote without repeating its marker.
@@ -394,6 +400,8 @@ def content(lines, definitions):
             key, target, consumed = entry
             definitions.setdefault(key, target)
             number += consumed
+            if depth:
+                quoted_definition_end = number
             continue
         heading = HEADING.match(line)
         if not paragraph or heading:

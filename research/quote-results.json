@@ -1,0 +1,71 @@
+{
+  "previous": "caa275fea1ec6ef0346be89afb260526554723dcdb5109cdf21f40b24b31ac80",
+  "checker": "ff617b9fe827c586fad0464ae9bea86f6c7592aed5416b1514ff8230917d04ee",
+  "generator": "cd9d2400b1325333f2852ae2a04182e13cb7793b67baad94f6db3d14abd27a7e",
+  "counts": {
+    "both_right": 25992,
+    "split_same": 2952,
+    "fixed": 1296
+  },
+  "by_start": {
+    "definition": {
+      "both_right": 3456,
+      "split_same": 540,
+      "fixed": 324
+    },
+    "title": {
+      "both_right": 3456,
+      "split_same": 540,
+      "fixed": 324
+    },
+    "two": {
+      "both_right": 3456,
+      "split_same": 540,
+      "fixed": 324
+    },
+    "wrapped": {
+      "both_right": 3456,
+      "split_same": 540,
+      "fixed": 324
+    },
+    "paragraph": {
+      "both_right": 4176,
+      "split_same": 144
+    },
+    "heading": {
+      "both_right": 3996,
+      "split_same": 324
+    },
+    "blank": {
+      "both_right": 3996,
+      "split_same": 324
+    }
+  },
+  "first": {
+    "both_right": [
+      "definition",
+      0,
+      "\n",
+      "",
+      "",
+      0
+    ],
+    "split_same": [
+      "definition",
+      0,
+      "\n",
+      "    ",
+      "",
+      0
+    ],
+    "fixed": [
+      "definition",
+      1,
+      "\n",
+      "    ",
+      "> ",
+      0
+    ]
+  },
+  "signature": "e6332bf2514f3c476141eb1886d55d6cc877bc2273284bbbcbc8e59f077f1290"
+}
