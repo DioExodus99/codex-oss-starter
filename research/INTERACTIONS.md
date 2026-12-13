@@ -29,3 +29,21 @@ python research/interactions.py "$work/base.py" "$work/report.json" --pairs 128
 For each family, `both` counts passing pairs on both versions, `fixed` counts gains, `lost` counts regressions and `neither` counts shared failures. Absent cells are zero. Examples contain source, expected output and mismatching output. A miss shows the candidate, a fix shows the baseline. Output includes hashes of both checkers and the generator. Each completed round replaces the report with cumulative counts.
 
 A seeded draw is a trial. Draws use replacement, and related inputs share templates. They do not represent independent projects, unique bugs, or observed user behavior.
+
+## Does success survive a join?
+
+The [composition test](composition.py) picks two fragments independently and checks each fragment and their concatenation against the reference parser. Each ordered pair of families appears equally often. Separators are an empty string, a space, a single newline and a blank line. Half the time, by random draw, the generator removes fixed prose at the join. The other outer edges stay untouched.
+
+A one-round smoke test runs 24 × 24 × 4 × 2 = 4,608 trials. Increase `--per-cell` and `--rounds` for a longer run. Use `--first` to start a disjoint range of seed numbers.
+
+~~~sh
+python research/composition.py "$work/base.py" "$work/join.json" --per-cell 2
+~~~
+
+- **changed_meaning** counts cases where the reference itself changes its destination list when the pieces meet. This can happen legitimately when a definition in one fragment resolves a reference in another.
+- **both_parts_correct** counts trials where both fragments match the reference on their own in the candidate. **join_error** counts strict failures after joining among those trials.
+- **strict** compares ordered destinations. **paths** compares multisets of local URL paths after percent decoding, ignoring query, fragment, order, empty paths and external URLs. It preserves duplicate occurrences. The test does not access a real filesystem.
+- **join_path_error** restricts join errors to differences in these path counts. **missing_occurrences** and **extra_occurrences** count individual path differences across all joins.
+- **path_errors** is a square matrix of candidate errors with left families on rows and right families on columns, in the listed order. Each cell sums over all four separators. Examples pair the error status and left family with the separator, right family and a sample of the two fragments, expected list, old output and new output.
+
+We grade a joined document against its own reference parse. Assuming concatenation preserves meaning would incorrectly label many successes as failures.
