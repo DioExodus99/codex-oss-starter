@@ -401,6 +401,7 @@ class Section(NamedTuple):
     line: int
     title: str
     anchor: str
+    end_line: int
 
 
 def slug(title):
@@ -442,7 +443,7 @@ def sections(lines):
             anchor = f"{base}-{n}"
         suffix[base] = n
         used.add(anchor)
-        yield Section(number, title, anchor)
+        yield Section(number, title, anchor, number if heading else last + 1)
 
 
 def anchor_ids(source):

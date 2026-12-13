@@ -1,0 +1,62 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from compare_sections import compare, index
+
+
+class RetargetTests(unittest.TestCase):
+    def changes(self, before, after):
+        return [(m.old_anchor, m.new_anchor) for m in compare(index(before), index(after))]
+
+    def test_swap(self):
+        self.assertEqual(self.changes("## Run\nA\n## Run\nB", "## Run\nB\n## Run\nA"),
+                         [("run", "run-1"), ("run-1", "run")])
+
+    def test_insertion(self):
+        self.assertEqual(self.changes("# X\none", "# X\ntwo\n# X\none"), [("x", "x-1")])
+
+    def test_same_body_twice(self):
+        self.assertEqual(self.changes("# X\na\n# X\na", "# X\nb\n# X\na"), [])
+        self.assertEqual(self.changes("# X\na", "# X\nb\n# X\na\n# X\na"), [])
+
+    def test_edited(self):
+        self.assertEqual(self.changes("# X\na", "# X\nb\n# X\na changed"), [])
+
+    def test_blank(self):
+        self.assertEqual(self.changes("# X\n\n# X", "# X\nB\n# X"), [])
+
+    def test_removed_anchor(self):
+        self.assertEqual(self.changes("# X\nA\n# X\nB", "# X\nB"), [])
+
+    def test_underlined(self):
+        self.assertEqual(self.changes("Run\n---\nA", "Run\n---\nB\n\nRun\n---\nA"),
+                         [("run", "run-1")])
+
+    def test_unique_names(self):
+        self.assertEqual(self.changes("# A\na\n# B\nb", "# B\nb\n# A\na"), [])
+
+    def test_normalization_collision(self):
+        self.assertEqual(self.changes("# Run!\na\n# Run?\nb", "# Run?\nb\n# Run!\na"),
+                         [("run", "run-1"), ("run-1", "run")])
+
+    def test_read_only_cli(self):
+        script = Path(__file__).resolve().with_name("compare_sections.py")
+        with tempfile.TemporaryDirectory() as d:
+            old, new = Path(d) / "old.md", Path(d) / "new.md"
+            old.write_text("# Run\nPrivate details")
+            new.write_text("# Run\nOther\n# Run\nPrivate details")
+            result = subprocess.run([sys.executable, str(script), str(old), str(new), "--format", "json"],
+                                    capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 1)
+            self.assertNotIn("Private details", result.stdout)
+            self.assertEqual(json.loads(result.stdout)["possible_retargets"][0]["new_line"], 3)
+            self.assertEqual(old.read_text(), "# Run\nPrivate details")
+            self.assertEqual(new.read_text(), "# Run\nOther\n# Run\nPrivate details")
+
+
+if __name__ == "__main__":
+    unittest.main()

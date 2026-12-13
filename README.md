@@ -52,6 +52,18 @@ This optional check approximates [GitHub's heading rules](https://docs.github.co
 
 See [the section rename experiment](research/SECTIONS.md) for a small reproducible example.
 
+## Find valid links that lead to the wrong section
+
+Suppose a guide has two headings called “Setup”, one for a server and one for a client. Reordering them keeps both `#setup` and `#setup-1` valid. Someone following the old server link now reaches the client instructions. To compare two local versions, keep [compare_sections.py](compare_sections.py) beside the checker and run
+
+~~~sh
+python compare_sections.py before.md after.md
+~~~
+
+The comparison reports a possible move when a unique section body with the same normalized heading reappears at a new anchor and the old anchor still exists. It suggests an anchor to review without rewriting files. It skips empty, ambiguous and edited bodies. It cannot tell which links people saved. Prefer distinct headings such as “Server setup” and “Client setup”.
+
+Use `--format json` for machine-readable output. Exit status is 1 for possible moves, 0 for none and 2 for invalid input. See [the experiment and limits](research/ORDER.md).
+
 ## What it checks
 
 The [checker](check_links.py) scans UTF-8 Markdown files ending in .md. It checks inline and reference-style links and images relative to their page. A leading slash starts at the scanned folder. Paths outside that folder are flagged. External URLs are skipped. Heading checks are off by default. No network requests are made. The scan skips symlinked documents, symlinked directories, `.git`, `.venv`, `node_modules` and `__pycache__`.
