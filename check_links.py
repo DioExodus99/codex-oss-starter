@@ -165,10 +165,17 @@ def containers(line):
 
 def content(lines, definitions):
     """Collect block-level definitions and yield numbered lines grouped by paragraph."""
-    fence = html_end = pending = None
+    fence = html_end = None
+    source = iter(enumerate(lines, 1))
+    lookahead = None
     depth = group = list_indent = 0
     paragraph = False
-    for number, original in enumerate(lines, 1):
+    while True:
+        item = lookahead or next(source, None)
+        if item is None:
+            break
+        lookahead = None
+        number, original = item
         line = original.rstrip("\r\n")
         # A quote or bullet *inside* a fence is literal text. Strip only the
         # container that was open when the fence started.
@@ -195,13 +202,6 @@ def content(lines, definitions):
             depth = quote_depth
             paragraph = False
             list_indent = 0
-            pending = None
-        if pending is not None:
-            entry = definition(pending + " " + line.lstrip())
-            pending = None
-            if entry:
-                definitions.setdefault(*entry)
-                continue
         if not line.strip():
             paragraph = False
             continue
@@ -247,8 +247,20 @@ def content(lines, definitions):
                 definitions.setdefault(*entry)
                 continue
             if (match := DEFINITION.match(line)) and not match[2].strip():
-                pending = line
-                continue
+                # Inspect, then consume only if the whole definition succeeds.
+                # An invalid definition label can still be a shortcut reference.
+                lookahead = next(source, None)
+                if lookahead:
+                    next_depth, below = containers(lookahead[1].rstrip("\r\n"))
+                    if next_depth == depth and not (
+                        HEADING.match(below) or RULE.fullmatch(below) or
+                        FENCE.match(below) or BULLET.match(below)
+                    ):
+                        entry = definition(line + " " + below.lstrip())
+                        if entry:
+                            definitions.setdefault(*entry)
+                            lookahead = None
+                            continue
         heading = HEADING.match(line)
         if not paragraph or heading:
             group += 1

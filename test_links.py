@@ -191,6 +191,20 @@ class ParserTests(unittest.TestCase):
     def test_quoted_break(self):
         self.assertEqual(self.extract("> [x](\n> abc)\n> [y](\nplain)"), [(1, "abc")])
 
+    def test_failed_definition_is_still_prose(self):
+        doc = '[x]:\n  bad "title" [ref][x]\n\n[x]: ok'
+        self.assertEqual(self.extract(doc), [(1, 'ok'), (2, 'ok')])
+
+    def test_definition_cannot_consume_a_rule(self):
+        self.assertEqual(self.extract("[x]:\n---\n\n[x]"), [])
+
+    def test_fallback_at_blank_line_and_eof(self):
+        self.assertEqual(self.extract("[x]:\n\n[x]: ok\n\n[x]:"), [(1, "ok"), (5, "ok")])
+
+    def test_wrapped_duplicate(self):
+        doc = "[a][x]\n\n[x]:\n   doc.md\n[x]: later"
+        self.assertEqual(self.extract(doc), [(1, "doc.md")])
+
 
 if __name__ == "__main__":
     unittest.main()

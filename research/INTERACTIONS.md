@@ -47,3 +47,16 @@ python research/composition.py "$work/base.py" "$work/join.json" --per-cell 2
 - **path_errors** is a square matrix of candidate errors with left families on rows and right families on columns, in the listed order. Each cell sums over all four separators. Examples pair the error status and left family with the separator, right family and a sample of the two fragments, expected list, old output and new output.
 
 We grade a joined document against its own reference parse. Assuming concatenation preserves meaning would incorrectly label many successes as failures.
+
+### A failure that needed two fragments
+
+The first paragraph checker, commit `243e0680`, missed the first use of the second label below. A line that looks like a definition can turn back into prose if its next line is invalid. In this example the final definition resolves two occurrences.
+
+~~~md
+[x]:
+  bad "title" [ref][x]
+
+[x]: ok
+~~~
+
+The checker now looks ahead without discarding either line on a failed definition. Two regression tests check for the label becoming a link again at a blank line and at end of input. A separate test checks that a thematic break cannot be consumed as a destination.
