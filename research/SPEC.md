@@ -62,3 +62,34 @@ All 652 fragments agreed with the reference on local path counts in isolation. J
 [Download the counts and example IDs](spec-pairs-first.json) or compare them with `diff research/spec-pairs-first.json "$work/joins.json"`. The error digest hashes each failing pair in ascending order as UTF-8 decimal integers separated by a comma and followed by a newline.
 
 A blank line reduced disagreements in this test but did not eliminate them. Markdown definitions have document-wide effects, and a block can continue across blank lines. A build tool that combines Markdown fragments should check the assembled document too. These artificial joins include malformed constructs. The counts do not estimate error rates on working repositories.
+
+## What changed when we fixed indentation?
+
+The first audit suggested tabs at the start of a line, explicitly empty definitions and standalone HTML boundaries were causing repeat failures. We changed these together in commit `973ac2f7`. The [second audit](spec-pairs-second.json) used all the same inputs. The net decline of 2,916 disagreements does not tell us how many changes came from any individual rule.
+
+| Separator | First disagreements | Second disagreements |
+| --- | ---: | ---: |
+| None | 1,884 | 923 |
+| Space | 1,558 | 482 |
+| Newline | 1,366 | 575 |
+| Blank line | 178 | 90 |
+| Total | 4,986 | 2,070 |
+
+~~~sh
+git show 973ac2f7dcee48616d277d8cca1f3fb42398221a:check_links.py > "$work/check_links.py"
+python "$work/research/spec_pairs.py" "$work/spec.txt" "$work/second.json"
+diff research/spec-pairs-second.json "$work/second.json"
+~~~
+
+## Track a known destination
+
+The [sentinel experiment](sentinels.py) inserts a path absent from the specification. It varies eight link forms, twelve surrounding contexts, four indentation choices, two positions, four separators and four paths. That is 12,288 trials for each of 652 examples. We track whether the designated path occurs at all in the resulting document. The reference is the same renderer as in the pair audit.
+
+**Present** and **absent** count agreement on the designated path. **Missing** means the checker overlooked an occurrence the renderer recognized. **Extra** means the checker saw the path where the renderer did not. **Changed** is a separate measure of how often the reference changed the presence of the path after joining. A document may contribute to both the changed count and an agreement count.
+
+For a quick run use just the first two examples. Remove `--stop 2` to run the entire grid. The output includes marginal counts, the twelve highest error counts by example, an error signature and first discrepancies by wrapper. Each sample is ordered by example number, style, wrapper, indentation, position of the inserted example, separator and path.
+
+~~~sh
+cp research/sentinels.py "$work/research/"
+python "$work/research/sentinels.py" "$work/spec.txt" "$work/small.json" --stop 2
+~~~
