@@ -12,3 +12,12 @@ python check_links.py .
 ```
 
 Report the checks run and any known limitations. If behavior changes, update the README examples in the same patch.
+
+For anchor and version-comparison changes, also run these checks. Comparing a tree with itself should produce no new problems or moves.
+
+~~~sh
+python check_links.py . --anchors --fail-empty
+python review_docs.py . .
+~~~
+
+Use synthetic fixtures for document comparisons. Preserve historical research inputs and report changed failure counts alongside gains. Optional studies explain their own dependencies in the research folder.

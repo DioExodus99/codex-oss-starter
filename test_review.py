@@ -1,0 +1,95 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from review_docs import review
+
+
+class ReviewTests(unittest.TestCase):
+    def setUp(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.before = Path(holder.name) / "before"
+        self.after = Path(holder.name) / "after"
+        self.before.mkdir()
+        self.after.mkdir()
+
+    def pages(self, first, second):
+        for folder, text in ((self.before, first), (self.after, second)):
+            (folder / "README.md").write_text(text, encoding="utf-8")
+
+    def docs(self):
+        (self.before / "guide.md").write_text("# Go\nOne\n# Go\nTwo")
+        (self.after / "guide.md").write_text("# Go\nTwo\n# Go\nOne")
+
+    def result(self):
+        return review(self.before, self.after)
+
+    def test_existing_error_moves_lines(self):
+        self.pages("[x](gone)", "# Note\n\n[x](gone)")
+        r = self.result()
+        self.assertEqual(r["current_problems"], 1)
+        self.assertEqual(r["introduced"], [])
+
+    def test_extra_copy(self):
+        self.pages("[x](gone)", "[x](gone) [y](gone)")
+        self.assertEqual(len(self.result()["introduced"]), 1)
+
+    def test_removed_link(self):
+        self.pages("[x](gone)", "fixed")
+        self.assertEqual(self.result()["no_longer_reported"], 1)
+
+    def test_unlinked_moves(self):
+        self.docs()
+        self.assertEqual(self.result()["possible_retargets"], [])
+
+    def test_linked_move(self):
+        self.docs()
+        self.pages("[read](guide.md#go)", "Intro\n[read](./guide.md#go)")
+        result = self.result()
+        self.assertEqual(result["current_problems"], 0)
+        self.assertEqual(result["possible_retargets"], [
+            dict(source="README.md", line=2, target="./guide.md#go",
+                 document="guide.md", suggested_anchor="go-1")])
+
+    def test_new_or_corrected_link(self):
+        self.docs()
+        self.pages("[go](guide.md#go)", "[go](guide.md#go-1)")
+        self.assertEqual(self.result()["possible_retargets"], [])
+
+    def test_anchor_removed(self):
+        self.docs()
+        self.pages("[read](guide.md#go)", "[read](guide.md#go)")
+        (self.after / "guide.md").write_text("# Renamed\nOne")
+        result = self.result()
+        self.assertEqual(result["introduced"][0]["reason"], "missing anchor")
+        self.assertEqual(result["possible_retargets"], [])
+
+    def test_skip_outside(self):
+        self.pages("", "[x](../not-here.md#hidden) [y](https://example.com/a.md#tag)")
+        r = self.result()
+        self.assertEqual([item["reason"] for item in r["introduced"]], ["outside root"])
+
+    def test_local_fragments(self):
+        self.pages("[x](#go)\n# Go\na\n# Go\nb", "[x](#go)\n# Go\nb\n# Go\na")
+        self.assertEqual(len(self.result()["possible_retargets"]), 1)
+
+    def test_cli_empty_then_new_issue(self):
+        cmd = [sys.executable, str(Path(__file__).with_name("review_docs.py")),
+               str(self.before), str(self.after), "--format", "json"]
+        def run():
+            return subprocess.run(cmd, text=True, capture_output=True, timeout=10)
+        self.assertEqual(run().returncode, 2)
+        self.pages("", "[x](missing.md)")
+        pending = run()
+        self.assertEqual(pending.returncode, 1)
+        self.assertEqual(json.loads(pending.stdout)["introduced"][0]["line"], 1)
+        self.pages("[x](missing.md)", "[x](missing.md)")
+        self.assertEqual(run().returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -522,7 +522,7 @@ class Finding(NamedTuple):
         return f"{self.source}:{self.line}: {self.reason}: {self.target}"
 
 
-def scan(root, *, anchors=False):
+def scan(root, *, anchors=False, on_link=None):
     """Return a deterministic file count and structured findings."""
     root = root.resolve()
     count = 0
@@ -548,6 +548,8 @@ def scan(root, *, anchors=False):
                         error = problem(root, source, target, cache)
                         if error:
                             findings.append(Finding(location, number, error, target))
+                        elif on_link is not None:
+                            on_link(source, number, target)
             except UnicodeError:
                 findings.append(Finding(location, None, "invalid UTF-8", None))
             except OSError:
