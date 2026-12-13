@@ -259,7 +259,7 @@ def read_definition(line, depth, remaining, position):
         if position + extra >= len(remaining):
             break
         level, below = containers(remaining[position + extra].rstrip("\r\n"))
-        if (level != depth or not below.strip() or HEADING.match(below)
+        if (level > depth or not below.strip() or HEADING.match(below)
                 or RULE.fullmatch(below) or FENCE.match(below) or BULLET.match(below)):
             break
         if best and not below.lstrip().startswith(("'", '"', "(")):
@@ -275,6 +275,7 @@ def content(lines, definitions):
     depth = group = list_indent = 0
     parents = [0]
     paragraph = False
+    lazy_quote = empty_item = False
     number = 0
     while number < len(source):
         line = expand_indent(source[number].rstrip("\r\n"))
@@ -305,12 +306,20 @@ def content(lines, definitions):
         if depth != quote_depth:
             # Ordinary prose may continue a quote without repeating its marker.
             paragraph = paragraph and quote_depth < depth
+            lazy_quote = paragraph
             depth = quote_depth
             parents = [0]
             list_indent = 0
         if not line.strip():
             paragraph = False
+            if empty_item and len(parents) > 1:
+                parents.pop()
+                list_indent = parents[-1]
+            empty_item = False
             continue
+        empty_item = False
+        if not paragraph:
+            lazy_quote = False
 
         leading = len(line) - len(line.lstrip(" "))
         if leading >= list_indent:
@@ -322,16 +331,21 @@ def content(lines, definitions):
                 parents.pop()
             list_indent = parents[-1]
             line = line[list_indent:]
-        if RULE.fullmatch(line) or (paragraph and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line)):
+        if RULE.fullmatch(line) or (paragraph and not lazy_quote and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line)):
             paragraph = False
             continue
         while bullet := BULLET.match(line):
+            # An empty marker cannot interrupt a paragraph.
+            empty = bullet.end() == len(line)
+            if empty and paragraph:
+                break
             paragraph = False
             spaces = len(bullet[0]) - len(bullet[0].rstrip())
-            width = bullet.end() - (spaces - 1 if spaces > 4 else 0)
+            width = len(bullet[0].rstrip()) + (1 if empty or spaces > 4 else spaces)
+            empty_item = empty
             list_indent += width
             parents.append(list_indent)
-            line = line[width:]
+            line = "" if empty else line[width:]
             if RULE.fullmatch(line):
                 line = ""
                 break

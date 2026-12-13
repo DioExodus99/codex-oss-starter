@@ -42,3 +42,21 @@ diff research/review-list.json "$work/review.json"
 git show 0e0e04ac9cdf4c69ee1acf07e729b84c1cacb4a9:check_links.py > "$work/check_links.py"
 python "$work/research/renderer_sample.py" "$work/spec.txt" "$work/sample.json"
 ~~~
+
+## After the definition and heading fixes
+
+The next checker, `0e0e04ac`, handles underlined headings, line breaks inside reference labels and paths ending in backslashes. Of the 1,700,416 joined examples, 154 gained agreement with markdown-it-py and 38 lost it. That leaves 692 differences. Of these, the two renderers agreed against the checker in 70 and Pandoc agreed with the checker in 622.
+
+[Side-by-side transitions](changes2.json) · [Second review](review2.json)
+
+The 38 regressions matter even though the net result improved. For example, try concatenating examples 203 and 637 with no separator. The reference definition ends with a backslash and a continued line. Pandoc matches the updated checker. The two engines differ about which paths are emitted. We kept the regression in the counts.
+
+~~~sh
+git show b90f722b88279ab3bc36d25b567805a77cda49c4:check_links.py > "$work/previous.py"
+git show 0e0e04ac9cdf4c69ee1acf07e729b84c1cacb4a9:check_links.py > "$work/check_links.py"
+cp research/changes.py research/interactions.py research/benchmark.py "$work/research/"
+python "$work/research/changes.py" "$work/spec.txt" "$work/previous.py" "$work/changes2.json"
+python "$work/research/renderer_review.py" "$work/spec.txt" "$work/review2.json"
+diff research/changes2.json "$work/changes2.json"
+diff research/review2.json "$work/review2.json"
+~~~

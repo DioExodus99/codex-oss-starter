@@ -331,6 +331,28 @@ class ParserTests(unittest.TestCase):
     def test_incomplete_inline_does_not_become_a_definition(self):
         self.assertEqual(self.extract("[a](file"), [])
 
+    def test_definition_in_lazy_quote(self):
+        self.assertEqual(self.extract("> [a]:\n  doc.md\n\n[a]"), [(4, "doc.md")])
+
+    def test_definition_does_not_start_new_quote(self):
+        self.assertEqual(self.extract("[a]:\n> text\n\n[a]"), [])
+
+    def test_unquoted_underline_cannot_end_quoted_paragraph(self):
+        self.assertEqual(self.extract("> x\ny\n===\n[id]: a\n\n[id]"), [])
+        self.assertEqual(self.extract("> x\n> ===\n[id]: a\n\n[id]"), [(5, "a")])
+
+    def test_empty_marker_does_not_interrupt(self):
+        for marker in ("*", "+", "1."):
+            with self.subTest(marker=marker):
+                self.assertEqual(self.extract("a\n" + marker + "\n[id]: a\n\n[id]"), [])
+
+    def test_empty_item_followed_by_blank(self):
+        self.assertEqual(self.extract("-\n\n    [a](skip)"), [])
+        self.assertEqual(self.extract("-\n    [a](real)"), [(2, "real")])
+
+    def test_empty_marker_uses_default_width(self):
+        self.assertEqual(self.extract("-   \n  x\n\n    [a](real)"), [(4, "real")])
+
 
 if __name__ == "__main__":
     unittest.main()
