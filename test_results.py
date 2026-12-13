@@ -94,6 +94,20 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(row["reviews"], 5 * 4 * factorial(n) * (2**n - 1))
             self.assertLessEqual(row["exact_policy"], row["reviews"])
 
+    def test_collision_inventory(self):
+        original = read("collision-before")
+        revised = read("collision-after")
+        self.assertEqual(original["generator"], revised["generator"])
+        for report in (original, revised):
+            self.assertEqual(report["docs"], 18**4)
+            matrix = report["confusion"]
+            self.assertEqual(sum(sum(r.values()) for r in matrix.values()), 6 * report["docs"])
+            for kind, row in matrix.items():
+                self.assertEqual(sum(row.values()), sum(original["confusion"][kind].values()))
+            mistakes = sum(v for k, row in matrix.items() for label, v in row.items() if k != label)
+            self.assertLessEqual(report["docs"] - report["exact"], mistakes)
+            self.assertLessEqual(mistakes, (report["docs"] - report["exact"]) * 6)
+
     def test_link_repairs(self):
         for name in ("repair-pilot", "repair-pilot-after", "repair-before", "repair-after"):
             report = read(name)

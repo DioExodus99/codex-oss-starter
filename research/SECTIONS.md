@@ -32,3 +32,27 @@ python research/collision_test.py collisions.json --size 2
 ~~~
 
 At size four the test uses all 18⁴ ordered block combinations with repetition.
+
+## Collision results
+
+The [old scanner](collision-before.json) and [revised scanner](collision-after.json) each reviewed 104,976 generated guides with 629,856 link uses. The exact guide count increased from 21,448 to 104,976.
+
+| Expected class | Uses | Correct before | Correct after |
+| --- | ---: | ---: | ---: |
+| One location | 137,728 | 137,728 | 137,728 |
+| No location | 316,957 | 316,957 | 316,957 |
+| Multiple locations | 175,171 | 0 | 175,171 |
+
+The previous checker had only two possible classifications and accepted every ambiguous link. The new rule distinguishes multiple locations without changing the classifications for zero or one in this grid. The deliberate reuse of the same few names makes collisions common. Do not use this share to estimate their prevalence in actual repositories.
+
+~~~sh
+work=$(mktemp -d)
+mkdir "$work/research"
+cp research/collision_test.py "$work/research/"
+git show 7e7ca093c61e0e68b44dbd9a3a7124adcb70d4b5:check_links.py > "$work/check_links.py"
+python "$work/research/collision_test.py" "$work/before.json" --size 4
+diff research/collision-before.json "$work/before.json"
+git show 6d7f9ab19b8be1120e586fa69438fdc01584edd8:check_links.py > "$work/check_links.py"
+python "$work/research/collision_test.py" "$work/after.json" --size 4
+diff research/collision-after.json "$work/after.json"
+~~~

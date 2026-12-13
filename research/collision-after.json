@@ -1,0 +1,19 @@
+{
+  "checker": "caa275fea1ec6ef0346be89afb260526554723dcdb5109cdf21f40b24b31ac80",
+  "generator": "72c6ed710c33a3a13f6f122cab401b29ca8c655ede84af43eeda131c051378f2",
+  "size": 4,
+  "docs": 104976,
+  "exact": 104976,
+  "confusion": {
+    "valid": {
+      "valid": 137728
+    },
+    "missing anchor": {
+      "missing anchor": 316957
+    },
+    "ambiguous anchor": {
+      "ambiguous anchor": 175171
+    }
+  },
+  "examples": {}
+}

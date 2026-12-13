@@ -1,0 +1,27 @@
+{
+  "checker": "63a2d878d15a19c60534a01d5d9b645cb6a263270a10790b42f83c7903e1d4a8",
+  "generator": "72c6ed710c33a3a13f6f122cab401b29ca8c655ede84af43eeda131c051378f2",
+  "size": 4,
+  "docs": 104976,
+  "exact": 21448,
+  "confusion": {
+    "valid": {
+      "valid": 137728
+    },
+    "missing anchor": {
+      "missing anchor": 316957
+    },
+    "ambiguous anchor": {
+      "valid": 175171
+    }
+  },
+  "examples": {
+    "ambiguous anchor/valid": [
+      "topic",
+      "heading",
+      "heading",
+      "heading",
+      "name"
+    ]
+  }
+}
