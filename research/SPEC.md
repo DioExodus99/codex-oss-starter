@@ -93,3 +93,25 @@ For a quick run use just the first two examples. Remove `--stop 2` to run the en
 cp research/sentinels.py "$work/research/"
 python "$work/research/sentinels.py" "$work/spec.txt" "$work/small.json" --stop 2
 ~~~
+
+## Count gains and losses on the same inputs
+
+We ran the [side-by-side comparison](changes.py) using the same rendered output for both checkers. The candidate handles paragraph continuations after quote markers, restores enclosing indentation when a list dedents, and distinguishes standalone HTML declarations and closing tags. A test that expected a quote marker to be mandatory on a continuation line was changed after inspection of the reference output.
+
+| Boundary | Fixed | Previously correct, now wrong | Both wrong |
+| --- | ---: | ---: | ---: |
+| None | 424 | 0 | 499 |
+| Space | 426 | 0 | 56 |
+| Newline | 405 | 0 | 170 |
+| Blank line | 7 | 0 | 83 |
+| Total | 1,262 | 0 | 808 |
+
+[Counts and sample IDs](spec-transitions.json). The grid now contains 808 mismatches, down from 2,070. The zero regression count applies to this specific grid. We chose the changes after looking at earlier failures. A disagreement with a particular renderer needs inspection before it can be called a defect.
+
+~~~sh
+cp research/changes.py research/interactions.py research/benchmark.py "$work/research/"
+git show 973ac2f7dcee48616d277d8cca1f3fb42398221a:check_links.py > "$work/previous.py"
+git show b90f722b88279ab3bc36d25b567805a77cda49c4:check_links.py > "$work/check_links.py"
+python "$work/research/changes.py" "$work/spec.txt" "$work/previous.py" "$work/changes.json"
+diff research/spec-transitions.json "$work/changes.json"
+~~~
