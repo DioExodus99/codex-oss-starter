@@ -68,3 +68,18 @@ The [sampled comparisons](renderer-sample.json) use the definition revision, `0e
 This sample contained none of the 70 disagreements with both renderers found by the exhaustive review of that revision. Sampling alone can hide rare failures even with more than twenty thousand trials. The sample was designed after exploring the full grid. It is a diagnostic comparison, not blind validation on new projects.
 
 Compare the output of the sample command above using `diff research/renderer-sample.json "$work/sample.json"`.
+
+## Recheck after handling list boundaries and quote continuation
+
+On commit `8974f7bb`, [74 more joins gained agreement](changes3.json) with markdown-it-py and none lost it. We [reviewed the remaining 618](review3.json) with Pandoc. In all 618, Pandoc matched the checker on path counts. That leaves no case on this grid where the checker disagrees with both renderers at that revision.
+
+The selected review did not run Pandoc on every input on which markdown-it-py agreed with the checker. We cannot conclude that the checker matches Pandoc everywhere. This result also does not imply correct rendering, complete Markdown support or correct file existence checks.
+
+~~~sh
+git show 0e0e04ac9cdf4c69ee1acf07e729b84c1cacb4a9:check_links.py > "$work/previous.py"
+git show 8974f7bb764ebfaf07c3064829d3399e66c2a082:check_links.py > "$work/check_links.py"
+python "$work/research/changes.py" "$work/spec.txt" "$work/previous.py" "$work/changes3.json"
+python "$work/research/renderer_review.py" "$work/spec.txt" "$work/review3.json"
+diff research/changes3.json "$work/changes3.json"
+diff research/review3.json "$work/review3.json"
+~~~
