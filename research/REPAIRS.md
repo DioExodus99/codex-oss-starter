@@ -92,3 +92,17 @@ do
   diff "research/repair-$version.json" "$work/$version.json"
 done
 ~~~
+
+## Replay on the frozen checker
+
+After adding collision checks and the quoted-definition fix, we repeated the five-topic study with [the frozen code](repair-final.json). All twelve conditions retained their previous counts. The same 77,760 ambiguous alerts remain, and all 466,560 stale links still received the intended suggestion.
+
+~~~sh
+rev=74b062b901ac2979c3193ac39245bd25e9c123f3
+for file in check_links.py compare_sections.py review_docs.py
+do
+  git show "$rev:$file" > "$work/$file"
+done
+python "$work/research/repair_test.py" "$work/final.json" --size 5 --jobs 4
+diff research/repair-final.json "$work/final.json"
+~~~

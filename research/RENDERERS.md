@@ -164,3 +164,13 @@ For examples 156 and 21 joined with a blank line, the command-line renderer omit
 ~~~sh
 python "$work/research/transport.py" "$work/spec.txt" "$work/transport.json"
 ~~~
+
+## Final newline control
+
+[Across the 18,256 comparisons](transport.json), the Lua call on the original input differed from the command line six times. Adding a newline to the Lua input brought the count to zero. Each difference involved a blank-line join between one of examples 156–158 and either 21 or 31. The matrix includes example 162 as a control, which did not show this difference.
+
+In the selected families, the number of cases where only the Pandoc output differed from the other two decreased from 61 to 55. The other four Pandoc-only disagreements from the complete grid fell outside these families. We cannot assume that the two entry points agree on all other inputs. The unmodified Lua results remain in the full table to make this limitation visible.
+
+~~~sh
+diff research/transport.json "$work/transport.json"
+~~~

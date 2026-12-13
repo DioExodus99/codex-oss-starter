@@ -103,6 +103,16 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(row["counts"]["only_markdown_it_differs"],
                              sum(selective["scores"][seam]["counts"].values()))
 
+    def test_entry_points(self):
+        report = read("transport")
+        self.assertEqual(report["checker"], read("renderer-full")["checker"])
+        self.assertEqual(report["totals"]["trials"], 4 * 652 * len(report["right"]))
+        self.assertEqual(Counter(report["totals"]), sum((Counter(row) for row in report["scores"].values()),
+                                               Counter()))
+        changes = [item for group in report["differing"].values() for item in group]
+        self.assertEqual(report["totals"]["lua_vs_cli"], sum(not item[2] for item in changes))
+        self.assertEqual(report["totals"]["terminated_vs_cli"], sum(not item[3] for item in changes))
+
     def test_media_controls(self):
         original = read("placement-raw")
         review = read("placement-review")
@@ -188,6 +198,7 @@ class EvidenceTests(unittest.TestCase):
             self.assertLessEqual(mistakes, (report["docs"] - report["exact"]) * 6)
 
     def test_link_repairs(self):
+        self.assertEqual(read("repair-after")["scores"], read("repair-final")["scores"])
         for name in ("repair-pilot", "repair-pilot-after", "repair-before", "repair-after"):
             report = read(name)
             n = report["size"]

@@ -1,0 +1,100 @@
+{
+  "pandoc": "pandoc 3.1.11.1",
+  "checker": "63a2d878d15a19c60534a01d5d9b645cb6a263270a10790b42f83c7903e1d4a8",
+  "right": [
+    21,
+    31,
+    162,
+    195,
+    211,
+    642,
+    643
+  ],
+  "totals": {
+    "trials": 18256,
+    "lua_vs_cli": 6,
+    "terminated_vs_cli": 0,
+    "lua_only_differs": 61,
+    "cli_only_differs": 55,
+    "lua_matches_checker_only": 0,
+    "cli_matches_checker_only": 0
+  },
+  "scores": {
+    "adjacent": {
+      "trials": 4564,
+      "lua_vs_cli": 0,
+      "terminated_vs_cli": 0,
+      "lua_only_differs": 10,
+      "cli_only_differs": 10,
+      "lua_matches_checker_only": 0,
+      "cli_matches_checker_only": 0
+    },
+    "space": {
+      "trials": 4564,
+      "lua_vs_cli": 0,
+      "terminated_vs_cli": 0,
+      "lua_only_differs": 14,
+      "cli_only_differs": 14,
+      "lua_matches_checker_only": 0,
+      "cli_matches_checker_only": 0
+    },
+    "newline": {
+      "trials": 4564,
+      "lua_vs_cli": 0,
+      "terminated_vs_cli": 0,
+      "lua_only_differs": 31,
+      "cli_only_differs": 31,
+      "lua_matches_checker_only": 0,
+      "cli_matches_checker_only": 0
+    },
+    "blank": {
+      "trials": 4564,
+      "lua_vs_cli": 6,
+      "terminated_vs_cli": 0,
+      "lua_only_differs": 6,
+      "cli_only_differs": 0,
+      "lua_matches_checker_only": 0,
+      "cli_matches_checker_only": 0
+    }
+  },
+  "differing": {
+    "blank": [
+      [
+        156,
+        21,
+        false,
+        true
+      ],
+      [
+        157,
+        21,
+        false,
+        true
+      ],
+      [
+        158,
+        21,
+        false,
+        true
+      ],
+      [
+        156,
+        31,
+        false,
+        true
+      ],
+      [
+        157,
+        31,
+        false,
+        true
+      ],
+      [
+        158,
+        31,
+        false,
+        true
+      ]
+    ]
+  }
+}
