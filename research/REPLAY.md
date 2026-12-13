@@ -12,6 +12,10 @@ The long studies span several versions of the checker. To see whether later chan
 
 The two section replays each covered 46,232 orders in six conditions. The longer runs through ten sections are historical measurements. The folder comparisons still have their documented blind spots, including edits that hide an unmarked section move and repeated labels that make repairs ambiguous.
 
+## Check the interpreter version
+
+We repeated the complete 446,400-pair folder matrix, the 104,976-document collision matrix and both permutation replays through size eight with the same frozen files under CPython 3.12.16 and 3.13.5 on Linux. Each of those four JSON files was byte-identical across the two interpreters. The 348,480-pair link repair experiment here ran on 3.12 only. Windows and macOS were not tested.
+
 ## Run the replays
 
 Use a full clone. Copy the historical application files and test generators to a new temporary folder. The smaller verification command at the end of this page needs only the checked-in JSON and tests.
@@ -46,5 +50,7 @@ do
   diff "research/$study-replay.json" "$work/$study.json"
 done
 ~~~
+
+To compare interpreters directly, rerun the three commands above with Python 3.12 and the directory review with Python 3.13. Compare against the same files. The interpreter version is external to the JSON reports.
 
 For quick consistency checks only, use `python -m unittest test_results -v` from the repository root. An independent sequential run of [the renderer comparison](RENDERERS.md#full-grid-using-the-lua-api) also reproduced the complete four-part JSON byte for byte. That study used the older parser identified on its page.

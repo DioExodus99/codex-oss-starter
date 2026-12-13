@@ -100,7 +100,7 @@ Start the server.
 Prepare the client.
 ~~~
 
-Link directly to `#server-setup`. If older links to `#setup` still exist and the sections swap places, the directory review suggests `#server-setup` even after text edits. It also recognizes an empty `a` element using `id`. Use a single quoted attribute, an ASCII letter followed by letters, digits or `_ . : -`, and a line of its own. Avoid collisions with any existing IDs. Repeated marker lines or names colliding with generated headings suppress the match. A name left in the wrong section can mislead the review. Check the rendered page on your hosting service.
+Link directly to `#server-setup`. If older links to `#setup` still exist and the sections swap places, the directory review suggests `#server-setup` even after text edits. It also recognizes an empty `a` element using `id`. Put the tag on its own line with one attribute in single or double quotes. Start the name with an ASCII letter. Additional characters may be ASCII letters, digits, underscores, periods, colons or hyphens. Avoid collisions with any existing IDs. Repeated marker lines or names colliding with generated headings suppress the match. A name left in the wrong section can mislead the review. Check the rendered page on your hosting service.
 
 Use `--format json` for machine-readable output. Exit status is 1 for possible moves, 0 for none and 2 for invalid input. See [the experiment and limits](research/ORDER.md).
 
@@ -117,6 +117,23 @@ python review_docs.py before/ after/ --format json
 The command also looks for section moves at anchors that occur in links from the same source file in both versions. It skips moves at unreferenced anchors. It can suggest a replacement for review, but cannot establish the author's intent. Both snapshots must contain Markdown. Exit status is 1 for new problems or possible retargets, 0 for neither and 2 for invalid input. Use the regular checker to see all open problems, including old ones.
 
 A page can still contain both `#setup` and `#setup-1` after its author has repaired both links. To recognize a fix, the reviewer matches a unique source line in each version, ignoring the literal destination when it appears once. For example, `[Server](guide.md#setup)` becoming `[Server](guide.md#setup-1)` follows a move if the server instructions also moved to `#setup-1`. A reference use can match by its unchanged source line. Repeated labels, multiple links on one line and changed surrounding prose can still lead to extra warnings. See the [repair experiment](research/REPAIRS.md).
+
+### Compare your edits with a Git commit
+
+From this project’s root, create a temporary checkout of the last commit beside the working folder. Choose a sibling path that does not already exist. This lets you keep staged and unstaged changes in place.
+
+~~~sh
+git worktree add --detach ../docs-before HEAD
+python review_docs.py ../docs-before . --format json
+~~~
+
+To compare a branch against a different base, replace `HEAD` with the desired commit. The scan includes untracked Markdown files outside ignored directories. Review any findings and keep the comparison checkout unchanged. When you are finished, remove just the temporary worktree.
+
+~~~sh
+git worktree remove ../docs-before
+~~~
+
+To review another repository, run the two Git commands from that repository and use the full path to this project's `review_docs.py` in the middle command.
 
 ## What it checks
 
