@@ -15,12 +15,14 @@ from urllib.parse import unquote, urlsplit
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 IGNORE = {".git", ".venv", "node_modules", "__pycache__"}
-END = re.compile(r"""(?:[ \t\n]+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?[ \t\n]*\)""")
+TAIL = r"""(?:[ \t\n]+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?[ \t\n]*"""
+END = re.compile(TAIL + r"\)")
+DEFINITION_END = re.compile(TAIL + r"\Z")
 TICKS = re.compile(r"`+")
 ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])|&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]+);")
 
 
-def destination(line, start):
+def destination(line, start, *, as_definition=False):
     """Read one destination, respecting balanced parentheses and backslashes."""
     while start < len(line) and line[start] in " \t\n":
         start += 1
@@ -47,15 +49,17 @@ def destination(line, start):
                 break
             depth -= 1
         i += 1
-    if depth or i >= len(line):
+    if depth or (angled and i >= len(line)):
         return None
-    end = END.match(line, i + int(angled))
+    terminator = DEFINITION_END if as_definition else END
+    end = terminator.match(line, i + int(angled))
     if end:
         raw = line[start:i]
         return ESCAPE.sub(lambda m: m[1] or html.unescape(m[0]), raw), end.end()
 
 
 LABEL = re.compile(r"\[((?:\\.|[^\\\[\]\n]){0,999})\]")
+NEXT_LABEL = re.compile(r"\[((?:\\.|[^\\\[\]]){0,999})\]")
 DEFINITION = re.compile(r"^ {0,3}" + LABEL.pattern + r":(.*)$")
 
 
@@ -68,9 +72,8 @@ def definition(line):
     if not match:
         return None
     key = label_key(match[1])
-    # Reuse the balanced destination and title parser with a synthetic terminator.
-    value = match[2].rstrip() + ")"
-    parsed = destination(value, 0)
+    value = match[2].rstrip()
+    parsed = destination(value, 0, as_definition=True)
     if key and parsed and (parsed[0] or value.lstrip().startswith("<>")) and parsed[1] == len(value):
         return key, parsed[0]
 
@@ -167,7 +170,7 @@ def inline(line, definitions):
             if line.startswith("](", i):
                 parsed = destination(line, i + 2)
             if not parsed and definitions:
-                label = LABEL.match(line, i + 1)
+                label = NEXT_LABEL.match(line, i + 1)
                 if label and label[1]:
                     key = label_key(label[1])
                 elif i - opening <= 1000:
@@ -313,7 +316,7 @@ def content(lines, definitions):
                 parents.pop()
             list_indent = parents[-1]
             line = line[list_indent:]
-        if RULE.fullmatch(line):
+        if RULE.fullmatch(line) or (paragraph and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line)):
             paragraph = False
             continue
         while bullet := BULLET.match(line):

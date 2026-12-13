@@ -307,6 +307,30 @@ class ParserTests(unittest.TestCase):
     def test_sibling_list_after_code_block(self):
         self.assertEqual(self.extract("- ~~~\n  [example](x)\n- [real](z)"), [(3, "z")])
 
+    def test_definition_ending_in_backslash(self):
+        self.assertEqual(self.extract("[a]\n\n[a]: tail\\"), [(1, "tail\\")])
+
+    def test_definition_newline_followed_by_rule(self):
+        self.assertEqual(self.extract("[a]\n\n[a]: tail\\\n----"), [(1, "tail\\")])
+
+    def test_reference_label_normalizes_line_endings(self):
+        self.assertEqual(self.extract("[a]: wrong\n[a b]: right\n\n[a][A\n  B]"), [(4, "right")])
+
+    def test_multiline_label_suppresses_shortcut(self):
+        self.assertEqual(self.extract("[a]: path\n\n[a][unresolved\nlabel]"), [])
+
+    def test_setext_heading_precedes_definition(self):
+        self.assertEqual(self.extract("Heading\n====\n[a]: path\n\n[a]"), [(5, "path")])
+
+    def test_unclosed_angle_definition(self):
+        self.assertEqual(self.extract("[a]: <test\n\n[a]"), [])
+
+    def test_unbalanced_definition(self):
+        self.assertEqual(self.extract("[a]: file(word\n\n[a]"), [])
+
+    def test_incomplete_inline_does_not_become_a_definition(self):
+        self.assertEqual(self.extract("[a](file"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

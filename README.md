@@ -54,7 +54,7 @@ The checker reads each paragraph as a unit. Labels, code spans and link titles c
 [![Preview](thumb.png)](guide.md)
 ~~~
 
-It handles balanced parentheses, common fences and a destination starting on the next line. It recognizes full, collapsed and shortcut references with definitions that can span multiple lines. For example, both links below resolve to the same file.
+It handles balanced parentheses, common fences and a destination starting on the next line. It recognizes full, collapsed and shortcut references. Labels and definitions can span multiple lines. Underlined headings can precede a definition without a blank line. For example, both links below resolve to the same file.
 
 ~~~md
 [Read the guide][guide] or open [guide][].
