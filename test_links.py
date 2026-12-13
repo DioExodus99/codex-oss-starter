@@ -257,6 +257,34 @@ class ParserTests(unittest.TestCase):
     def test_empty_line_inside_label(self):
         self.assertEqual(self.extract("[a\n\nb]: path\n\n[a b]"), [])
 
+    def test_empty_angle_definition_shadows_duplicate(self):
+        doc = "[read][id]\n\n[id]: <>\n\n[id]: later.md"
+        self.assertEqual(self.extract(doc), [(1, "")])
+
+    def test_bare_label_colon_is_not_a_definition(self):
+        self.assertEqual(self.extract("[read][id]\n\n[id]:\n\n[id]: later.md"),
+                         [(1, "later.md"), (3, "later.md")])
+
+    def test_partial_tab_indentation(self):
+        for prefix in (" \t", "  \t", "   \t", "-\t\t"):
+            with self.subTest(prefix=prefix):
+                self.assertEqual(self.extract(prefix + "code [ex](a)"), [])
+
+    def test_tab_on_list_continuation(self):
+        self.assertEqual(self.extract("  - one\n\n\t[real](x)"), [(3, "x")])
+
+    def test_standalone_html_tag_ends_at_blank(self):
+        self.assertEqual(self.extract("<em>\n[ex](skip)\n</em>\n\n[doc](show)"), [(5, "show")])
+
+    def test_inline_html_tag_does_not_interrupt_prose(self):
+        self.assertEqual(self.extract("intro\n<em>\n[x](show)\n</em>"), [(3, "show")])
+
+    def test_list_nesting_and_code(self):
+        self.assertEqual(self.extract("- - -     [ex](skip)\n\n[doc](show)"), [(3, "show")])
+
+    def test_tabs_preserved_in_real_paths(self):
+        self.assertEqual(self.extract('<img src="a\tb">'), [(1, "a\tb")])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -71,7 +71,7 @@ def definition(line):
     # Reuse the balanced destination and title parser with a synthetic terminator.
     value = match[2].rstrip() + ")"
     parsed = destination(value, 0)
-    if key and parsed and parsed[0] and parsed[1] == len(value):
+    if key and parsed and (parsed[0] or value.lstrip().startswith("<>")) and parsed[1] == len(value):
         return key, parsed[0]
 
 
@@ -203,6 +203,17 @@ BLOCK = re.compile(
 )
 
 
+LEADING = re.compile(r"^[ \t]*(?:(?:[*+-]|[0-9]{1,9}[.)]|>)[ \t]+)*")
+
+
+def expand_indent(line):
+    """Tabs advance to four-column stops in indentation, not inside URLs."""
+    if "\t" not in line:
+        return line
+    prefix = LEADING.match(line)[0]
+    return prefix.expandtabs(4) + line[len(prefix):]
+
+
 def containers(line):
     depth = 0
     while match := QUOTE.match(line):
@@ -249,7 +260,7 @@ def content(lines, definitions):
     paragraph = False
     number = 0
     while number < len(source):
-        line = source[number].rstrip("\r\n")
+        line = expand_indent(source[number].rstrip("\r\n"))
         number += 1
         # A quote or bullet *inside* a fence is literal text. Strip only the
         # container that was open when the fence started.
@@ -289,13 +300,17 @@ def content(lines, definitions):
         if RULE.fullmatch(line):
             paragraph = False
             continue
-        bullet = BULLET.match(line)
-        if bullet:
+        while bullet := BULLET.match(line):
             paragraph = False
             spaces = len(bullet[0]) - len(bullet[0].rstrip())
             width = bullet.end() - (spaces - 1 if spaces > 4 else 0)
             list_indent += width
             line = line[width:]
+            if RULE.fullmatch(line):
+                line = ""
+                break
+        if not line:
+            continue
         if not paragraph and line.startswith(("    ", "\t")):
             continue
 
@@ -310,7 +325,7 @@ def content(lines, definitions):
             html_end = "-->"
         elif raw := RAW.match(line):
             html_end = f"</{raw[1].lower()}>"
-        elif BLOCK.match(line):
+        elif BLOCK.match(line) or (not paragraph and TAG.fullmatch(line.strip())):
             html_end = ""
         if html_end is not None:
             yield number, line, None
