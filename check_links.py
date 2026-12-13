@@ -1,4 +1,4 @@
-"""Check simple inline Markdown links within a local directory."""
+"""Check inline and reference Markdown links within a local directory."""
 import argparse
 import html
 import os
@@ -50,7 +50,27 @@ def destination(line, start):
         return ESCAPE.sub(lambda m: m[1] or html.unescape(m[0]), raw), end.end()
 
 
-def inline(line):
+LABEL = re.compile(r"\[((?:\\.|[^\\\[\]\n]){0,999})\]")
+DEFINITION = re.compile(r"^ {0,3}" + LABEL.pattern + r":(.*)$")
+
+
+def label_key(text):
+    return " ".join(text.split()).casefold()
+
+
+def definition(line):
+    match = DEFINITION.match(line)
+    if not match:
+        return None
+    key = label_key(match[1])
+    # Reuse the balanced destination and title parser with a synthetic terminator.
+    value = match[2].rstrip() + ")"
+    parsed = destination(value, 0)
+    if key and parsed and parsed[1] == len(value):
+        return key, parsed[0]
+
+
+def inline(line, definitions):
     # Pair equal-length runs. Skipping code in place keeps text on either
     # side separate, so a code span cannot join a label to a destination.
     runs = list(TICKS.finditer(line))
@@ -60,7 +80,8 @@ def inline(line):
         width = run.end() - run.start()
         closing[run.start()] = following.get(width, run.end())
         following[width] = run.end()
-    i = brackets = 0
+    i = 0
+    brackets = []
     while i < len(line):
         if i in closing:
             i = closing[i]
@@ -75,9 +96,9 @@ def inline(line):
             i += 2
             continue
         if line[i] == "[":
-            brackets += 1
+            brackets.append(i)
         elif line[i] == "]" and brackets:
-            brackets -= 1
+            opening = brackets.pop()
             if line.startswith("](", i):
                 if i + 2 == len(line):
                     yield None  # The destination may begin on the next line.
@@ -87,14 +108,22 @@ def inline(line):
                     target, i = parsed
                     yield target
                     continue
+            if definitions:
+                following_label = LABEL.match(line, i + 1)
+                key = label_key(following_label[1] if following_label and following_label[1]
+                                else line[opening + 1:i])
+                if key in definitions:
+                    yield definitions[key]
+                    i = following_label.end() if following_label else i + 1
+                    continue
         i += 1
 
 
-def targets(lines):
+def content(lines, definitions):
+    """Collect definitions outside code while preserving original use locations."""
     fence = None
     paragraph = False
     comment = False
-    continuation = None
     for number, line in enumerate(lines, 1):
         quoted = re.match(r"^ {0,3}>[ \t]?", line)
         if quoted:
@@ -107,29 +136,39 @@ def targets(lines):
             continue
         if comment or re.match(r"^ {0,3}<!--", line):
             comment = "-->" not in line
-            continuation = None
             paragraph = False
             continue
         opener = FENCE.match(line)
         if opener:
             marks = opener[1]
             fence = re.compile(r" {0,3}" + marks[0] + "{%d,}" % len(marks) + r"\s*")
-            continuation = None
             in_quote = bool(quoted)
             paragraph = False
             continue
         if not paragraph and line.startswith(("    ", "\t")):
             continue
+        if not paragraph and (entry := definition(line)):
+            definitions.setdefault(*entry)
+            continue
         paragraph = bool(line.strip())
+        yield number, line, bool(quoted)
+
+
+def targets(lines):
+    # Forward references need definitions that can occur later in the document.
+    definitions = {}
+    body = list(content(lines, definitions))
+    continuation = None
+    for number, line, quoted in body:
         if continuation:
             previous, was_quoted = continuation
             continuation = None
-            if paragraph and was_quoted == bool(quoted):
+            if previous + 1 == number and was_quoted == quoted and line.strip():
                 parsed = destination(line, 0)
                 if parsed:
                     yield previous, parsed[0]
                     line = line[parsed[1]:]
-        for target in inline(line.rstrip()):
+        for target in inline(line.rstrip(), definitions):
             if target is None:
                 continuation = number, bool(quoted)
             else:

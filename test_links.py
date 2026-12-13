@@ -73,6 +73,34 @@ class ParserTests(unittest.TestCase):
     def test_no_bridge_across_blank(self):
         self.assertEqual(self.extract("[a](\n\nfile.md)"), [])
 
+    def test_forward_and_repeated(self):
+        self.assertEqual(self.extract("[read][a] ![photo][A]\n\n[a]: pic.png"),
+                         [(1, "pic.png"), (1, "pic.png")])
+
+    def test_duplicate_and_collapsed(self):
+        self.assertEqual(self.extract("[x]: one.md\n[X]: two.md\n\n[x][] [x]"),
+                         [(4, "one.md"), (4, "one.md")])
+
+    def test_spaces_and_titles(self):
+        self.assertEqual(self.extract('[ref][A  B]\n\n[a b]: <a b.md> "title"'),
+                         [(1, "a b.md")])
+
+    def test_unused_or_malformed(self):
+        self.assertEqual(self.extract("[x][z]\n\n[z] :file.md\n[k]: unused.md"), [])
+
+    def test_hidden_definitions(self):
+        self.assertEqual(self.extract("[x]\n\n~~~\n[x]: a\n~~~\n    [x]: b\n<!--\n[x]: c\n-->"), [])
+
+    def test_code_and_explicit_link(self):
+        self.assertEqual(self.extract("`[x]` [x](direct.md)\n\n[x]: other.md"),
+                         [(1, "direct.md")])
+
+    def test_blank_line_required(self):
+        self.assertEqual(self.extract("paragraph [x]\n[x]: not-a-definition"), [])
+
+    def test_no_intervening_block(self):
+        self.assertEqual(self.extract("[x](\n~~~\n~~~\nfile.md)"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

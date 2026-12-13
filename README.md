@@ -25,9 +25,17 @@ Fix the path or restore the image, then rerun the command. Exit codes are 0 for 
 
 ## What it checks
 
-The [checker](check_links.py) scans UTF-8 Markdown files ending in .md. It checks simple inline links and images relative to their page. A leading slash starts at the scanned folder. Paths outside that folder are flagged. External URLs and heading anchors are skipped. No network requests are made.
+The [checker](check_links.py) scans UTF-8 Markdown files ending in .md. It checks inline and reference-style links and images relative to their page. A leading slash starts at the scanned folder. Paths outside that folder are flagged. External URLs and heading anchors are skipped. No network requests are made.
 
-The checker handles balanced parentheses, common code spans and fences, and a destination starting on the next line. It can miss reference-style links and complex Markdown. HTML and nested block structures have limited support.
+The checker handles balanced parentheses, common code spans and fences, and a destination starting on the next line. It recognizes full, collapsed and shortcut references with a single-line definition. For example, both links below resolve to the same file.
+
+~~~md
+[Read the guide][guide] or open [guide][].
+
+[guide]: CONTRIBUTING.md
+~~~
+
+The first definition wins. Reports point to each use, so an unused definition produces no warning. The checker buffers one document at a time. Multiline definitions, complex HTML and nested block structures have limited support.
 
 ## Why the order of characters matters
 
@@ -36,10 +44,10 @@ The checker handles balanced parentheses, common code spans and fences, and a de
 [guide]`x`(manual.md)
 ~~~
 
-Only the first line should trigger a file check. The old checker reported both. See [the paired experiment and its limits](research/README.md) for the fix, 2,097,152 generated cases and 227 remaining reference-style failures.
+Only the first line should trigger a file check. The old checker reported both. See [the paired experiment and its limits](research/README.md) for the fix, 2,097,152 generated cases and a follow-up that fixed all 227 reference-style failures in that test.
 
 ## Contribute
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and the [test cases](test_links.py). A useful next improvement would be checking reference-style links with a regression test.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [test cases](test_links.py). When reporting a parsing issue, include the shortest Markdown example that reproduces it and the destinations you expected.
 
 [MIT license](LICENSE). This independent project has no official affiliation with OpenAI.

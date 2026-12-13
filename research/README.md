@@ -31,9 +31,11 @@ Only the first line links to a file. The original checker deleted inline code be
 | Move a space to invalidate a reference definition | 0/227 | 0/227 |
 | Total | 0/1,135 | 908/1,135 |
 
-The unresolved case is a valid reference such as `[guide][x]` followed after a blank line by `[x]: manual.md`. The checker ignores both valid and invalid definitions. A next test should cover reused labels, duplicate definitions and definitions inside code before adding support.
+[Baseline pairs](pairs-before.json) · [First revision](pairs-after.json)
 
-[Baseline pairs](pairs-before.json) · [Revised pairs](pairs-after.json)
+**Follow-up on reference links.** The first revision above missed valid references such as `[guide][x]` followed after a blank line by `[x]: manual.md`. The next version collects definitions before resolving uses. All 227 valid and invalid definition pairs now agree with the reference parser. The other 908 pairs still pass, bringing the result to **1,135/1,135**. All three original documents still match. These were known cases used during development. The single-line definition rule does not cover every Markdown document.
+
+[Follow-up data by project](pairs-references.json)
 
 **3. Generated grid.** The [generator](benchmark.py) crosses 16 contexts, 8 labels, 8 title or spacing choices, 8 prefixes, 16 stems, 8 suffixes and 2 link types. Every snippet is parsed independently in CommonMark mode by markdown-it-py 3.0.0. We normalize checker URLs with the same library and compare ordered destination lists, including empty lists. Each row below counts documents once.
 
@@ -73,7 +75,12 @@ curl -fsSL https://raw.githubusercontent.com/DioExodus99/human-ai-perspective-in
 curl -fsSL https://raw.githubusercontent.com/DioExodus99/unbounded-aspect-dynamics/5cafcd80c03b203b7bef007f03f1c64f30816935/README.md -o "$work/docs/unbounded-aspect-dynamics.md"
 export LC_ALL=C
 python "$work/base/research/probes.py" "$work/docs/"*.md > "$work/pairs-before.json"
-python research/probes.py "$work/docs/"*.md > "$work/pairs-after.json"
+mkdir -p "$work/first/research"
+git show 5eefdac34edc47ab1cd6c5b8fa46f0e9f5756209:check_links.py > "$work/first/check_links.py"
+cp research/*.py "$work/first/research/"
+python "$work/first/research/probes.py" "$work/docs/"*.md > "$work/pairs-after.json"
+python research/probes.py "$work/docs/"*.md > "$work/pairs-references.json"
+diff research/pairs-references.json "$work/pairs-references.json"
 diff research/pairs-before.json "$work/pairs-before.json"
 diff research/pairs-after.json "$work/pairs-after.json"
 ```
