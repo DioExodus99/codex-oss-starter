@@ -92,6 +92,8 @@ python review_docs.py before/ after/ --format json
 
 The command also looks for section moves at anchors that occur in links from the same source file in both versions. It skips moves at unreferenced anchors. It can suggest a replacement for review, but cannot establish the author's intent. Both snapshots must contain Markdown. Exit status is 1 for new problems or possible retargets, 0 for neither and 2 for invalid input. Use the regular checker to see all open problems, including old ones.
 
+A page can still contain both `#setup` and `#setup-1` after its author has repaired both links. To recognize a fix, the reviewer matches a unique source line in each version, ignoring the literal destination when it appears once. For example, `[Server](guide.md#setup)` becoming `[Server](guide.md#setup-1)` follows a move if the server instructions also moved to `#setup-1`. A reference use can match by its unchanged source line. Repeated labels, multiple links on one line and changed surrounding prose can still lead to extra warnings. See the [repair experiment](research/REPAIRS.md).
+
 ## What it checks
 
 The [checker](check_links.py) scans UTF-8 Markdown files ending in .md. It checks inline and reference-style links and images relative to their page. A leading slash starts at the scanned folder. Paths outside that folder are flagged. External URLs are skipped. Heading checks are off by default. No network requests are made. The scan skips symlinked documents, symlinked directories, `.git`, `.venv`, `node_modules` and `__pycache__`.

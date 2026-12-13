@@ -97,5 +97,50 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual([m["suggested_anchor"] for m in self.result()["possible_retargets"]], ["server"])
 
 
+    def test_pair_of_repairs(self):
+        self.docs()
+        self.pages("[A](guide.md#go)\n[B](guide.md#go-1)",
+                   "[A](guide.md#go-1)\n[B](guide.md#go)")
+        self.assertEqual(self.result()["possible_retargets"], [])
+
+    def test_mix_of_fixed_and_stale_links(self):
+        self.docs()
+        self.pages("[A](guide.md#go)\n[B](guide.md#go-1)",
+                   "[A](guide.md#go-1)\n[B](guide.md#go-1)")
+        self.assertEqual([w["line"] for w in self.result()["possible_retargets"]], [2])
+
+    def test_repaired_and_reordered(self):
+        self.docs()
+        self.pages("[A](guide.md#go)\n[B](guide.md#go-1)",
+                   "Header\n[B](guide.md#go)\n[A](guide.md#go-1)")
+        self.assertEqual(self.result()["possible_retargets"], [])
+
+    def test_reference_repairs(self):
+        self.docs()
+        labels = "[A][one]\n[B][two]\n\n"
+        self.pages(labels + "[one]: guide.md#go\n[two]: guide.md#go-1",
+                   labels + "[one]: guide.md#go-1\n[two]: guide.md#go")
+        self.assertEqual(self.result()["possible_retargets"], [])
+
+    def test_repeated_labels_keep_warning(self):
+        self.docs()
+        self.pages("[Read](guide.md#go)\n[Read](guide.md#go-1)",
+                   "[Read](guide.md#go-1)\n[Read](guide.md#go)")
+        self.assertEqual(len(self.result()["possible_retargets"]), 2)
+
+    def test_two_links_one_line_keep_warning(self):
+        self.docs()
+        self.pages("[A](guide.md#go) [B](guide.md#go-1)",
+                   "[A](guide.md#go-1) [B](guide.md#go)")
+        self.assertEqual(len(self.result()["possible_retargets"]), 2)
+
+    def test_html_link_repairs(self):
+        self.docs()
+        a = '<a href="guide.md#go">A</a>\n<a href="guide.md#go-1">B</a>'
+        b = '<a href="guide.md#go-1">A</a>\n<a href="guide.md#go">B</a>'
+        self.pages(a, b)
+        self.assertEqual(self.result()["possible_retargets"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -59,6 +59,49 @@ def load_index(root, document):
     return index(path.read_text(encoding="utf-8-sig"))
 
 
+def source_contexts(root, links, candidates):
+    """Match a unique link line within each source and destination file."""
+    by_source = defaultdict(list)
+    for (source, doc, anchor), refs in links.items():
+        if (source, doc) in candidates:
+            by_source[source].extend((doc, anchor, line, target) for line, target in refs)
+    contexts = {}
+    for source, refs in by_source.items():
+        path = (root / source).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            raise ValueError("Link source changed during review")
+        lines = path.read_text(encoding="utf-8-sig").split("\n")
+        counts = Counter(line for _, _, line, _ in refs)
+        for doc, anchor, line, target in refs:
+            if counts[line] != 1 or line > len(lines):
+                continue
+            text = lines[line - 1]
+            # Retain the whole line for a reference whose definition is elsewhere.
+            if text.count(target) == 1:
+                context = tuple(text.split(target, 1))
+            else:
+                context = (text,)
+            key = source, doc, context
+            contexts[key] = None if key in contexts else (anchor, line)
+    return contexts
+
+
+def repaired_links(before, after, old_links, links, moves, candidates):
+    """Exclude only changes that follow a move supported by both snapshots."""
+    old = source_contexts(before, old_links, candidates)
+    new = source_contexts(after, links, candidates)
+    repaired = set()
+    for key, current in new.items():
+        previous = old.get(key)
+        if not previous or not current:
+            continue
+        source, doc, _ = key
+        move = moves[doc].get(previous[0])
+        if move and move.new_anchor == current[0]:
+            repaired.add((source, doc, current[1]))
+    return repaired
+
+
 def review(before, after):
     before, after = before.resolve(), after.resolve()
     old_count, previous, old_links = collect(before)
@@ -66,16 +109,24 @@ def review(before, after):
     introduced, cleared = compare_findings(previous, current)
     moves = {}
     warnings = []
-    for source, document, fragment in sorted(links.keys() & old_links.keys()):
+    shared = sorted(links.keys() & old_links.keys())
+    candidates = set()
+    for source, document, fragment in shared:
         if document not in moves:
             first = load_index(before, document)
             second = load_index(after, document)
             moves[document] = {m.old_anchor: m for m in compare(first, second)}
+        if fragment in moves[document]:
+            candidates.add((source, document))
+    repaired = repaired_links(before, after, old_links, links, moves, candidates)
+    for source, document, fragment in shared:
         move = moves[document].get(fragment)
         if move:
             for line, target in links[source, document, fragment]:
-                warnings.append(dict(source=source, line=line, target=target,
-                                     document=document, suggested_anchor=move.stable_anchor or move.new_anchor))
+                if (source, document, line) not in repaired:
+                    warnings.append(dict(source=source, line=line, target=target,
+                                         document=document,
+                                         suggested_anchor=move.stable_anchor or move.new_anchor))
     return dict(schema_version=1, before_files=old_count, after_files=new_count,
                 previous_problems=len(previous), current_problems=len(current),
                 no_longer_reported=cleared, introduced=introduced,
