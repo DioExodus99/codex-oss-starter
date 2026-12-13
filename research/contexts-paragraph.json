@@ -1,0 +1,261 @@
+{
+  "first": 0,
+  "pairs_per_family_per_round": 4096,
+  "baseline": "45cb651f644f97792df16afda7f11b76a221be9ac32deb6a22c23da1d6d4f3b5",
+  "candidate": "5e2c62590d25dcba48424ffa1585107281837eb982797dd379e5ee27df17287b",
+  "generator": "90e219ca960b4b0bcd7ed23c24cbe6bcb3b862095c764f7ef3879758a39b6ee7",
+  "rounds": 80,
+  "scores": {
+    "definition_wrap": {
+      "fixed": 327680
+    },
+    "title_wrap": {
+      "fixed": 327680
+    },
+    "heading_boundary": {
+      "fixed": 327680
+    },
+    "rule_boundary": {
+      "fixed": 327680
+    },
+    "quote_depth": {
+      "fixed": 327680
+    },
+    "list_fence": {
+      "fixed": 327680
+    },
+    "indented_after_heading": {
+      "fixed": 327680
+    },
+    "code_span_wrap": {
+      "fixed": 327680
+    },
+    "html_block": {
+      "fixed": 327680
+    },
+    "inline_comment": {
+      "fixed": 327680
+    },
+    "quoted_comment": {
+      "both": 327680
+    },
+    "nested_link": {
+      "fixed": 327680
+    },
+    "linked_image": {
+      "fixed": 327680
+    },
+    "escaped_label": {
+      "both": 327680
+    },
+    "definition_priority": {
+      "both": 327680
+    },
+    "reference_gap": {
+      "both": 327680
+    },
+    "code_runs": {
+      "both": 327680
+    },
+    "broken_fence": {
+      "both": 327680
+    },
+    "empty_destination": {
+      "fixed": 327680
+    },
+    "angle_brackets": {
+      "both": 327680
+    },
+    "paragraph_indent": {
+      "both": 327680
+    },
+    "quote_exit": {
+      "both": 327680
+    },
+    "multiline_label": {
+      "fixed": 327680
+    },
+    "list_definition": {
+      "fixed": 327680
+    }
+  },
+  "examples": {
+    "definition_wrap": {
+      "fix": [
+        "[first](start)\n\n[Guide][doc-42]\n\n[doc-42]:\n ./q+1.md#top (hello)\n\n`example`",
+        [
+          "start",
+          "./q+1.md#top"
+        ],
+        [
+          "start"
+        ]
+      ]
+    },
+    "title_wrap": {
+      "fix": [
+        "[first](start)\n\n[a](./a-b/\n \"Title\")\n\n`example`",
+        [
+          "start",
+          "./a-b/"
+        ],
+        [
+          "start"
+        ]
+      ]
+    },
+    "heading_boundary": {
+      "fix": [
+        "[first](start)\n\n## a\n [a b]: ../a-b.txt (hello)\n\n![a b][a b]\n\n`example`",
+        [
+          "start",
+          "../a-b.txt"
+        ],
+        [
+          "start"
+        ]
+      ]
+    },
+    "rule_boundary": {
+      "fix": [
+        "## Chapter\n\n___\n[R2]: δ/v1.2.txt\n\n[a][R2]\n\n`example`",
+        [
+          "%CE%B4/v1.2.txt"
+        ],
+        []
+      ]
+    },
+    "quote_depth": {
+      "fix": [
+        "intro\n\n  >   > ~~~\n  >   > ![read-me](/z(1).md (hello))\n  >   > ~~~",
+        [],
+        [
+          "/z(1).md"
+        ]
+      ]
+    },
+    "list_fence": {
+      "fix": [
+        "* ~~~~md\n  [a b](/a-b/index.md)\n  ~~~~\n\n---",
+        [],
+        [
+          "/a-b/index.md"
+        ]
+      ]
+    },
+    "indented_after_heading": {
+      "fix": [
+        "[first](start)\n\n# Heading\n    ![a](a%20b/café.pdf 'note')\n\n[end](last)",
+        [
+          "start",
+          "last"
+        ],
+        [
+          "start",
+          "a%20b/caf%C3%A9.pdf",
+          "last"
+        ]
+      ]
+    },
+    "code_span_wrap": {
+      "fix": [
+        "## Chapter\n\nsee ```example\n   [10](a%20b/u&amp;v.md?q=x \"Title\")```",
+        [],
+        [
+          "a%20b/u&v.md?q=x"
+        ]
+      ]
+    },
+    "html_block": {
+      "fix": [
+        "<script>\n[a b](docs/v1.2.md)\n</script>\n\n---",
+        [],
+        [
+          "docs/v1.2.md"
+        ]
+      ]
+    },
+    "inline_comment": {
+      "fix": [
+        "intro\n\nsee <!--\n![a](../u&amp;v.pdf \"Title\") -->\n\n---",
+        [],
+        [
+          "../u&v.pdf"
+        ]
+      ]
+    },
+    "quoted_comment": {},
+    "nested_link": {
+      "fix": [
+        "[first](start)\n\n[see [a](docs/café.md#top (hello))](outer.md)\n\n---",
+        [
+          "start",
+          "docs/caf%C3%A9.md#top"
+        ],
+        [
+          "start",
+          "docs/caf%C3%A9.md#top",
+          "outer.md"
+        ]
+      ]
+    },
+    "linked_image": {
+      "fix": [
+        "[first](start)\n\n[![β](../café.md (hello))](outer.md)\n\n`example`",
+        [
+          "start",
+          "outer.md",
+          "../caf%C3%A9.md"
+        ],
+        [
+          "start",
+          "../caf%C3%A9.md",
+          "outer.md"
+        ]
+      ]
+    },
+    "escaped_label": {},
+    "definition_priority": {},
+    "reference_gap": {},
+    "code_runs": {},
+    "broken_fence": {},
+    "empty_destination": {
+      "fix": [
+        "## Chapter\n\n![a]()![a](δ/u&amp;v/ \"Title\")",
+        [
+          "",
+          "%CE%B4/u&v/"
+        ],
+        [
+          "%CE%B4/u&v/"
+        ]
+      ]
+    },
+    "angle_brackets": {},
+    "paragraph_indent": {},
+    "quote_exit": {},
+    "multiline_label": {
+      "fix": [
+        "[first](start)\n\n[a\n   continued](../u&amp;v.png (hello))\n\n[end](last)",
+        [
+          "start",
+          "../u&v.png",
+          "last"
+        ],
+        [
+          "start",
+          "last"
+        ]
+      ]
+    },
+    "list_definition": {
+      "fix": [
+        "- [doc-42]: v1.2.md?q=x\n\n![**go**][doc-42]",
+        [
+          "v1.2.md?q=x"
+        ],
+        []
+      ]
+    }
+  }
+}

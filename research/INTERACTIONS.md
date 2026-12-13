@@ -93,3 +93,19 @@ git show 64dcb9e228de699c9fd8738b59126ae54dc7383d:check_links.py > "$work/run/ch
 python "$work/run/research/composition.py" "$work/paragraph.py" "$work/replay.json" --first 100 --rounds 12 --per-cell 16
 diff research/join-replay.json "$work/replay.json"
 ~~~
+
+## Full scale and new seeds
+
+- [Controlled replay](contexts-paragraph.json). The paragraph revision matched all 7,864,320 pairs from the starting grid. It preserved 2,949,120 passing pairs and changed 4,915,200 from failing to passing. There are still only 24 base families.
+- [New seed range](join-fresh.json). The wrapped-definition revision matched all 7,077,888 joined trials from seeds 5000–5047. The initial checker matched 3,665,427 on ordered lists and 4,077,969 on path counts. The reference changed its interpretation at 1,219,204 joins. Every cell got 3,072 draws per separator. No trials from the pilot seed range were counted in this run.
+
+Both comparisons reuse the grammar we designed during development. A perfect score here coexists with disagreements on [joined published examples](SPEC.md). Even novel draws from a narrow generator can miss real classes of errors.
+
+~~~sh
+git show 243e068060c2029a52a4da26fcfc5dc8091fe615:check_links.py > "$work/run/check_links.py"
+python "$work/run/research/interactions.py" "$work/base.py" "$work/full.json" --pairs 4096 --rounds 80
+diff research/contexts-paragraph.json "$work/full.json"
+git show 64dcb9e228de699c9fd8738b59126ae54dc7383d:check_links.py > "$work/run/check_links.py"
+python "$work/run/research/composition.py" "$work/base.py" "$work/fresh.json" --first 5000 --per-cell 64 --rounds 48
+diff research/join-fresh.json "$work/fresh.json"
+~~~
