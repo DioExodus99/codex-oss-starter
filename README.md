@@ -54,7 +54,7 @@ The checker reads each paragraph as a unit. Labels, code spans and link titles c
 [![Preview](thumb.png)](guide.md)
 ~~~
 
-It handles balanced parentheses, common fences and a destination starting on the next line. It recognizes full, collapsed and shortcut references with a definition on one line or a destination on the line below its label. For example, both links below resolve to the same file.
+It handles balanced parentheses, common fences and a destination starting on the next line. It recognizes full, collapsed and shortcut references with definitions that can span multiple lines. For example, both links below resolve to the same file.
 
 ~~~md
 [Read the guide][guide] or open [guide][].
@@ -62,7 +62,7 @@ It handles balanced parentheses, common fences and a destination starting on the
 [guide]: CONTRIBUTING.md
 ~~~
 
-The first definition wins. Reports point to each use, so an unused definition produces no warning. The checker buffers one document at a time. It skips fenced examples inside common lists and block quotes. It also checks local destinations in HTML anchors and images, such as `<img src="thumb.png">`. Markdown-looking text inside HTML attributes does not create a link. Complex nesting, multiline definition titles and arbitrary HTML have limited support. For instance, this reference can put its path on a separate line.
+The first definition wins. Reports point to each use, so an unused definition produces no warning. The checker buffers one document at a time. It skips fenced examples inside common lists and block quotes. It also checks local destinations in HTML anchors and images, such as `<img src="thumb.png">`. Markdown-looking text inside HTML attributes does not create a link. Reference lookahead is capped at 32 lines per definition. Complex nesting and arbitrary HTML have limited support. For instance, this reference can put its path on a separate line.
 
 ~~~md
 See [instructions][guide].
@@ -79,6 +79,8 @@ See [instructions][guide].
 ~~~
 
 Only the first line should trigger a file check. The old checker reported both. See [the paired experiment and its limits](research/README.md) for the fix, 2,097,152 generated cases and a follow-up that fixed all 227 reference-style failures in that test.
+
+The [CommonMark audit](research/SPEC.md) compares the local destinations with those in 652 published examples. The [context tests](research/INTERACTIONS.md) combine adjacent fragments to look for failures that individual examples miss.
 
 ## Contribute
 

@@ -211,20 +211,46 @@ def containers(line):
     return depth, line
 
 
+def read_definition(line, depth, remaining, position):
+    """Return (key, path, lines consumed) without committing a failed parse."""
+    if not line.lstrip(" \t").startswith("["):
+        return None
+    best = None
+    value = line
+    # Limit speculative reads on malformed input. This is a lightweight
+    # checker, so exceptionally long reference titles may be ignored.
+    for extra in range(32):
+        match = DEFINITION.match(value)
+        if match:
+            entry = definition(value)
+            if entry:
+                best = (*entry, extra)
+            elif match[2].strip() and not re.search(r"""\s["'(]""", match[2]):
+                return best
+        elif len(value) > 1003 or "]" in value:
+            return best
+        if position + extra >= len(remaining):
+            break
+        level, below = containers(remaining[position + extra].rstrip("\r\n"))
+        if (level != depth or not below.strip() or HEADING.match(below)
+                or RULE.fullmatch(below) or FENCE.match(below) or BULLET.match(below)):
+            break
+        if best and not below.lstrip().startswith(("'", '"', "(")):
+            break
+        value += " " + below.lstrip()
+    return best
+
+
 def content(lines, definitions):
     """Collect block-level definitions and yield numbered lines grouped by paragraph."""
     fence = html_end = None
-    source = iter(enumerate(lines, 1))
-    lookahead = None
+    source = list(lines)
     depth = group = list_indent = 0
     paragraph = False
-    while True:
-        item = lookahead or next(source, None)
-        if item is None:
-            break
-        lookahead = None
-        number, original = item
-        line = original.rstrip("\r\n")
+    number = 0
+    while number < len(source):
+        line = source[number].rstrip("\r\n")
+        number += 1
         # A quote or bullet *inside* a fence is literal text. Strip only the
         # container that was open when the fence started.
         if fence or html_end is not None:
@@ -293,25 +319,11 @@ def content(lines, definitions):
             paragraph = False
             continue
 
-        if not paragraph:
-            if entry := definition(line):
-                definitions.setdefault(*entry)
-                continue
-            if (match := DEFINITION.match(line)) and not match[2].strip():
-                # Inspect, then consume only if the whole definition succeeds.
-                # An invalid definition label can still be a shortcut reference.
-                lookahead = next(source, None)
-                if lookahead:
-                    next_depth, below = containers(lookahead[1].rstrip("\r\n"))
-                    if next_depth == depth and not (
-                        HEADING.match(below) or RULE.fullmatch(below) or
-                        FENCE.match(below) or BULLET.match(below)
-                    ):
-                        entry = definition(line + " " + below.lstrip())
-                        if entry:
-                            definitions.setdefault(*entry)
-                            lookahead = None
-                            continue
+        if not paragraph and (entry := read_definition(line, depth, source, number)):
+            key, target, consumed = entry
+            definitions.setdefault(key, target)
+            number += consumed
+            continue
         heading = HEADING.match(line)
         if not paragraph or heading:
             group += 1

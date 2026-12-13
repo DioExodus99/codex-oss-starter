@@ -8,8 +8,11 @@ The [audit](spec_audit.py) extracts local anchor and image paths from the expect
 | --- | ---: | ---: | ---: | ---: |
 | [Starting checker](spec-baseline.json) | 620 | 94 | 108 | 12 |
 | [Paragraph and definition fixes](spec-paragraph.json) | 631 | 104 | 113 | 4 |
+| [HTML and multiline definitions](spec-multiline.json) | 652 | 121 | 130 | 0 |
 
 The 531 examples without local paths make the overall score look high. Check the second column of results before interpreting progress. An extra occurrence could cause a false warning and a missing occurrence could hide a broken link. The exact mismatch IDs in the reports map to links such as [example 524](https://spec.commonmark.org/0.31.2/#example-524).
+
+After inspecting the examples we added support for HTML anchors, image attributes and wrapped reference definitions. The final row covers local path occurrences only, including 130 expected occurrences in the 121 positive examples. It cannot establish conformance for all Markdown. In particular, the audit ignores the rendered text and checks no headings or remote destinations.
 
 ## Reproduce the snapshots
 

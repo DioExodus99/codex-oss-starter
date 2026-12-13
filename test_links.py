@@ -241,6 +241,22 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(self.extract('<a href="a"name="b">'), [])
         self.assertEqual(self.extract('<a href="a" name="b">'), [(1, "a")])
 
+    def test_named_reference_split_in_two(self):
+        self.assertEqual(self.extract("[My\n  Notes]: path\n\n[read][my notes]"), [(4, "path")])
+
+    def test_multiline_title_before_next_reference(self):
+        self.assertEqual(self.extract("[a]: first\n 'Notes'\n[b]: second\n\n[a] [b]"),
+                         [(5, "first"), (5, "second")])
+
+    def test_title_with_multiple_lines(self):
+        self.assertEqual(self.extract("[a]: first 'word\nline\nmore'\n\n[a]"), [(5, "first")])
+
+    def test_malformed_continuation_keeps_previous_valid_entry(self):
+        self.assertEqual(self.extract("[a]: first\n 'unfinished\n\n[a]"), [(4, "first")])
+
+    def test_empty_line_inside_label(self):
+        self.assertEqual(self.extract("[a\n\nb]: path\n\n[a b]"), [])
+
 
 if __name__ == "__main__":
     unittest.main()
