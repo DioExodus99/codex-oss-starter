@@ -206,6 +206,13 @@ BLOCK = re.compile(
 LEADING = re.compile(r"^[ \t]*(?:(?:[*+-]|[0-9]{1,9}[.)]|>)[ \t]+)*")
 
 
+def standalone_tag(line):
+    value = line.strip()
+    if value.startswith("</"):
+        return re.fullmatch(r"</[a-zA-Z][a-zA-Z0-9-]*\s*>", value)
+    return TAG.fullmatch(value)
+
+
 def expand_indent(line):
     """Tabs advance to four-column stops in indentation, not inside URLs."""
     if "\t" not in line:
@@ -257,6 +264,7 @@ def content(lines, definitions):
     fence = html_end = None
     source = list(lines)
     depth = group = list_indent = 0
+    parents = [0]
     paragraph = False
     number = 0
     while number < len(source):
@@ -286,17 +294,25 @@ def content(lines, definitions):
 
         quote_depth, line = containers(line)
         if depth != quote_depth:
+            # Ordinary prose may continue a quote without repeating its marker.
+            paragraph = paragraph and quote_depth < depth
             depth = quote_depth
-            paragraph = False
+            parents = [0]
             list_indent = 0
         if not line.strip():
             paragraph = False
             continue
 
-        if list_indent and line.startswith(" " * list_indent):
+        leading = len(line) - len(line.lstrip(" "))
+        if leading >= list_indent:
             line = line[list_indent:]
-        else:
-            list_indent = 0
+        elif (not paragraph or BULLET.match(line) or HEADING.match(line) or
+              FENCE.match(line) or RULE.fullmatch(line) or BLOCK.match(line)):
+            # A dedent can return to an enclosing list instead of leaving it.
+            while parents[-1] > leading:
+                parents.pop()
+            list_indent = parents[-1]
+            line = line[list_indent:]
         if RULE.fullmatch(line):
             paragraph = False
             continue
@@ -305,6 +321,7 @@ def content(lines, definitions):
             spaces = len(bullet[0]) - len(bullet[0].rstrip())
             width = bullet.end() - (spaces - 1 if spaces > 4 else 0)
             list_indent += width
+            parents.append(list_indent)
             line = line[width:]
             if RULE.fullmatch(line):
                 line = ""
@@ -325,7 +342,9 @@ def content(lines, definitions):
             html_end = "-->"
         elif raw := RAW.match(line):
             html_end = f"</{raw[1].lower()}>"
-        elif BLOCK.match(line) or (not paragraph and TAG.fullmatch(line.strip())):
+        elif re.match(r"^ {0,3}<![A-Z]", line):
+            html_end = ">"
+        elif BLOCK.match(line) or (not paragraph and standalone_tag(line)):
             html_end = ""
         if html_end is not None:
             yield number, line, None

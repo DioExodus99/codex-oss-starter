@@ -189,7 +189,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(self.extract("[hi](\n\n[there](ok)"), [(3, "ok")])
 
     def test_quoted_break(self):
-        self.assertEqual(self.extract("> [x](\n> abc)\n> [y](\nplain)"), [(1, "abc")])
+        self.assertEqual(self.extract("> [x](\n> abc)\n> [y](\nplain)"), [(1, "abc"), (3, "plain")])
 
     def test_failed_definition_is_still_prose(self):
         doc = '[x]:\n  bad "title" [ref][x]\n\n[x]: ok'
@@ -284,6 +284,28 @@ class ParserTests(unittest.TestCase):
 
     def test_tabs_preserved_in_real_paths(self):
         self.assertEqual(self.extract('<img src="a\tb">'), [(1, "a\tb")])
+
+    def test_lazy_quote_continuation(self):
+        self.assertEqual(self.extract("> note\n    [a](x)"), [(2, "x")])
+        self.assertEqual(self.extract("> note\n\n    [a](x)"), [])
+
+    def test_list_continuation_indent_returns(self):
+        self.assertEqual(self.extract("  - one\ntext\n\n    [a](x)"), [(4, "x")])
+
+    def test_list_returns_to_parent(self):
+        self.assertEqual(self.extract("  - one\n    - two\n\n    [a](x)"), [(4, "x")])
+
+    def test_doctype_does_not_swallow_next_line(self):
+        self.assertEqual(self.extract("<!DOCTYPE html> [a](skip)\n[b](ok)"), [(2, "ok")])
+
+    def test_closing_tag_cannot_have_attributes(self):
+        self.assertEqual(self.extract('</a href="wrong">\n[a](right)'), [(2, "right")])
+
+    def test_heading_starts_new_paragraph_after_quote(self):
+        self.assertEqual(self.extract("> [a](\n# open)"), [])
+
+    def test_sibling_list_after_code_block(self):
+        self.assertEqual(self.extract("- ~~~\n  [example](x)\n- [real](z)"), [(3, "z")])
 
 
 if __name__ == "__main__":

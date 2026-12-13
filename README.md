@@ -48,7 +48,7 @@ Paths are relative to the scanned directory, using forward slashes. Lines start 
 
 The [checker](check_links.py) scans UTF-8 Markdown files ending in .md. It checks inline and reference-style links and images relative to their page. A leading slash starts at the scanned folder. Paths outside that folder are flagged. External URLs and heading anchors are skipped. No network requests are made. The scan skips symlinked documents, symlinked directories, `.git`, `.venv`, `node_modules` and `__pycache__`.
 
-The checker reads each paragraph as a unit. Labels, code spans and link titles can cross a line break. It reports the opening line of each link. A linked image checks both files, with the outer link first. For example, the following markup checks both the guide and its thumbnail.
+The checker reads each paragraph as a unit. Labels, code spans and link titles can cross a line break. A paragraph can continue a quote without repeating its marker, and a nested list can return to its parent indentation. It reports the opening line of each link. A linked image checks both files, with the outer link first. For example, the following markup checks both the guide and its thumbnail.
 
 ~~~md
 [![Preview](thumb.png)](guide.md)
