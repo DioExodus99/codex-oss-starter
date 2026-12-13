@@ -44,3 +44,24 @@ done
 python "$work/research/repair_test.py" "$work/pilot.json" --size 3
 diff research/repair-pilot.json "$work/pilot.json"
 ~~~
+
+## After matching source lines
+
+[The revised pilot](repair-pilot-after.json) uses the same input generator. For every source and destination file pair, ignore the literal link destination if it occurs once on its line. Preserve the entire use line for a reference whose definition is elsewhere. Suppress a warning only when a unique matching line was pointed at the old section and its new link follows the observed move. If two candidate links share one line the reviewer leaves them for manual review.
+
+| Across 1,872 reviews per version | Correct suggestions | False alerts | Missed stale links | Clean reviews with an alert |
+| --- | ---: | ---: | ---: | ---: |
+| File and destination | 1,296 | 864 | 0 | 204 |
+| Unique line evidence added | 1,296 | 216 | 0 | 51 |
+
+All remaining false alerts came from repeated generic lines without individual reference keys. The reference condition with identical visible labels still provided a unique source key for each topic. Use descriptive labels for readers and keep each link on its own line when practical. A matching line is evidence of continuity. Reusing the same prose for a new purpose can fool the reviewer.
+
+~~~sh
+rev=7e7ca093c61e0e68b44dbd9a3a7124adcb70d4b5
+for file in check_links.py compare_sections.py review_docs.py
+do
+  git show "$rev:$file" > "$work/$file"
+done
+python "$work/research/repair_test.py" "$work/after.json" --size 3
+diff research/repair-pilot-after.json "$work/after.json"
+~~~
