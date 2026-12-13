@@ -1,0 +1,260 @@
+{
+  "label": "x93",
+  "checker": "fa613bf5da39e89b9552bd79629d2464f39b3a89df4f357d507e7608466152e1",
+  "scores": {
+    "backtick/control": {
+      "pairs": 7824,
+      "before_changed": 48,
+      "before_error": 0,
+      "after_changed": 98,
+      "after_error": 0,
+      "reference_asymmetric": 130,
+      "both_wrong": 0
+    },
+    "backtick/edit": {
+      "pairs": 7824,
+      "before_changed": 202,
+      "before_error": 0,
+      "after_changed": 2093,
+      "after_error": 9,
+      "reference_asymmetric": 2291,
+      "both_wrong": 0,
+      "after_extra": 8,
+      "after_miss": 1
+    },
+    "double_tick/control": {
+      "pairs": 7824,
+      "before_changed": 62,
+      "before_error": 0,
+      "after_changed": 30,
+      "after_error": 0,
+      "reference_asymmetric": 66,
+      "both_wrong": 0
+    },
+    "double_tick/edit": {
+      "pairs": 7824,
+      "before_changed": 66,
+      "before_error": 0,
+      "after_changed": 2064,
+      "after_error": 9,
+      "reference_asymmetric": 2124,
+      "both_wrong": 0,
+      "after_extra": 8,
+      "after_miss": 1
+    },
+    "fence/control": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 3900,
+      "after_error": 32,
+      "reference_asymmetric": 3900,
+      "both_wrong": 0,
+      "after_extra": 29,
+      "after_miss": 3
+    },
+    "fence/edit": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 3900,
+      "after_error": 32,
+      "reference_asymmetric": 3900,
+      "both_wrong": 0,
+      "after_extra": 29,
+      "after_miss": 3
+    },
+    "comment/control": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 2,
+      "after_error": 0,
+      "reference_asymmetric": 2,
+      "both_wrong": 0
+    },
+    "comment/edit": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 3713,
+      "after_error": 32,
+      "reference_asymmetric": 3713,
+      "both_wrong": 0,
+      "after_extra": 29,
+      "after_miss": 3
+    },
+    "closing_tick/control": {
+      "pairs": 7824,
+      "before_changed": 48,
+      "before_error": 0,
+      "after_changed": 98,
+      "after_error": 0,
+      "reference_asymmetric": 130,
+      "both_wrong": 0
+    },
+    "closing_tick/edit": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 2120,
+      "after_error": 9,
+      "reference_asymmetric": 2120,
+      "both_wrong": 0,
+      "after_extra": 8,
+      "after_miss": 1
+    },
+    "opening_link/control": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 2094,
+      "after_error": 9,
+      "reference_asymmetric": 2094,
+      "both_wrong": 0,
+      "after_extra": 8,
+      "after_miss": 1
+    },
+    "opening_link/edit": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 0,
+      "after_error": 0,
+      "reference_asymmetric": 0,
+      "both_wrong": 0
+    },
+    "label/control": {
+      "pairs": 7824,
+      "before_changed": 2594,
+      "before_error": 0,
+      "after_changed": 667,
+      "after_error": 13,
+      "reference_asymmetric": 2497,
+      "both_wrong": 0,
+      "after_miss": 4,
+      "after_extra": 9
+    },
+    "label/edit": {
+      "pairs": 7824,
+      "before_changed": 0,
+      "before_error": 0,
+      "after_changed": 60,
+      "after_error": 0,
+      "reference_asymmetric": 60,
+      "both_wrong": 0
+    },
+    "reference/control": {
+      "pairs": 7824,
+      "before_changed": 202,
+      "before_error": 40,
+      "after_changed": 3627,
+      "after_error": 19,
+      "reference_asymmetric": 3425,
+      "both_wrong": 0,
+      "after_miss": 9,
+      "before_extra": 26,
+      "after_extra": 10,
+      "before_miss": 14
+    },
+    "reference/edit": {
+      "pairs": 7824,
+      "before_changed": 202,
+      "before_error": 40,
+      "after_changed": 3627,
+      "after_error": 19,
+      "reference_asymmetric": 3425,
+      "both_wrong": 0,
+      "after_miss": 9,
+      "before_extra": 26,
+      "after_extra": 10,
+      "before_miss": 14
+    }
+  },
+  "first_errors": {
+    "fence/control/after": [
+      9,
+      4,
+      "newline",
+      false,
+      true
+    ],
+    "fence/edit/after": [
+      9,
+      4,
+      "newline",
+      false,
+      true
+    ],
+    "comment/edit/after": [
+      9,
+      4,
+      "newline",
+      false,
+      true
+    ],
+    "backtick/edit/after": [
+      81,
+      4,
+      "newline",
+      false,
+      true
+    ],
+    "double_tick/edit/after": [
+      81,
+      4,
+      "newline",
+      false,
+      true
+    ],
+    "closing_tick/edit/after": [
+      81,
+      4,
+      "newline",
+      false,
+      true
+    ],
+    "opening_link/control/after": [
+      81,
+      4,
+      "newline",
+      false,
+      true
+    ],
+    "reference/control/after": [
+      81,
+      0,
+      "newline",
+      true,
+      false
+    ],
+    "reference/edit/after": [
+      81,
+      0,
+      "newline",
+      true,
+      false
+    ],
+    "reference/control/before": [
+      208,
+      0,
+      "adjacent",
+      false,
+      true
+    ],
+    "reference/edit/before": [
+      208,
+      0,
+      "adjacent",
+      false,
+      true
+    ],
+    "label/control/after": [
+      279,
+      4,
+      "adjacent",
+      true,
+      false
+    ]
+  }
+}

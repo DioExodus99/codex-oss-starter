@@ -115,3 +115,5 @@ git show b90f722b88279ab3bc36d25b567805a77cda49c4:check_links.py > "$work/check_
 python "$work/research/changes.py" "$work/spec.txt" "$work/previous.py" "$work/changes.json"
 diff research/spec-transitions.json "$work/changes.json"
 ~~~
+
+[Compare placement order and reference labels](DIRECTION.md).
