@@ -9,6 +9,13 @@ from review_docs import markdown_report, review_exit_code
 from review_git import review_commits
 
 
+def flag(env, key, name):
+    value = env.get(key, "false").lower()
+    if value not in ("true", "false"):
+        raise ValueError(f"{name} must be true or false")
+    return value == "true"
+
+
 def run(env):
     base, head = env["DOC_REVIEW_BASE"], env["DOC_REVIEW_HEAD"]
     for revision in (base, head):
@@ -17,9 +24,9 @@ def run(env):
     policy = env["DOC_REVIEW_POLICY"]
     if policy not in ("all", "new", "never"):
         raise ValueError("fail-on must be all, new or never")
-    edits = env["DOC_REVIEW_EDITS"].lower()
-    if edits not in ("true", "false"):
-        raise ValueError("follow-edits must be true or false")
+    edits = flag(env, "DOC_REVIEW_EDITS", "follow-edits")
+    markers = flag(env, "DOC_REVIEW_MARKERS", "check-markers")
+    renames = flag(env, "DOC_REVIEW_RENAMES", "find-renames")
     summary = Path(env["GITHUB_STEP_SUMMARY"])
     output = Path(env["GITHUB_OUTPUT"])
     # Treat the optional input as literal lines, never as a file path on the runner.
@@ -30,7 +37,8 @@ def run(env):
             bookmarks = Path(temp) / "saved.txt"
             bookmarks.write_text(addresses, encoding="utf-8")
         report = review_commits(env["GITHUB_WORKSPACE"], base, head, merge_base=True,
-                                explain=True, follow_edits=edits == "true", bookmarks=bookmarks)
+                                explain=True, follow_edits=edits, bookmarks=bookmarks,
+                                check_markers=markers, find_renames=renames)
     counts = dict(new_problems=len(report["introduced"]),
                   possible_moves=len(report["possible_retargets"]),
                   cleared=report["no_longer_reported"])

@@ -316,6 +316,9 @@ def markdown_report(result):
         if items:
             if key == "possible_retargets":
                 lines.extend(["Check the suggested anchors against the intended instructions.", ""])
+            if any(item.get("evidence", {}).get("match") == "marker_conflict" for item in items):
+                lines.extend(["For marker conflicts, check whether to move the marker back with "
+                              "its instructions so existing bookmarks keep working.", ""])
             lines.append("```text")
             lines.extend("- " + summary_line(item) for item in items[:50])
             lines.extend(["```", ""])

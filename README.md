@@ -254,6 +254,21 @@ To try this in a project, copy [review-workflow.yml](examples/review-workflow.ym
 
 The [optional composite action](action.yml) compares the merge base with the proposed commit. Supply full commit IDs as `base` and `head` and check out enough history to find their common ancestor. Use Linux with Bash, Git and Python 3.10+. The [runner](review_action.py) writes a job summary and exposes three counts as step outputs, `new-problems`, `possible-moves` and `cleared`. By default, `fail-on` is `new` and `follow-edits` is `false`. Try `fail-on: never` while evaluating the signal. Run `python -m unittest test_action` for local runner tests.
 
+The example workflow keeps its original action pin. To use the newer checks, pin a reviewed commit containing both inputs, then add these lines under the action's `with` key. Both default to `'false'`.
+
+~~~yaml
+check-markers: 'true'
+find-renames: 'true'
+~~~
+
+A [marker conflict](#check-for-misplaced-markers-before-merging) counts as a possible move. Check whether the marker belongs with the original instructions before changing any links. A [rename hint](#where-did-the-file-go) still counts as a new problem until the missing link is fixed. Both appear in the job summary. Only counts go to the step log.
+
+For a local preview, run this from your project with the same base and proposed revisions. The local reviewer normally exits with 1 for either kind of warning, so use `--fail-on new` to match the action default.
+
+~~~sh
+python3 ../codex-oss-starter/review_git.py --merge-base main HEAD --format markdown --explain --fail-on new --check-markers --find-renames
+~~~
+
 You can also track [saved bookmarks](#check-readers-saved-bookmarks) directly in the action's `with` block. Replace these lines with public destinations that exist at the merge base. The input takes literal addresses. A filename pointing to a list will fail validation. Leave it out when you only want to review links in the project.
 
 ~~~yaml

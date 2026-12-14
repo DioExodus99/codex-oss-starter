@@ -19,7 +19,8 @@ class ActionTests(unittest.TestCase):
     save = test_git.GitReviewTests.save
     write = test_git.GitReviewTests.write
 
-    def invoke(self, *, policy="new", edits="false", base=None, head="HEAD", shell=False, bookmarks=""):
+    def invoke(self, *, policy="new", edits="false", base=None, head="HEAD", shell=False,
+               bookmarks="", markers="false", renames="false"):
         summary = self.root.parent / "job summary.md"
         output = self.root.parent / "step outputs"
         summary.write_text("Previous step\n")
@@ -27,6 +28,7 @@ class ActionTests(unittest.TestCase):
         self.summary, self.output = summary, output
         env = dict(os.environ, GITHUB_STEP_SUMMARY=str(summary), GITHUB_OUTPUT=str(output),
                    GITHUB_ACTION_PATH=str(ROOT), GITHUB_WORKSPACE=str(self.root),
+                   DOC_REVIEW_MARKERS=markers, DOC_REVIEW_RENAMES=renames,
                    DOC_REVIEW_BOOKMARKS=bookmarks, DOC_REVIEW_BASE=base or self.first, DOC_REVIEW_POLICY=policy, DOC_REVIEW_EDITS=edits,
                    DOC_REVIEW_HEAD=self.run_git("rev-parse", head).decode().strip())
         if shell:
@@ -96,6 +98,49 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(self.invoke(base=base).returncode, 0)
         self.assertIn("new_problems=0", self.output.read_text())
         self.assertIn(self.first[:12], self.summary.read_text(encoding="utf-8"))
+
+    def test_optional_workflow_inputs(self):
+        action = (ROOT / "action.yml").read_text(encoding="utf-8")
+        for key, name in (("MARKERS", "check-markers"), ("RENAMES", "find-renames")):
+            block = action.split(f"  {name}:\n", 1)[1].splitlines()[:3]
+            self.assertIn("    default: 'false'", block)
+            self.assertIn("    required: false", block)
+            self.assertIn("DOC_REVIEW_" + key + ": ${{ inputs." + name + " }}", action)
+        for invalid in (dict(markers="yes"), dict(renames="1")):
+            result = self.invoke(policy="never", **invalid)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(self.output.read_text(), "")
+
+    def test_marker_conflict_with_saved_bookmark(self):
+        def guide(version):
+            text = (ROOT / "examples" / version / "index.md").read_text(encoding="utf-8")
+            self.write("guide.md", text.split("\n", 1)[1])
+        guide("markers-before")
+        base = self.save()
+        guide("markers-after")
+        self.save()
+        args = dict(base=base, bookmarks="guide.md#server")
+        self.assertEqual(self.invoke(**args, policy="all").returncode, 0)
+        result = self.invoke(**args, markers="True")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("possible_moves=1", result.stdout)
+        self.assertNotIn("server", result.stdout)
+        summary = self.summary.read_text(encoding="utf-8")
+        self.assertIn("marker conflict", summary)
+        self.assertIn("move the marker back", summary)
+        self.assertEqual(self.invoke(**args, markers="true", policy="all").returncode, 1)
+
+    def test_rename_hint_keeps_link_failure(self):
+        self.run_git("mv", "guide.md", "new #1.md")
+        self.save()
+        self.assertEqual(self.invoke().returncode, 1)
+        self.assertNotIn("identical Markdown file", self.summary.read_text())
+        result = self.invoke(renames="true")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("new_problems=1", result.stdout)
+        self.assertNotIn("new%20", result.stdout)
+        self.assertIn("new%20%231.md#setup", self.summary.read_text(encoding="utf-8"))
+        self.assertEqual(self.invoke(renames="true", policy="never").returncode, 0)
 
     def test_opt_in_edits(self):
         guide = "# Setup\nStart the server.\nCheck the logs now."
