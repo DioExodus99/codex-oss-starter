@@ -8,6 +8,7 @@ A link can still work after a change and send readers to the wrong instructions.
 
 | What you want to check | Command |
 | --- | --- |
+| Try a read-only review with Codex | [Two prompts and expected findings](CODEX_REVIEW.md) |
 | Check staged changes before committing | `python review_git.py --staged` |
 | Review a local pull request branch | `python review_git.py --merge-base main HEAD` |
 | Find when a bookmark changed | `python trace_section.py guide.md setup HEAD~10 HEAD` |
