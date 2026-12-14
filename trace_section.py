@@ -1,5 +1,6 @@
 """Trace one Markdown heading or marker bookmark across a bounded first-parent Git history."""
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
 import sys
@@ -113,7 +114,69 @@ def marker_observation(anchor, evidence, signature, lines):
                 matched_line=landing.marker_line, matched_anchor=anchor)
 
 
-def trace(repo, document, fragment, base, head="HEAD", *, limit=100, find_renames=False):
+def summarize(revisions, events):
+    """Count first-parent commits, including ones where the document did not change."""
+    changes = {event["commit"]: event["status"] for event in events}
+    status = changes[revisions[0]]
+    counts = Counter()
+    intervals = []
+    active = None
+    for revision in revisions:
+        status = changes.get(revision, status)
+        counts[status] += 1
+        if status == "same":
+            if active:
+                active["next_same"] = revision
+                active = None
+            continue
+        if active is None:
+            active = dict(first=revision, next_same=None, statuses=Counter(), commits=0)
+            intervals.append(active)
+        active["last"] = revision
+        active["statuses"][status] += 1
+        active["commits"] += 1
+    return dict(final_status=status, statuses=counts, intervals=intervals,
+                review_commits=len(revisions) - counts["same"])
+
+
+def interval_rows(result):
+    intervals = result["summary"]["intervals"]
+    for i, interval in enumerate(intervals):
+        if len(intervals) > 50 and 25 <= i < len(intervals) - 25:
+            continue
+        statuses = ", ".join(f"{key} ({value})" for key, value in interval["statuses"].items())
+        recovery = interval["next_same"]
+        yield (interval["first"][:12], interval["last"][:12], str(interval["commits"]),
+               statuses, recovery[:12] if recovery else "Open at head")
+
+
+def format_summary(result, *, markdown):
+    info = result["summary"]
+    size = len(info["intervals"])
+    raw = result["document"] + "#" + result["anchor"]
+    address = "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii")
+                      for c in raw[:500]).replace("`", r"\x60")
+    if len(raw) > 500 or len(address) > 500:
+        address = address[:497] + "..."
+    lines = (["## Bookmark history", "", "```text", address, "```", ""] if markdown else [address])
+    lines.extend([f"Checked {result['commits_checked']} commits. "
+                  f"Commits to review: {info['review_commits']}. Final status: {info['final_status']}."])
+    if size:
+        lines.extend(["", "First | Last | Commits | Reasons | Next match"] if not markdown else
+                     ["", "| First | Last | Commits | Reasons | Next match |",
+                      "| --- | --- | ---: | --- | --- |"])
+        for row in interval_rows(result):
+            text = " | ".join(row)
+            lines.append(f"| {text} |" if markdown else text)
+        if size > 50:
+            lines.extend(["", f"Showing the first and last 25 intervals. "
+                          f"Use --summary --format json for all {size}."])
+        lines.extend(["", "A warning calls for review. Commit counts do not measure elapsed time."])
+    return "\n".join(lines)
+
+
+def trace(repo, document, fragment, base, head="HEAD", *, limit=100, find_renames=False,
+          summary=False):
     """Compare every changed blob to the fixed base identity, even after a gap."""
     document = relative_path(document).as_posix()
     if Path(document).suffix.lower() != ".md":
@@ -164,6 +227,8 @@ def trace(repo, document, fragment, base, head="HEAD", *, limit=100, find_rename
                   first_change=first_change, events=events)
     if direct_marker:
         result["address_kind"] = "marker"
+    if summary:
+        result["summary"] = summarize(revisions, events)
     return result
 
 
@@ -175,16 +240,22 @@ def main():
     parser.add_argument("head", nargs="?", default="HEAD")
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--limit", type=int, default=100, help="maximum commits including base and head")
-    parser.add_argument("--format", choices=("text", "json"), default="text")
+    parser.add_argument("--format", choices=("text", "json", "markdown"), default="text",
+                        help="Markdown always groups the history into review intervals")
+    parser.add_argument("--summary", action="store_true",
+                        help="group consecutive warnings in text or add intervals to JSON")
     add_rename_option(parser)
     args = parser.parse_args()
     try:
         result = trace(args.repo, args.document, args.fragment, args.base, args.head,
-                       limit=args.limit, find_renames=args.find_renames)
+                       limit=args.limit, find_renames=args.find_renames,
+                       summary=args.summary or args.format == "markdown")
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     if args.format == "json":
         print(json.dumps(result))
+    elif "summary" in result:
+        print(format_summary(result, markdown=args.format == "markdown"))
     else:
         print(f"Checked {result['commits_checked']} commits using {result['match']}.")
         for event in result["events"]:

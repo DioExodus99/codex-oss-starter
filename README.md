@@ -198,6 +198,20 @@ The trace checks the base, then follows first-parent history to the head. On a m
 
 Exit 1 means at least one revision needs review, even if the final bookmark is correct. Exit 0 means all matched, and 2 indicates invalid input or a failed trace. Use `--format json` for the full commit IDs, first flagged revision and events without the section prose. To avoid carrying a guess through history, this command uses exact matches and explicit markers only.
 
+### When did the warning clear?
+
+A long trace can include unrelated commits and several changes of status. Use `--summary` for a compact text report, or `--format markdown` for a table suitable for a job summary.
+
+~~~sh
+python trace_section.py --repo ../my-project guide.md setup HEAD~9 HEAD --format markdown
+~~~
+
+Each interval starts at the first warning and ends at the last consecutive commit with a warning. **Next match** shows the first commit where the original evidence matched again. An interval still open at the last revision says “Open at head”. An unrelated commit counts toward an ongoing interval even when the guide did not change.
+
+In [the ten-commit example](research/HISTORY.md), commits 3–6 form one interval. The guide was missing at commit 8, creating a second interval. The final bookmark matched again. The result still exits with 1 because there were warnings during the range. These are counts of commits. They cannot establish how long a change was deployed or how many people encountered it.
+
+Text and Markdown keep the first and last 25 intervals on long traces. For the complete event details, any rename suggestion and all intervals with full commit IDs, combine `--format json --summary`. Without `--summary`, the JSON stays unchanged.
+
 ### Did the marker move with the instructions?
 
 A guide has two Setup headings. The first has a line containing only `<a id="server-setup"></a>`, followed by the server instructions. A writer swaps the instructions without moving that marker. A link to `#server-setup` still opens, but now the client instructions follow it.
