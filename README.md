@@ -14,6 +14,7 @@ A link can still work after a change and send readers to the wrong instructions.
 | Check staged changes before committing | `python review_git.py --staged` |
 | Review a local pull request branch | `python review_git.py --merge-base main HEAD` |
 | Find a renamed Markdown file | [Check for an identical file at a new path](#where-did-the-file-go) |
+| Reproduce a broken bookmark and recovery | `python demo.py --history` |
 | Find when a bookmark changed | `python trace_section.py guide.md setup HEAD~10 HEAD` |
 | Try the server and client example | `python demo.py` |
 | Find broken paths and missing or ambiguous Markdown anchors | `python check_links.py . --anchors` |
@@ -35,6 +36,8 @@ python -m unittest -v
 ```
 
 [The demonstration](demo.py) builds two temporary folders, moves the server instructions, verifies the warning and tries the suggested repair on a disposable copy. It removes both folders when finished. The checker and review commands leave your files untouched.
+
+**Can a clean review miss a reader's problem?** Run `python demo.py --history` from this checkout with Git installed. A reader's server bookmark opens the client instructions for two commits, works again, then loses its file for one commit. Both endpoints are clean. You should see three commits to review and two intervals. The demo checks its own results and exits successfully when it reproduces those warnings. It creates and removes a temporary Git repository. No commits are added to your project.
 
 On Windows, you can replace `python` with `py`. To check another project, run `python check_links.py "../my-project"` from this folder.
 
@@ -70,7 +73,7 @@ Copy just `docs.pyz` wherever you need it and run it with Python 3.10 or later. 
 | `python docs.pyz trace` | `trace_section.py` |
 | `python docs.pyz demo` | `demo.py` |
 
-Add `--help` after a command to see its arguments. [The builder](build_tool.py) takes only the seven named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
+Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --history`. The [pinned download](TRY.md) predates the history demo, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the seven named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
 
 ## Try it on a pull request
 

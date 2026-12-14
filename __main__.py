@@ -9,9 +9,9 @@ def main():
         "check": "check links in one folder",
         "compare": "compare the sections of two Markdown files",
         "review": "review two documentation folders",
-        "git": "review two Git commits",
+        "git": "review Git commits or staged changes",
         "trace": "follow one bookmark through Git history",
-        "demo": "run a temporary example with a section swap and repair",
+        "demo": "try a section swap or a temporary Git history",
     }
     program = Path(sys.argv[0]).name or "docs"
     parser = argparse.ArgumentParser(
@@ -21,7 +21,6 @@ def main():
     args = parser.parse_args(sys.argv[1:2])
     sys.argv[:2] = [f"{program} {args.command}"]
     if args.command == "demo":
-        argparse.ArgumentParser(description=commands["demo"]).parse_args()
         from demo import main as run
     elif args.command == "check":
         from check_links import main as run

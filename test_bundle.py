@@ -1,6 +1,7 @@
 """Exercise the portable application outside the source directory."""
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -59,6 +60,25 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("guide.md#server", result.stdout)
         self.assertEqual(self.invoke("demo", program=ROOT).stdout, result.stdout)
+
+    @unittest.skipUnless(shutil.which("git"), "Git required")
+    def test_history_example_in_folder_and_archive(self):
+        before = sorted(self.work.iterdir())
+        archive = self.invoke("demo", "--history")
+        self.assertEqual(archive.returncode, 0, archive.stderr)
+        self.assertIn("The guide moves to manual.md", archive.stdout)
+        self.assertIn("Commits to review: 3. Final status: same.", archive.stdout)
+        self.assertIn("conflict (2)", archive.stdout)
+        self.assertEqual(self.invoke("demo", "--history", program=ROOT).stdout, archive.stdout)
+        self.assertEqual(before, sorted(self.work.iterdir()))
+
+    def test_history_requires_git_but_folder_example_does_not(self):
+        from unittest.mock import patch
+        with patch.dict(os.environ, {"PATH": str(self.work)}):
+            result = self.invoke("demo", "--history")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("History demo needs Git", result.stderr)
+            self.assertEqual(self.invoke("demo").returncode, 0)
 
     def test_bad_commands(self):
         for args in ((), ("unknown",), ("demo", "--unexpected")):
