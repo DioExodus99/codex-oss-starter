@@ -93,3 +93,32 @@ for stage in ("old", "new"):
 print("All eight records match.")
 PY
 ~~~
+
+## What if the path looks like an option?
+
+A reader sends you a link to a file under `-start/`. Another reports a path with brackets. The shell, the command-line parser and Git can all interpret those characters. [Quote the path and use the end of options marker](../README.md#find-the-first-commit-to-review).
+
+The [path replay](readme_history.py) uses the [22 pinned README inputs](READMES.md) and the tracer from [7dec920](https://github.com/DioExodus99/codex-oss-starter/tree/7dec920f9237d62286a56165515c5510d821d895). It selects 321 distinct section addresses across the files using the checker's own heading and identity rules. The selection cannot test headings the checker failed to recognize.
+
+Each trial builds a five-commit history. Add a blank line above a README, move the file for one commit, restore the original file, then add the blank line again. In the control, append one line during the move. Start tracing from a subdirectory with Git's relative diff setting enabled. Check the one-line shift, first unavailable commit, length of the interruption and the return to the same section.
+
+| Temporary move | Traces | Exact destination suggested | Suggestion withheld |
+| --- | ---: | ---: | ---: |
+| File unchanged during move | 3,210 | 3,210 | 0 |
+| One line appended during move | 3,210 | 0 | 3,210 |
+
+The [counts by path](readme-history.json) cover ten directory names including a leading dash, spaces, a hash sign, Unicode, wildcard characters, a tab, a newline and Git pathspec syntax. Each trial checks a repository-relative path through the Python API. The CLI has a [separate leading-dash test](../test_trace.py). The documents are real. The histories are synthetic. These numbers describe repeated checks of the same sections, with no evidence about adoption or the frequency of broken bookmarks.
+
+### Run the path replay
+
+Supply local copies matching [the manifest](readmes.json), named like `markdown-it--markdown-it.md`. The replay verifies each digest before creating temporary Git histories. It makes no downloads. The commands below assume a Linux checkout with LF line endings, Python and Git supporting both object formats.
+
+~~~sh
+work=$(mktemp -d)
+python3 research/readme_history.py ../publicdocs > "$work/readme-sha1.json"
+python3 research/readme_history.py ../publicdocs --object-format sha256 > "$work/readme-sha256.json"
+diff -u research/readme-history.json "$work/readme-sha1.json"
+diff -u "$work/readme-sha1.json" "$work/readme-sha256.json"
+~~~
+
+We used Python 3.12 with SHA-1 and Python 3.13 with SHA-256 on Linux with Git 2.56.1. Both configurations checked the same cases.

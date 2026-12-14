@@ -111,6 +111,19 @@ class TraceTests(unittest.TestCase):
         data = trace(self.root, "guide.md", "setup", self.first)
         self.assertEqual(data["events"][1]["status"], "unavailable")
 
+    def test_dash_path_after_end_of_options(self):
+        (self.root / "-start/demo").mkdir(parents=True)
+        path = "-start/demo/README.md"
+        self.write(path, "# Setup\nStart the service.")
+        base = self.save()
+        (self.root / "moved").mkdir()
+        (self.root / "-start").rename(self.root / "moved/-start")
+        self.save()
+        result = self.cli("--find-renames", "--format", "json", "--", path, "setup", base, "HEAD")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["events"][-1]["suggested_document"], "moved/" + path)
+
     def test_literal_path_and_encoded_anchor(self):
         self.write("guide [1].md", "# Café\nRead")
         base = self.save()

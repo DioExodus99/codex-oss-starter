@@ -128,6 +128,20 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(data["grid"]["incorrect_cases"], wrong)
             self.assertEqual(data["public_fixture"], dict(removals=10, detected=detected, extra=0))
 
+    def test_readme_history_inputs_and_controls(self):
+        report = read("readme-history")
+        self.assertEqual(report["manifest"], sha256((DATA / "readmes.json").read_bytes()).hexdigest())
+        self.assertEqual(report["generator"], sha256((DATA / "readme_history.py").read_bytes()).hexdigest())
+        expected = {entry["repo"] for entry in read("readmes") if "sha256" in entry}
+        self.assertEqual(set(report["sections"]), expected)
+        self.assertEqual(len(expected), 22)
+        self.assertGreater(min(report["sections"].values()), 0)
+        sections = sum(report["sections"].values())
+        self.assertEqual(sections, 321)
+        self.assertEqual(len(report["paths"]), 10)
+        for path, counts in report["paths"].items():
+            self.assertEqual(counts, dict(exact=sections, edited=sections), path)
+
     def test_trace_windows_match_before_and_after_batching(self):
         data = read("trace-windows")
         self.assertEqual(data["generator"], sha256((DATA / "trace_windows.py").read_bytes()).hexdigest())

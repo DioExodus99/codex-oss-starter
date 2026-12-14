@@ -1,0 +1,70 @@
+{
+  "generator": "8bc66286a25c0c28aeea8ca4f81e6398d10d5f09985e615ee5b17f11724c6c98",
+  "manifest": "28f2b451eba0eb293793edce26fa22b68143f7c76451abbf226d9521a9056961",
+  "paths": {
+    "-start": {
+      "edited": 321,
+      "exact": 321
+    },
+    "100%": {
+      "edited": 321,
+      "exact": 321
+    },
+    ":(exclude)manual": {
+      "edited": 321,
+      "exact": 321
+    },
+    "UPPER.MD": {
+      "edited": 321,
+      "exact": 321
+    },
+    "[guide]*": {
+      "edited": 321,
+      "exact": 321
+    },
+    "a\nnewline": {
+      "edited": 321,
+      "exact": 321
+    },
+    "caf\u00e9 #1": {
+      "edited": 321,
+      "exact": 321
+    },
+    "plain": {
+      "edited": 321,
+      "exact": 321
+    },
+    "tab\there": {
+      "edited": 321,
+      "exact": 321
+    },
+    "\u9632\u6b62": {
+      "edited": 321,
+      "exact": 321
+    }
+  },
+  "sections": {
+    "BurntSushi/ripgrep": 16,
+    "astral-sh/ruff": 6,
+    "cli/cli": 12,
+    "commonmark/cmark": 7,
+    "docsifyjs/docsify": 9,
+    "executablebooks/markdown-it-py": 6,
+    "git-lfs/git-lfs": 15,
+    "github/cmark-gfm": 7,
+    "gohugoio/hugo": 11,
+    "jekyll/jekyll": 10,
+    "junegunn/fzf": 53,
+    "lepture/mistune": 6,
+    "markdown-it/markdown-it": 3,
+    "markedjs/marked": 7,
+    "mkdocs/mkdocs": 7,
+    "pre-commit/pre-commit": 1,
+    "remarkjs/remark": 19,
+    "rust-lang/mdBook": 2,
+    "sharkdp/bat": 68,
+    "showdownjs/showdown": 46,
+    "squidfunk/mkdocs-material": 4,
+    "vuejs/vitepress": 6
+  }
+}

@@ -184,6 +184,14 @@ python trace_section.py --repo ../my-project docs/guide.md setup HEAD~10 HEAD
 
 For a longer investigation, try `python trace_section.py --repo ../my-project "docs/Quick Start.md" setup HEAD~999 HEAD --limit 1000 --format json` if the branch has 1,000 first-parent commits. The tracer compares adjacent revisions in a single Git request and reads each distinct Markdown version once, in batches of up to 32. Returning to a previous version still produces an event. File permissions alone do not change the trace. Use the exact path from the repository root, even when running from a subfolder.
 
+If the first folder starts with a dash, put the options first and use `--` to end them. For example, to look for an identical copy when a guide disappears, run
+
+~~~sh
+python trace_section.py --repo ../my-project --find-renames -- "-start/demo/README.md" setup HEAD~4 HEAD
+~~~
+
+Quote the whole path to protect spaces and wildcard characters from the shell. A move with an edit can leave the path unavailable without a suggestion. See [the path checks on 22 public READMEs](research/HISTORY.md#what-if-the-path-looks-like-an-option).
+
 For a self-contained demonstration, run `python research/history_replay.py`. See [the 1,000-commit replay](research/HISTORY.md).
 
 Use a repository-relative Markdown path and a generated heading fragment or a supported explicit marker. You can also pass a quoted fragment such as `'#setup'`. The original section needs a unique body under its normalized heading or a unique [explicit marker](#find-valid-links-that-lead-to-the-wrong-section). For each version the tool compares against that original identity. It never adopts the contents of a different landing as its new baseline.
