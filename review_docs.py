@@ -14,6 +14,10 @@ from compare_sections import add_edit_option, compare, index, marker_conflicts
 BOOKMARK_SOURCE = "<bookmarks>"
 
 
+class ReviewInputError(ValueError):
+    """Actionable diagnostic with no user-supplied addresses, filenames or revisions."""
+
+
 def read_bookmarks(path):
     """Read an external, fixed set of local Markdown destinations once per review."""
     if path is None:
@@ -24,17 +28,21 @@ def read_bookmarks(path):
             target = line.strip()
             if not target:
                 continue
-            url = urlsplit(target)
-            name = unquote(url.path, errors="strict").lstrip("/")
+            try:
+                url = urlsplit(target)
+                name = unquote(url.path, errors="strict").lstrip("/")
+                unquote(url.fragment, errors="strict")
+            except ValueError:
+                raise ReviewInputError(f"Bookmark line {number} needs a valid UTF-8 address") from None
             parts = name.split("/")
             if (url.scheme or url.netloc or url.query or not url.fragment
                     or not name.lower().endswith(".md") or "\\" in name or ":" in name
                     or any(p in ("", ".", "..") or p in IGNORE for p in parts)
                     or not all(c.isprintable() for c in target)):
-                raise ValueError(f"Bookmark line {number} needs a local path like guide.md#setup")
+                raise ReviewInputError(f"Bookmark line {number} needs a local path like guide.md#setup")
             rows.append((number, target, name))
     if not rows:
-        raise ValueError("The bookmark list is empty")
+        raise ReviewInputError("The bookmark list is empty")
     return rows
 
 
@@ -63,7 +71,9 @@ def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=Fal
 
     count, findings = scan(root, anchors=True, on_link=visit, tracked=tracked)
     if not count and not allow_empty:
-        raise ValueError(f"No Markdown files in {root}")
+        side = "base" if baseline else "proposed"
+        raise ReviewInputError(f"No Markdown files in the {side} version. Check the selected "
+                               "folders or revisions and ensure Markdown files are included.")
     if bookmarks:
         source = root / BOOKMARK_SOURCE
         cache = {}
@@ -73,8 +83,8 @@ def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=Fal
             if not error and dest not in cache:
                 error = "expected Markdown file"
             if baseline and (error or cache[dest] is None):
-                raise ValueError(f"Bookmark line {number} fails in the base version "
-                                 f"({error or 'unreadable document'})")
+                raise ReviewInputError(f"Bookmark line {number} fails in the base version "
+                                       f"({error or 'unreadable document'})")
             if error:
                 findings.append(Finding(BOOKMARK_SOURCE, number, error, target))
             else:

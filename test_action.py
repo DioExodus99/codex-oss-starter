@@ -89,6 +89,39 @@ class ActionTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertEqual(self.output.read_text(), "")
 
+    def test_diagnostics_name_the_step_without_repeating_input(self):
+        for options, hint in ((dict(markers="secret"), "check-markers"),
+                              (dict(renames="secret"), "find-renames"),
+                              (dict(base="a" * 40), "base commit"),
+                              (dict(bookmarks="guide.md#setup\nsecret.md#server"), "Bookmark line 2"),
+                              (dict(bookmarks="secret.md#%ff"), "valid UTF-8 address")):
+            with self.subTest(options=options):
+                result = self.invoke(policy="never", **options)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(hint, result.stderr)
+                self.assertNotIn("secret", result.stderr)
+                self.assertNotIn("a" * 40, result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(self.output.read_text(), "")
+                self.assertEqual(self.summary.read_text(), "Previous step\n")
+
+    def test_no_common_history_gives_checkout_hint(self):
+        self.run_git("checkout", "-q", "--orphan", "unrelated")
+        self.write("index.md", "# New root")
+        self.save()
+        result = self.invoke(policy="never")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("fetch-depth: 0", result.stderr)
+        self.assertEqual(self.output.read_text(), "")
+
+    def test_missing_docs_identifies_side(self):
+        self.run_git("rm", "-q", "index.md", "guide.md")
+        self.save()
+        result = self.invoke(policy="never")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("proposed version", result.stderr)
+        self.assertNotIn(str(self.root), result.stderr)
+
     def test_merge_base_excludes_base_branch_fix(self):
         self.write("lost.md", "Fixed on base")
         base = self.save()

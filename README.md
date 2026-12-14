@@ -305,6 +305,19 @@ bookmarks: |
   guide.md#setup-1
 ~~~
 
+#### When a review exits with 2
+
+A setup error leaves the review incomplete, even under `--fail-on never`. The current runner identifies the failing input or comparison stage without printing the supplied address or commit ID to the log.
+
+| Message | What to check |
+| --- | --- |
+| Cannot resolve the base or head commit | Check the two full commit IDs and whether the local checkout contains both. Before a first commit, use [the empty base](#before-the-first-commit). |
+| Cannot find a common ancestor | Use `fetch-depth: 0` and check that the branches share history. |
+| Bookmark line fails in the base version | Check that line against the merge base. The list needs local UTF-8 paths and fragments, such as `guide.md#setup`. |
+| No Markdown files in the base or proposed version | Check the selected directories or revisions. A file in the editor must be staged to appear in index review. |
+
+#### Write a summary from a shell step
+
 For a shell integration, use a trusted copy of the reviewer alongside the project. With both commits available locally, this shell step writes a Markdown report to a GitHub Actions job summary. Set `REVIEWER` to the trusted tool directory and `BASE_SHA` and `HEAD_SHA` to the pull request commit IDs. Run from the project checkout.
 
 ~~~sh

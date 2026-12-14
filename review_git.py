@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import quote, unquote, urlsplit
 
 from check_links import IGNORE, local_path, problem
-from review_docs import add_report_options, report_result, review
+from review_docs import ReviewInputError, add_report_options, report_result, review
 
 
 def git(repo, *args, data=None):
@@ -208,10 +208,23 @@ def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
             raise ValueError("--bookmarks requires a real base for checking saved addresses")
         first = None
     else:
-        first = commit(repo, base)
-    last = None if staged else commit(repo, "HEAD" if head is None else head)
+        try:
+            first = commit(repo, base)
+        except ValueError:
+            hint = " Before a first commit use --staged --empty-base." if staged and base == "HEAD" else ""
+            raise ReviewInputError("Cannot resolve the base commit. Check the repository, "
+                                   "revision and local history." + hint) from None
+    try:
+        last = None if staged else commit(repo, "HEAD" if head is None else head)
+    except ValueError:
+        raise ReviewInputError("Cannot resolve the head commit. Check the proposed revision "
+                               "and local checkout history.") from None
     if merge_base:
-        first = git(repo, "merge-base", first, last).decode().strip()
+        try:
+            first = git(repo, "merge-base", first, last).decode().strip()
+        except ValueError:
+            raise ReviewInputError("Cannot find a common ancestor. Check for unrelated branches "
+                                   "or a shallow checkout. In Actions use fetch-depth: 0.") from None
     with TemporaryDirectory(prefix="review-docs-") as temp:
         before, after = Path(temp) / "before", Path(temp) / "after"
         original = {} if first is None else tree_entries(repo, first)

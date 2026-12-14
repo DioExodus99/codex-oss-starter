@@ -74,6 +74,11 @@ class EmptyBaseTests(unittest.TestCase):
             with self.subTest(args=args):
                 self.assertEqual(self.cli(*args, "--fail-on", "never").returncode, 2)
 
+    def test_no_head_points_to_explicit_mode(self):
+        result = self.cli("--staged")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--staged --empty-base", result.stderr)
+
     def test_empty_index_still_fails(self):
         self.run_git("rm", "--cached", "-q", "README.md")
         self.assertEqual(self.cli("--staged", "--empty-base", "--fail-on", "never").returncode, 2)

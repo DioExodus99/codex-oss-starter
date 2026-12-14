@@ -5,14 +5,14 @@ import re
 import sys
 from tempfile import TemporaryDirectory
 
-from review_docs import markdown_report, review_exit_code
+from review_docs import ReviewInputError, markdown_report, review_exit_code
 from review_git import review_commits
 
 
 def flag(env, key, name):
     value = env.get(key, "false").lower()
     if value not in ("true", "false"):
-        raise ValueError(f"{name} must be true or false")
+        raise ReviewInputError(f"{name} must be true or false")
     return value == "true"
 
 
@@ -20,10 +20,10 @@ def run(env):
     base, head = env["DOC_REVIEW_BASE"], env["DOC_REVIEW_HEAD"]
     for revision in (base, head):
         if not re.fullmatch(r"[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?", revision):
-            raise ValueError("Provide full Git commit IDs for base and head")
+            raise ReviewInputError("Provide full Git commit IDs for base and head")
     policy = env["DOC_REVIEW_POLICY"]
     if policy not in ("all", "new", "never"):
-        raise ValueError("fail-on must be all, new or never")
+        raise ReviewInputError("fail-on must be all, new or never")
     edits = flag(env, "DOC_REVIEW_EDITS", "follow-edits")
     markers = flag(env, "DOC_REVIEW_MARKERS", "check-markers")
     renames = flag(env, "DOC_REVIEW_RENAMES", "find-renames")
@@ -57,6 +57,9 @@ if __name__ == "__main__":
         sys.exit(run(os.environ))
     except KeyError:
         print("Missing GitHub Actions environment. Run review_git.py locally.", file=sys.stderr)
+        sys.exit(2)
+    except ReviewInputError as exc:
+        print(f"Documentation review could not complete. {exc}", file=sys.stderr)
         sys.exit(2)
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"Documentation review could not complete ({type(exc).__name__}). "
