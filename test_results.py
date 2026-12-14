@@ -16,6 +16,24 @@ def read(name):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_edited_moves_and_counterexample(self):
+        study = json.loads((DATA / "edited-moves.json").read_text())
+        orders = factorial(study["size"])
+        total = (study["size"] - 1) * orders
+        self.assertEqual(study["sha256"]["edited_moves.py"],
+                         sha256((DATA / "edited_moves.py").read_bytes()).hexdigest())
+        scores = study["scores"]
+        self.assertEqual(len(scores), 11)
+        for mode, row in scores.items():
+            self.assertEqual(row["reviews"], orders)
+            self.assertEqual(row["moves"], 0 if mode in ("conflict", "misleading") else total)
+            for label in ("default", "opt_in"):
+                self.assertEqual(row[label + "_correct"] + row[label + "_missed"], row["moves"])
+            self.assertEqual(row["default_false"], 0)
+            self.assertEqual(row["opt_in_false"], total if mode == "misleading" else 0)
+            self.assertEqual(row["opt_in_correct"] - row["default_correct"],
+                             total if mode in ("insert", "delete", "replace") else 0)
+
     def test_inline_grid(self):
         for name in ("before", "after"):
             rows = read(name)

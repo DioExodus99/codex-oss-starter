@@ -87,7 +87,7 @@ Use `--follow-edits` with `review_git.py`, `review_docs.py` or `compare_sections
 
 This option includes explanations for folder and Git reviews. For a partial match JSON uses `evidence.match` equal to `unchanged_lines` and `evidence.matched_lines` for the count. The single-file comparison includes `matched_lines` directly on each partial match.
 
-**Check the proposed destination before editing.** A pair of instructions copied together can point to the wrong topic. Full rewrites and heavily repeated boilerplate may give no signal at all. For pull requests start with `--fail-on new` to keep possible moves advisory. The single-file comparison always exits 1 when it finds a move.
+**Check the proposed destination before editing.** A pair of instructions copied together can point to the wrong topic. Full rewrites and heavily repeated boilerplate may give no signal at all. See [the experiment and counterexample](research/EDITED.md). For pull requests start with `--fail-on new` to keep possible moves advisory. The single-file comparison always exits 1 when it finds a move.
 
 ### Review a pull request in CI
 

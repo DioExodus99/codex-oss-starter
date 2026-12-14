@@ -1,0 +1,120 @@
+{
+  "scores": {
+    "conflict": {
+      "default_correct": 0,
+      "default_false": 0,
+      "default_missed": 0,
+      "moves": 0,
+      "opt_in_correct": 0,
+      "opt_in_false": 0,
+      "opt_in_missed": 0,
+      "reviews": 40320
+    },
+    "delete": {
+      "default_correct": 0,
+      "default_false": 0,
+      "default_missed": 282240,
+      "moves": 282240,
+      "opt_in_correct": 282240,
+      "opt_in_false": 0,
+      "opt_in_missed": 0,
+      "reviews": 40320
+    },
+    "explicit": {
+      "default_correct": 282240,
+      "default_false": 0,
+      "default_missed": 0,
+      "moves": 282240,
+      "opt_in_correct": 282240,
+      "opt_in_false": 0,
+      "opt_in_missed": 0,
+      "reviews": 40320
+    },
+    "insert": {
+      "default_correct": 0,
+      "default_false": 0,
+      "default_missed": 282240,
+      "moves": 282240,
+      "opt_in_correct": 282240,
+      "opt_in_false": 0,
+      "opt_in_missed": 0,
+      "reviews": 40320
+    },
+    "misleading": {
+      "default_correct": 0,
+      "default_false": 0,
+      "default_missed": 0,
+      "moves": 0,
+      "opt_in_correct": 0,
+      "opt_in_false": 282240,
+      "opt_in_missed": 0,
+      "reviews": 40320
+    },
+    "replace": {
+      "default_correct": 0,
+      "default_false": 0,
+      "default_missed": 282240,
+      "moves": 282240,
+      "opt_in_correct": 282240,
+      "opt_in_false": 0,
+      "opt_in_missed": 0,
+      "reviews": 40320
+    },
+    "reverse": {
+      "default_correct": 0,
+      "default_false": 0,
+      "default_missed": 282240,
+      "moves": 282240,
+      "opt_in_correct": 0,
+      "opt_in_false": 0,
+      "opt_in_missed": 282240,
+      "reviews": 40320
+    },
+    "rewrite": {
+      "default_correct": 0,
+      "default_false": 0,
+      "default_missed": 282240,
+      "moves": 282240,
+      "opt_in_correct": 0,
+      "opt_in_false": 0,
+      "opt_in_missed": 282240,
+      "reviews": 40320
+    },
+    "shared": {
+      "default_correct": 0,
+      "default_false": 0,
+      "default_missed": 282240,
+      "moves": 282240,
+      "opt_in_correct": 0,
+      "opt_in_false": 0,
+      "opt_in_missed": 282240,
+      "reviews": 40320
+    },
+    "split": {
+      "default_correct": 0,
+      "default_false": 0,
+      "default_missed": 282240,
+      "moves": 282240,
+      "opt_in_correct": 0,
+      "opt_in_false": 0,
+      "opt_in_missed": 282240,
+      "reviews": 40320
+    },
+    "unchanged": {
+      "default_correct": 282240,
+      "default_false": 0,
+      "default_missed": 0,
+      "moves": 282240,
+      "opt_in_correct": 282240,
+      "opt_in_false": 0,
+      "opt_in_missed": 0,
+      "reviews": 40320
+    }
+  },
+  "sha256": {
+    "check_links.py": "466167eb6e2a0daefd3255b0ae364f0386d72f64b18d0558b6c952831b0e5e25",
+    "compare_sections.py": "4f381a14f4b28281141d3af106f2fc6d15ae41b7bf1023deb04a98b3e5616587",
+    "edited_moves.py": "27288303ea62a4c865b05204df91f7ed4c8cba7dfafabaea036ab02008e4b715"
+  },
+  "size": 8
+}

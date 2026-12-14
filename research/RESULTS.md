@@ -10,6 +10,7 @@ See [which results were rerun on the frozen code](REPLAY.md). Run `python demo.p
 | --- | --- | --- |
 | A heading changed and the file stayed put | Run `python check_links.py . --anchors` | [Five section links in the Question Tree](SECTIONS.md) |
 | A section moved under a repeated heading | Prefer distinct headings. When using a permanent name, move it with the instructions. | [Reordering and editing](ORDER.md) |
+| An author moved and edited instructions | Try `--follow-edits` and verify the intended topic | [Light edits and the misleading workspace example](EDITED.md) |
 | Two HTML markers claim the same name | Check each link to the ambiguous target and give each destination its own name | [Collision study](SECTIONS.md#collision-results) |
 | A review flags links you already fixed | Keep descriptive labels and one link per line where practical | [Repair study](REPAIRS.md#five-topic-results) |
 | A quoted example looks like live prose | Insert a blank line before an indented code example | [Quote boundary study](QUOTES.md) |
