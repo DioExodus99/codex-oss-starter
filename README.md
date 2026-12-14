@@ -13,6 +13,7 @@ A link can still work after a change and send readers to the wrong instructions.
 | Add a summary to a GitHub Actions run | [Example pull request workflow](#review-a-pull-request-in-ci) |
 | Check staged changes before committing | `python review_git.py --staged` |
 | Review a local pull request branch | `python review_git.py --merge-base main HEAD` |
+| Find a renamed Markdown file | [Check for an identical file at a new path](#where-did-the-file-go) |
 | Find when a bookmark changed | `python trace_section.py guide.md setup HEAD~10 HEAD` |
 | Try the server and client example | `python demo.py` |
 | Find broken paths and missing or ambiguous Markdown anchors | `python check_links.py . --anchors` |
@@ -123,6 +124,21 @@ python review_git.py --repo ../my-project --merge-base main HEAD --bookmarks sav
 ~~~
 
 Blank lines are ignored. Use local paths without query strings, parent traversal or external URLs. Each bookmark must resolve to a unique anchor in the base version. Invalid input exits with 2 even in advisory mode. A missing file or heading in the new version counts as a new problem. A possible move follows the normal review policy. JSON adds `bookmark_count` when a list is supplied. Reports can include these addresses, so use public examples when sharing. This check cannot detect every rewrite or tell you which links readers have saved.
+
+### Where did the file go?
+
+Suppose you moved `guide.md` to `manual/quick start.md`. A link to `guide.md#setup` now fails. Git reviews can look for exactly the same file at a new path.
+
+~~~sh
+python review_git.py --repo ../my-project --staged --find-renames
+python review_git.py --repo ../my-project --merge-base main HEAD --find-renames --format json
+~~~
+
+A new missing link in a root document can now include the suggestion `manual/quick%20start.md#setup`. Check the destination before replacing anything. In JSON, look for `suggested_target` on the finding. The original failure still counts toward the exit status. The command leaves files untouched. Combine it with [saved bookmarks](#check-readers-saved-bookmarks) to check addresses shared outside the project.
+
+The reviewer requires one eligible Markdown path with those exact bytes on each side. The old path must disappear and the new path must be newly added. Rewrites, duplicate copies and missing or ambiguous target headings suppress the suggestion. A unique file match cannot establish intent.
+
+If you need the commit where a bookmark first lost its file, try `python trace_section.py --repo ../my-project guide.md setup HEAD~10 HEAD --find-renames`. This checks the file inventories around the **first disappearance** for a matching document. Look for `suggested_document` in JSON. The hint identifies the identical file at that commit, even if its contents had changed since the base. The trace keeps watching the original bookmark so it can see the old path come back.
 
 ### Why did this link get flagged?
 

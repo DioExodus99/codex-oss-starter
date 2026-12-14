@@ -6,7 +6,8 @@ import sys
 from urllib.parse import unquote
 
 from compare_sections import index
-from review_git import commit, git, read_blobs, relative_path
+from review_git import (add_rename_option, commit, git, read_blobs, relative_path,
+                        renamed_documents, tree_entries)
 
 
 def history(repo, start, end, limit):
@@ -94,7 +95,7 @@ def observe(key, anchor, lines, bodies):
                 matched_line=heading.line, matched_anchor=heading.anchor)
 
 
-def trace(repo, document, fragment, base, head="HEAD", *, limit=100):
+def trace(repo, document, fragment, base, head="HEAD", *, limit=100, find_renames=False):
     """Compare every changed blob to the fixed base identity, even after a gap."""
     document = relative_path(document).as_posix()
     if Path(document).suffix.lower() != ".md":
@@ -115,6 +116,15 @@ def trace(repo, document, fragment, base, head="HEAD", *, limit=100):
             key = initial_identity(bodies, anchor, lines)
         observations[oid] = observe(key, anchor, lines, bodies)
     events = [dict(commit=revision, **observations[oid]) for revision, oid in changes]
+    if find_renames:
+        # Only inspect the first disappearance. Keep following the reader's original URL.
+        lost = next((event for event in events if event["status"] == "unavailable"), None)
+        if lost:
+            revision = lost["commit"]
+            parent = revisions[revisions.index(revision) - 1]
+            moves = renamed_documents(tree_entries(repo, parent), tree_entries(repo, revision))
+            if document in moves:
+                lost["suggested_document"] = moves[document]
     first_change = next((e["commit"] for e in events if e["status"] != "same"), None)
     return dict(schema_version=1, document=document, anchor=anchor,
                 base_commit=first, head_commit=last, commits_checked=len(revisions),
@@ -131,9 +141,11 @@ def main():
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--limit", type=int, default=100, help="maximum commits including base and head")
     parser.add_argument("--format", choices=("text", "json"), default="text")
+    add_rename_option(parser)
     args = parser.parse_args()
     try:
-        result = trace(args.repo, args.document, args.fragment, args.base, args.head, limit=args.limit)
+        result = trace(args.repo, args.document, args.fragment, args.base, args.head,
+                       limit=args.limit, find_renames=args.find_renames)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     if args.format == "json":
@@ -146,6 +158,8 @@ def main():
                 details += f" | bookmark line {event['landing_line']}"
             if "matched_anchor" in event:
                 details += f" | match #{event['matched_anchor']} line {event['matched_line']}"
+            if "suggested_document" in event:
+                details += f" | identical file at {json.dumps(event['suggested_document'], ensure_ascii=False)}"
             print(f"{event['commit'][:12]} {event['status']}{details}")
         if result["first_change"]:
             print(f"First revision to review: {result['first_change']}")

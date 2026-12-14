@@ -274,7 +274,10 @@ def finding_line(item):
             message += (f" [{item['document']} before line {e['before_line']}, "
                         f"now lands on line {e['landing_line']}, {reason} on line {e['matched_line']}]")
         return message
-    return f"{location}: {item['reason']} {item['target'] or ''}".rstrip()
+    message = f"{location}: {item['reason']} {item['target'] or ''}".rstrip()
+    if "suggested_target" in item:
+        message += f" (review {item['suggested_target']}, identical Markdown file)"
+    return message
 
 
 def summary_line(item):

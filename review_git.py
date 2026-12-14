@@ -6,8 +6,9 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from urllib.parse import quote, unquote, urlsplit
 
-from check_links import IGNORE
+from check_links import IGNORE, local_path, problem
 from review_docs import add_report_options, report_result, review
 
 
@@ -117,8 +118,63 @@ def read_blobs(repo, oids):
             raise ValueError("Unexpected Git batch output")
 
 
+def add_rename_option(parser):
+    parser.add_argument("--find-renames", action="store_true",
+                        help="suggest unique, byte-identical Markdown moves without applying them")
+
+
+def renamed_documents(before, after):
+    """Map a vanished Markdown path to its only exact new counterpart, when unique."""
+    def unique(entries):
+        paths = {}
+        for name, oid in entries.items():
+            if not name.lower().endswith(b".md"):
+                continue
+            try:
+                rel = relative_path(name.decode("utf-8"))
+            except ValueError:
+                continue
+            if rel.suffix.lower() == ".md" and IGNORE.isdisjoint(rel.parts):
+                paths[oid] = None if oid in paths else name
+        return paths
+
+    old, new = unique(before), unique(after)
+    return {name.decode("utf-8"): new[oid].decode("utf-8")
+            for oid, name in old.items()
+            if name and name not in after and new.get(oid) and new[oid] not in before}
+
+
+def suggest_renames(report, root, before, after):
+    """Keep path failures visible and check the proposed URL before displaying it."""
+    missing_links = [item for item in report["introduced"] if item["reason"] == "missing"]
+    if not missing_links:
+        return
+    renames = renamed_documents(before, after)
+    cache = {}
+    for item in missing_links:
+        url = urlsplit(item["target"])
+        path = unquote(url.path)
+        source = root / item["source"]
+        base = root if path.startswith("/") else source.parent
+        missing, reason = local_path(root, base, path.lstrip("/"))
+        if reason:
+            continue
+        replacement = renames.get(missing.relative_to(root).as_posix())
+        if not replacement:
+            continue
+        if path.startswith("/"):
+            target = "/" + replacement
+        else:
+            target = Path(os.path.relpath(root / replacement, source.parent)).as_posix()
+        candidate = url._replace(path=quote(target)).geturl()
+        if problem(root, source, candidate, cache):
+            continue
+        if not url.fragment or cache.get(root / replacement) is not None:
+            item["suggested_target"] = candidate
+
+
 def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
-                   follow_edits=False, staged=False, bookmarks=None):
+                   follow_edits=False, staged=False, bookmarks=None, find_renames=False):
     repo = Path(repo).resolve()
     if not repo.is_dir() or not shutil.which("git"):
         raise ValueError("A local Git repository and Git executable are required")
@@ -135,6 +191,8 @@ def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
         snapshot(repo, original, before)
         snapshot(repo, revised, after)
         report = review(before, after, explain=explain, follow_edits=follow_edits, bookmarks=bookmarks)
+        if find_renames:
+            suggest_renames(report, after, original, revised)
         if staged:
             report["head_kind"] = "index"
         return dict(report, base_commit=first, head_commit=last)
@@ -150,6 +208,7 @@ def main():
     parser.add_argument("--merge-base", action="store_true",
                         help="compare from the common ancestor of base and head")
     add_report_options(parser)
+    add_rename_option(parser)
     args = parser.parse_args()
     if args.base is None and not args.staged:
         parser.error("provide a base revision or use --staged")
@@ -157,7 +216,8 @@ def main():
         base = "HEAD" if args.base is None else args.base
         result = review_commits(args.repo, base, args.head, staged=args.staged,
                                 merge_base=args.merge_base, explain=args.explain,
-                                follow_edits=args.follow_edits, bookmarks=args.bookmarks)
+                                follow_edits=args.follow_edits, bookmarks=args.bookmarks,
+                                find_renames=args.find_renames)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     if args.format == "text":
