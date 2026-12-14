@@ -39,3 +39,25 @@ python research/picture_test.py --readme "$README_FILE" > "$tmp/after.json"
 diff research/picture-before.json "$tmp/before.json"
 diff research/picture-after.json "$tmp/after.json"
 ~~~
+
+## Replay on 22 project READMEs
+
+The [earlier README comparison](READMES.md) collected paths from rendered HTML using anchors, image `src` values and embedded resources. When we reran that measurement with the updated checker, agreement dropped from 22 documents to 21. Both renderers produced HTML containing a [local dark-mode logo in Mistune](https://github.com/lepture/mistune/blob/f7ec702edfc1ad5579a76f881238841af266d93c/README.md#L4). The old measurement omitted that `srcset` attribute. The new checker included it.
+
+[The follow-up script](picture_replay.py) preserves the old measurement and computes a second one. It independently accepts only simple one-URL candidate attributes. It stops on multi-candidate lists instead of using the checker's own tokenizer to grade it. The input selection and file digests are unchanged. Both renderers returned four picture candidates, one local and three external.
+
+| Reference inventory | Markdown-it-py | Pandoc |
+| --- | ---: | ---: |
+| Original local paths | 79 | 79 |
+| Exact documents with the original inventory | 21 of 22 | 21 of 22 |
+| Local paths including single image candidates | 80 | 80 |
+| Exact documents with the extended inventory | 22 of 22 | 22 of 22 |
+
+[Recorded output](picture-replay.json) includes the per-project counts for all three documents with picture candidates. This is a follow-up designed after seeing the mismatch. It verifies path extraction in this collection. It does not check whether those files are present and it cannot validate lists of several candidates.
+
+To repeat, follow the [README input preparation](READMES.md#reproduce) and run the following from the project root in the same shell with Python 3.13, markdown-it-py 3.0.0 and Pandoc 3.1.11.1.
+
+~~~sh
+python3 research/picture_replay.py "$work/docs" > "$work/picture-replay.json"
+diff research/picture-replay.json "$work/picture-replay.json"
+~~~

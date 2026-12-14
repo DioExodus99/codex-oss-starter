@@ -1,0 +1,98 @@
+{
+  "checker": "7189c52700e079478dbdc49612fe4a924d87040deed437142deae841f262d1b5",
+  "details": {
+    "astral-sh/ruff": {
+      "markdown_it": {
+        "extended_match": true,
+        "extended_paths": 0,
+        "extra": 0,
+        "extra_local": 0,
+        "historical_match": true,
+        "historical_paths": 0,
+        "missed": 0,
+        "picture_sources": 2
+      },
+      "pandoc": {
+        "extended_match": true,
+        "extended_paths": 0,
+        "extra": 0,
+        "extra_local": 0,
+        "historical_match": true,
+        "historical_paths": 0,
+        "missed": 0,
+        "picture_sources": 2
+      }
+    },
+    "junegunn/fzf": {
+      "markdown_it": {
+        "extended_match": true,
+        "extended_paths": 8,
+        "extra": 0,
+        "extra_local": 0,
+        "historical_match": true,
+        "historical_paths": 8,
+        "missed": 0,
+        "picture_sources": 1
+      },
+      "pandoc": {
+        "extended_match": true,
+        "extended_paths": 8,
+        "extra": 0,
+        "extra_local": 0,
+        "historical_match": true,
+        "historical_paths": 8,
+        "missed": 0,
+        "picture_sources": 1
+      }
+    },
+    "lepture/mistune": {
+      "markdown_it": {
+        "extended_match": true,
+        "extended_paths": 3,
+        "extra": 0,
+        "extra_local": 1,
+        "historical_match": false,
+        "historical_paths": 2,
+        "missed": 0,
+        "picture_sources": 1
+      },
+      "pandoc": {
+        "extended_match": true,
+        "extended_paths": 3,
+        "extra": 0,
+        "extra_local": 1,
+        "historical_match": false,
+        "historical_paths": 2,
+        "missed": 0,
+        "picture_sources": 1
+      }
+    }
+  },
+  "manifest": "28f2b451eba0eb293793edce26fa22b68143f7c76451abbf226d9521a9056961",
+  "markdown_it": "3.0.0",
+  "pandoc": "pandoc 3.1.11.1",
+  "totals": {
+    "markdown_it": {
+      "documents": 22,
+      "extended_match": 22,
+      "extended_paths": 80,
+      "extra": 0,
+      "extra_local": 1,
+      "historical_match": 21,
+      "historical_paths": 79,
+      "missed": 0,
+      "picture_sources": 4
+    },
+    "pandoc": {
+      "documents": 22,
+      "extended_match": 22,
+      "extended_paths": 80,
+      "extra": 0,
+      "extra_local": 1,
+      "historical_match": 21,
+      "historical_paths": 79,
+      "missed": 0,
+      "picture_sources": 4
+    }
+  }
+}

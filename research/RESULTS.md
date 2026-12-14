@@ -9,6 +9,7 @@ See [which results were rerun on the frozen code](REPLAY.md). Run `python demo.p
 | Situation | What to do | Evidence |
 | --- | --- | --- |
 | A reader saw a problem that is gone today | Trace the bookmark from a known good commit | [A 1,000-commit history](HISTORY.md) |
+| A missing dark-mode image escapes review | Check local image candidates with `python check_links.py .` | [Responsive images and public README replay](PICTURES.md) |
 | A heading changed and the file stayed put | Run `python check_links.py . --anchors` | [Five section links in the Question Tree](SECTIONS.md) |
 | A section moved under a repeated heading | Prefer distinct headings. When using a permanent name, move it with the instructions. | [Reordering and editing](ORDER.md) |
 | An author moved and edited instructions | Try `--follow-edits` and verify the intended topic | [Light edits and the misleading workspace example](EDITED.md) |

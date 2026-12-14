@@ -16,6 +16,17 @@ def read(name):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_picture_replay_preserves_the_historical_difference(self):
+        report = json.loads((DATA / "picture-replay.json").read_text())
+        self.assertEqual(report["manifest"], sha256((DATA / "readmes.json").read_bytes()).hexdigest())
+        self.assertEqual(report["checker"], json.loads((DATA / "picture-after.json").read_text())["checker_sha256"])
+        for engine in ("markdown_it", "pandoc"):
+            totals = report["totals"][engine]
+            self.assertEqual((totals["documents"], totals["historical_match"]), (22, 21))
+            self.assertEqual((totals["extended_match"], totals["extended_paths"]), (22, 80))
+            self.assertEqual(totals["extra"] + totals["missed"], 0)
+            self.assertEqual(report["details"]["lepture/mistune"][engine]["extra_local"], 1)
+
     def test_picture_variants(self):
         for stage, wrong, detected in (("before", 900, 5), ("after", 0, 10)):
             data = json.loads((DATA / f"picture-{stage}.json").read_text())
