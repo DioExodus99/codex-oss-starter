@@ -4,6 +4,7 @@ A link can still work after a change and send readers to the wrong instructions.
 
 | What you want to check | Command |
 | --- | --- |
+| Review a local pull request branch | `python review_git.py --merge-base main HEAD` |
 | Try the server and client example | `python demo.py` |
 | Find broken paths and missing or ambiguous Markdown anchors | `python check_links.py . --anchors` |
 | See what a proposed change introduces | `python review_docs.py before/ after/` |
@@ -34,6 +35,24 @@ docs/guide.md:2: missing: fig.png
 ```
 
 Fix the path or restore the image, then rerun the command. Exit codes are 0 for a clean scan, 1 for reported problems and 2 for invalid arguments. Check the file count to confirm the scan covered your docs.
+
+## Try it on a pull request
+
+With Git and Python 3.10+ installed, point [the Git reviewer](review_git.py) at a local clone. Both revisions must already exist there. For example, with a proposed branch checked out in a sibling repository whose base is `origin/main`, run this from the checker folder.
+
+~~~sh
+python review_git.py --repo ../my-project --merge-base origin/main HEAD
+~~~
+
+This compares the common ancestor with the proposed commit. It leaves the current branch, staged changes and untracked files alone. To compare two exact commits, omit `--merge-base`. For example, to inspect the most recent commit in this checkout, run
+
+~~~sh
+python review_git.py HEAD~1 HEAD --format json
+~~~
+
+The JSON includes both resolved commit IDs, new problems, possible section moves and the number of findings that disappeared. Exit 0 means no new warnings, 1 means review the changes, and 2 means the comparison could not run. Start with an advisory check. A move can be intentional, and a missing warning may mean someone deleted the link.
+
+The reviewer uses temporary directories. It reads committed Markdown and creates empty placeholders for other tracked files. It skips symlinks and submodules and does not download missing history. Both revisions need at least one scanned Markdown file. Large trees need temporary space for both file inventories. Use [the folder comparison](#review-a-documentation-change) for uncommitted edits.
 
 ## Use in an automated check
 

@@ -145,7 +145,12 @@ def main():
         result = review(args.before, args.after)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
-    if args.format == "json":
+    return report_result(result, args.format)
+
+
+def report_result(result, output_format):
+    """Print the shared folder or Git review report and return its exit status."""
+    if output_format == "json":
         print(json.dumps(result))
     else:
         for item in result["introduced"]:
