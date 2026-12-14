@@ -43,6 +43,8 @@ Fix the path or restore the image, then rerun the command. Exit codes are 0 for 
 
 ### Carry the reviewer as one file
 
+For Windows and macOS/Linux commands with a verified checksum, see [the portable quick start](TRY.md#run-the-portable-reviewer).
+
 From the project folder, run `python . --help` to see every command or `python . demo` to try the section swap. To take the same commands to another checkout, build a portable Python zip application.
 
 ~~~sh
