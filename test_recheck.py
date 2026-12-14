@@ -27,6 +27,28 @@ class ReplayTests(unittest.TestCase):
                 modified["additional_result"] = 1
                 self.assertNotEqual(recheck.outcomes(actual), recheck.outcomes(modified))
 
+    def test_git_replays_use_the_recorded_grid_sizes(self):
+        for name, arguments, baseline in (
+                ("workflow", ["--width", "4"], "workflow-results.json"),
+                ("staged", ["--width", "7", "--object-format", "sha1"], "staged-sha1.json"),
+                ("markers", ["--size", "8"], "marker-results.json")):
+            output = (recheck.HERE / baseline).read_bytes()
+            result = subprocess.CompletedProcess([], 0, stdout=output)
+            with self.subTest(name=name), patch.object(recheck.subprocess, "run", return_value=result) as run:
+                with redirect_stdout(StringIO()):
+                    self.assertTrue(recheck.replay(name))
+                command = run.call_args.args[0]
+                self.assertTrue(Path(command[1]).is_file())
+                self.assertEqual(command[2:], arguments)
+
+    def test_disabled_assertions_do_not_announce_a_match(self):
+        import sys
+        result = subprocess.run([sys.executable, "-O", recheck.__file__, "history"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("assertions", result.stderr)
+        self.assertEqual(result.stdout, "")
+
     def test_show_score_difference(self):
         data = json.loads((recheck.HERE / "history-results.json").read_bytes())
         data["statuses"]["moved"] += 1

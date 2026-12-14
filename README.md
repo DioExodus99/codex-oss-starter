@@ -53,7 +53,9 @@ Fix the path or restore the image, then rerun the command. Exit codes are 0 for 
 
 ### Carry the reviewer as one file
 
-For Windows and macOS/Linux commands with a verified checksum, see [the portable quick start](TRY.md#run-the-portable-reviewer).
+For a fixed version with both Git demos, [download the workflow toolkit source](https://github.com/DioExodus99/codex-oss-starter/archive/b465e65f873e0cd84b9c23c7bb47caa920180efd.zip) or [inspect its files](https://github.com/DioExodus99/codex-oss-starter/tree/b465e65f873e0cd84b9c23c7bb47caa920180efd). Extract it and run `python build_tool.py docs.pyz` from the extracted folder. On Windows, you can use `py` instead of `python`.
+
+The builder prints a SHA-256 digest. For that version, the generated **docs.pyz** should have digest `bbabfc1f041242ffe1f0ce3286f79acd81dccbb090437f2201e8fdba20c476ed`. This covers the built file only. The [earlier portable quick start](TRY.md#run-the-portable-reviewer) has its own download and checksum.
 
 From the project folder, run `python . --help` to see every command or `python . demo` to try the section swap. To take the same commands to another checkout, build a portable Python zip application.
 
@@ -75,7 +77,7 @@ Copy just `docs.pyz` wherever you need it and run it with Python 3.10 or later. 
 | `python docs.pyz trace` | `trace_section.py` |
 | `python docs.pyz demo` | `demo.py` |
 
-Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --staged` and `python docs.pyz demo --history`. The [pinned download](TRY.md) predates the staged and history demos, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the seven named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
+Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --staged` and `python docs.pyz demo --history`. The [earlier download](TRY.md) predates the staged and history demos, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the seven named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
 
 You can choose a new filename, for example `python build_tool.py "Review docs 東京.pyz"`. If your terminal cannot print a character, the builder escapes it on the checksum line. The actual filename stays as typed. Open it with `python "Review docs 東京.pyz" demo --staged`.
 
@@ -287,7 +289,7 @@ Choose one example and copy it to `.github/workflows/review-docs.yml` in the pro
 | [Review with hints](examples/review-with-hints.yml) | You want to see misplaced markers and suggestions for identical files that moved. [Inspect the pinned runner](https://github.com/DioExodus99/codex-oss-starter/tree/bb95b61fdf7549e7f4a67269771c70b474c7c3eb). |
 | [Original review](examples/review-workflow.yml) | You want the earlier pinned behavior. The two new inputs are unavailable in this version. |
 
-The [optional composite action](action.yml) compares the merge base with the proposed commit. Supply full commit IDs as `base` and `head` and check out enough history to find their common ancestor. Use Linux with Bash, Git and Python 3.10+. The [runner](review_action.py) writes a job summary and exposes three counts as step outputs, `new-problems`, `possible-moves` and `cleared`. By default, `fail-on` is `new` and `follow-edits` is `false`. Try `fail-on: never` while evaluating the signal. Run `python -m unittest test_action` for local runner tests.
+The [optional composite action](action.yml) compares the merge base with the proposed commit. Supply full commit IDs as `base` and `head` and check out enough history to find their common ancestor. Use Linux with Bash, Git and Python 3.10+. The [runner](review_action.py) writes a job summary and exposes three counts as step outputs, `new-problems`, `possible-moves` and `cleared`. By default, `fail-on` is `new` and `follow-edits` is `false`. Try `fail-on: never` while evaluating the signal. Run `python -m unittest test_action` for local runner tests. To compare all policy outcomes, use `python research/recheck.py workflow` as described in the [contributor guide](CONTRIBUTING.md#compare-a-change-with-archived-measurements).
 
 The hints example turns on `check-markers` and `find-renames`. Both default to `'false'` in the current action. A [marker conflict](#check-for-misplaced-markers-before-merging) counts as a possible move. Check whether the marker belongs with the original instructions before changing any links. A [rename hint](#where-did-the-file-go) still counts as a new problem until the missing link is fixed. Both appear in the job summary. Only counts go to the step log.
 
