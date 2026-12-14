@@ -16,6 +16,23 @@ def read(name):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_history_replay(self):
+        data = json.loads((DATA / "history-results.json").read_text())
+        self.assertEqual(data["sha256"]["history_replay.py"],
+                         sha256((DATA / "history_replay.py").read_bytes()).hexdigest())
+        self.assertEqual(data["commits"], 1000)
+        self.assertEqual(data["first_flagged_position"], 3)
+        self.assertEqual(data["endpoint_alerts"], 0)
+        self.assertTrue(data["incomplete_range_rejected"])
+        self.assertEqual(data["statuses"], dict(same=201, moved=100, unverified=100, unavailable=100))
+        self.assertEqual(sum(data["statuses"].values()), data["events"])
+
+    def test_heading_repair_regression_replays(self):
+        historical = json.loads((DATA / "repair-final.json").read_text())["scores"]
+        for file in ("repair-edit-default.json", "repair-heading-default.json"):
+            current = json.loads((DATA / file).read_text())["scores"]
+            self.assertEqual(current, historical)
+
     def test_heading_repair_controls(self):
         old, new = [json.loads((DATA / f"heading-{stage}.json").read_text())
                     for stage in ("before", "after")]

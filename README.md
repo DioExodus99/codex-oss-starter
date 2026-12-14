@@ -122,6 +122,8 @@ A working bookmark can change destinations on Monday and return to its original 
 python trace_section.py --repo ../my-project docs/guide.md setup HEAD~10 HEAD
 ~~~
 
+For a self-contained demonstration, run `python research/history_replay.py`. See [the 1,000-commit replay](research/HISTORY.md).
+
 Use a repository-relative Markdown path and a generated heading fragment. You can also pass a quoted fragment such as `'#setup'`. The original section needs a unique body under its normalized heading or a unique [explicit marker](#find-valid-links-that-lead-to-the-wrong-section). For each version the tool compares against that original identity. It never adopts the contents of a different landing as its new baseline.
 
 | Status | What to review |

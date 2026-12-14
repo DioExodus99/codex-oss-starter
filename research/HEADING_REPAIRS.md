@@ -44,3 +44,24 @@ diff research/heading-after.json "$tmp/after.json"
 ~~~
 
 The JSON includes code digests. If a later revision changes the digests, compare the scores separately.
+
+## Did older cases regress?
+
+We reran the original [five-topic repair experiment](REPAIRS.md) twice with the default settings. That experiment does not provide distinct headings for the repeated labels. Its purpose here is to check compatibility.
+
+| Version | Reviews | Stale links detected | Missed | False warnings | Clean reviews with alerts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Historical result](repair-final.json) | 348,480 | 466,560 | 0 | 77,760 | 9,057 |
+| [Opt-in edits available, disabled](repair-edit-default.json) | 348,480 | 466,560 | 0 | 77,760 | 9,057 |
+| [Heading fallback enabled](repair-heading-default.json) | 348,480 | 466,560 | 0 | 77,760 | 9,057 |
+
+All twelve score rows matched exactly. These are replays of the same inputs, so the trials do not provide three independent estimates of accuracy. The old false warnings persist when no distinct heading identifies the link.
+
+From either revision below, run the same program with the corresponding output path. The checksum fields identify the source files for each replay.
+
+~~~sh
+# d9b06d4ffe00a8bf47965a9973885731d3e9e93d
+python research/repair_test.py /tmp/repair-edit-default.json --size 5 --jobs 4
+# 03db0278a254f79b254c370254c129747f2705d4
+python research/repair_test.py /tmp/repair-heading-default.json --size 5 --jobs 5
+~~~
