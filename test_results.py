@@ -16,6 +16,20 @@ def read(name):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_heading_repair_controls(self):
+        old, new = [json.loads((DATA / f"heading-{stage}.json").read_text())
+                    for stage in ("before", "after")]
+        self.assertEqual(old["scores"].keys(), new["scores"].keys())
+        for report in (old, new):
+            self.assertEqual(report["sha256"]["heading_repairs.py"],
+                             sha256((DATA / "heading_repairs.py").read_bytes()).hexdigest())
+            self.assertEqual(sum(r["correct"] for r in report["scores"].values()), 13608)
+            self.assertEqual(sum(r["reviews"] for r in report["scores"].values()), 13440)
+            self.assertTrue(all(row["missed"] == 0 for row in report["scores"].values()))
+        for mode, row in new["scores"].items():
+            self.assertEqual(old["scores"][mode]["false"], 1296)
+            self.assertEqual(row["false"], 1296 if mode in ("plain", "repeated", "renamed") else 0)
+
     def test_edited_moves_and_counterexample(self):
         study = json.loads((DATA / "edited-moves.json").read_text())
         orders = factorial(study["size"])

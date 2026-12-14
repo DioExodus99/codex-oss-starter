@@ -155,6 +155,49 @@ class ReviewTests(unittest.TestCase):
                    labels + "[one]: guide.md#go-1\n[two]: guide.md#go")
         self.assertEqual(self.result()["possible_retargets"], [])
 
+    def test_repeated_labels_under_distinct_headings(self):
+        self.docs()
+        self.pages("## Server\n[Read](guide.md#go)\n## Client\n[Read](guide.md#go-1)",
+                   "## Client\n[Read](guide.md#go)\n## Server\n[Read](guide.md#go-1)")
+        self.assertEqual(self.result()["possible_retargets"], [])
+
+    def test_headings_only_suppress_repaired_link(self):
+        self.docs()
+        self.pages("## Server\n[Read](guide.md#go)\n## Client\n[Read](guide.md#go-1)",
+                   "## Server\n[Read](guide.md#go-1)\n## Client\n[Read](guide.md#go-1)")
+        warning, = self.result()["possible_retargets"]
+        self.assertEqual((warning["line"], warning["suggested_anchor"]), (4, "go"))
+
+    def test_underlined_source_headings(self):
+        self.docs()
+        self.pages("Server\n---\n[Read](guide.md#go)\n\nClient\n---\n[Read](guide.md#go-1)",
+                   "Server\n---\n[Read](guide.md#go-1)\n\nClient\n---\n[Read](guide.md#go)")
+        self.assertEqual(self.result()["possible_retargets"], [])
+
+    def test_source_slug_collision_keeps_alert(self):
+        self.docs()
+        self.pages("## Run!\n[Read](guide.md#go)\n## Run?\n[Read](guide.md#go-1)",
+                   "## Run!\n[Read](guide.md#go-1)\n## Run?\n[Read](guide.md#go)")
+        self.assertEqual(len(self.result()["possible_retargets"]), 2)
+
+    def test_repeats_under_same_heading_keep_alert(self):
+        self.docs()
+        self.pages("## Help\n[Read](guide.md#go)\n[Read](guide.md#go-1)",
+                   "## Help\n[Read](guide.md#go-1)\n[Read](guide.md#go)")
+        self.assertEqual(len(self.result()["possible_retargets"]), 2)
+
+    def test_changed_source_titles_keep_alert(self):
+        self.docs()
+        self.pages("## Server\n[Read](guide.md#go)\n## Client\n[Read](guide.md#go-1)",
+                   "## SERVER\n[Read](guide.md#go-1)\n## CLIENT\n[Read](guide.md#go)")
+        self.assertEqual(len(self.result()["possible_retargets"]), 2)
+
+    def test_fenced_headings_cannot_create_context(self):
+        self.docs()
+        self.pages("~~~\n## A\n~~~\n[Read](guide.md#go)\n~~~\n## B\n~~~\n[Read](guide.md#go-1)",
+                   "~~~\n## A\n~~~\n[Read](guide.md#go-1)\n~~~\n## B\n~~~\n[Read](guide.md#go)")
+        self.assertEqual(len(self.result()["possible_retargets"]), 2)
+
     def test_repeated_labels_keep_warning(self):
         self.docs()
         self.pages("[Read](guide.md#go)\n[Read](guide.md#go-1)",

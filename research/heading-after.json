@@ -1,0 +1,67 @@
+{
+  "scores": {
+    "distinct": {
+      "clean_with_alert": 0,
+      "correct": 1944,
+      "false": 0,
+      "missed": 0,
+      "reviews": 1920,
+      "stale": 1944
+    },
+    "html": {
+      "clean_with_alert": 0,
+      "correct": 1944,
+      "false": 0,
+      "missed": 0,
+      "reviews": 1920,
+      "stale": 1944
+    },
+    "plain": {
+      "clean_with_alert": 225,
+      "correct": 1944,
+      "false": 1296,
+      "missed": 0,
+      "reviews": 1920,
+      "stale": 1944
+    },
+    "renamed": {
+      "clean_with_alert": 225,
+      "correct": 1944,
+      "false": 1296,
+      "missed": 0,
+      "reviews": 1920,
+      "stale": 1944
+    },
+    "reordered": {
+      "clean_with_alert": 0,
+      "correct": 1944,
+      "false": 0,
+      "missed": 0,
+      "reviews": 1920,
+      "stale": 1944
+    },
+    "repeated": {
+      "clean_with_alert": 225,
+      "correct": 1944,
+      "false": 1296,
+      "missed": 0,
+      "reviews": 1920,
+      "stale": 1944
+    },
+    "setext": {
+      "clean_with_alert": 0,
+      "correct": 1944,
+      "false": 0,
+      "missed": 0,
+      "reviews": 1920,
+      "stale": 1944
+    }
+  },
+  "sha256": {
+    "check_links.py": "466167eb6e2a0daefd3255b0ae364f0386d72f64b18d0558b6c952831b0e5e25",
+    "compare_sections.py": "4f381a14f4b28281141d3af106f2fc6d15ae41b7bf1023deb04a98b3e5616587",
+    "heading_repairs.py": "bb907f9a1ca46d301e8b68e837daceb31f78deeacdacfa6fd42d7b1aee3dee0e",
+    "review_docs.py": "b118bcc47f6a139cba51c183929e1632ce9d4e4794b6cd6173b835a5850b509f"
+  },
+  "size": 4
+}

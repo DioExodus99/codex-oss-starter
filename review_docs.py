@@ -1,12 +1,13 @@
 """Review two local documentation trees for new problems and changed section links."""
 import argparse
+from bisect import bisect_right
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import sys
 from urllib.parse import unquote, urlsplit
 
-from check_links import IGNORE, scan
+from check_links import IGNORE, scan, sections, slug
 from compare_sections import add_edit_option, compare, index
 
 
@@ -59,6 +60,22 @@ def load_index(root, document, *, heading_lines=None):
     return index(path.read_text(encoding="utf-8-sig"), heading_lines=heading_lines)
 
 
+def scoped_contexts(lines, repeated):
+    """Disambiguate repeated link lines using an exact, unique enclosing heading."""
+    headings = list(sections(lines))
+    starts = [h.line for h in headings]
+    counts = Counter(slug(h.title) for h in headings)
+    for doc, context, locations in repeated:
+        for anchor, line in locations:
+            position = bisect_right(starts, line) - 1
+            if position < 0:
+                continue
+            h = headings[position]
+            name = slug(h.title)
+            if line > h.end_line and name and counts[name] == 1:
+                yield doc, (context, h.title), (anchor, line)
+
+
 def source_contexts(root, links, candidates):
     """Match a unique link line within each source and destination file."""
     by_source = defaultdict(list)
@@ -72,6 +89,7 @@ def source_contexts(root, links, candidates):
             raise ValueError("Link source changed during review")
         lines = path.read_text(encoding="utf-8-sig").split("\n")
         counts = Counter(line for _, _, line, _ in refs)
+        groups = defaultdict(list)
         for doc, anchor, line, target in refs:
             if counts[line] != 1 or line > len(lines):
                 continue
@@ -81,8 +99,17 @@ def source_contexts(root, links, candidates):
                 context = tuple(text.split(target, 1))
             else:
                 context = (text,)
-            key = source, doc, context
-            contexts[key] = None if key in contexts else (anchor, line)
+            groups[doc, context].append((anchor, line))
+        repeats = []
+        for (doc, context), locations in groups.items():
+            if len(locations) == 1:
+                contexts[source, doc, (context, None)] = locations[0]
+            else:
+                repeats.append((doc, context, locations))
+        if repeats:
+            for doc, context, location in scoped_contexts(lines, repeats):
+                key = source, doc, context
+                contexts[key] = None if key in contexts else location
     return contexts
 
 
