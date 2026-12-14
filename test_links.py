@@ -19,6 +19,21 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(count, 1)
         return [s.replace("\\", "/") for s in errors]
 
+    def test_virtual_assets_still_obey_the_folder_boundary(self):
+        from check_links import scan
+        self.page.write_text("[one](../a%20b.png) [two](../../escape) [three](missing.png)")
+        checked = []
+
+        def tracked(path):
+            checked.append(path)
+            return path == "a b.png"
+
+        count, findings = scan(self.root, tracked=tracked)
+        self.assertEqual(count, 1)
+        self.assertEqual(checked, ["a b.png", "docs/missing.png"])
+        self.assertEqual([f.reason for f in findings], ["outside root", "missing"])
+        self.assertEqual(len(scan(self.root)[1]), 3)
+
     def test_missing(self):
         self.assertEqual(self.scan("Title\n![graph](fig.png)"),
                          ["docs/guide.md:2: missing: fig.png"])

@@ -38,7 +38,7 @@ def read_bookmarks(path):
     return rows
 
 
-def collect(root, bookmarks=(), *, baseline=False):
+def collect(root, bookmarks=(), *, baseline=False, tracked=None):
     """Index only links to sections in readable documents inside the scanned tree."""
     links = defaultdict(list)
 
@@ -61,14 +61,14 @@ def collect(root, bookmarks=(), *, baseline=False):
         key = (source.relative_to(root).as_posix(), relative.as_posix(), unquote(url.fragment))
         links[key].append((number, target))
 
-    count, findings = scan(root, anchors=True, on_link=visit)
+    count, findings = scan(root, anchors=True, on_link=visit, tracked=tracked)
     if not count:
         raise ValueError(f"No Markdown files in {root}")
     if bookmarks:
         source = root / BOOKMARK_SOURCE
         cache = {}
         for number, target, name in bookmarks:
-            error = problem(root, source, target, cache)
+            error = problem(root, source, target, cache, tracked=tracked)
             dest = root / name
             if not error and dest not in cache:
                 error = "expected Markdown file"
@@ -178,11 +178,12 @@ def repaired_links(before, after, old_links, links, moves, candidates):
     return repaired
 
 
-def review(before, after, *, explain=False, follow_edits=False, bookmarks=None):
+def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
+           tracked_before=None, tracked_after=None):
     before, after = before.resolve(), after.resolve()
     saved = read_bookmarks(bookmarks)
-    old_count, previous, old_links = collect(before, saved, baseline=True)
-    new_count, current, links = collect(after, saved)
+    old_count, previous, old_links = collect(before, saved, baseline=True, tracked=tracked_before)
+    new_count, current, links = collect(after, saved, tracked=tracked_after)
     introduced, cleared = compare_findings(previous, current)
     explain = explain or follow_edits
     moves = {}

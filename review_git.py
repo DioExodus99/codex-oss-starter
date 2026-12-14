@@ -1,5 +1,6 @@
 """Review local commits or staged documentation without changing the index."""
 import argparse
+from bisect import bisect_left
 import os
 from pathlib import Path, PureWindowsPath
 import shutil
@@ -80,17 +81,38 @@ def staged_entries(repo, base, original):
     return entries
 
 
+def inventory(entries):
+    """Test Git filenames directly. A directory needs a tracked descendant."""
+    ordered = None
+
+    def tracked(name):
+        nonlocal ordered
+        key = name.encode("utf-8")
+        if key in entries:
+            return True
+        if ordered is None:
+            ordered = sorted(entries)
+        prefix = key + b"/"
+        position = bisect_left(ordered, prefix)
+        return position < len(ordered) and ordered[position].startswith(prefix)
+
+    return tracked
+
+
 def snapshot(repo, entries, root):
     root.mkdir()
     blobs = []
     for name, oid in entries.items():
+        if not name.lower().endswith(b".md"):
+            continue
         rel = relative_path(name.decode("utf-8"))
+        if rel.suffix.lower() != ".md" or not IGNORE.isdisjoint(rel.parts):
+            continue
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         # Exclusive creation also catches case collisions on insensitive filesystems.
         target.touch(exist_ok=False)
-        if rel.suffix.lower() == ".md" and IGNORE.isdisjoint(rel.parts):
-            blobs.append((oid, target))
+        blobs.append((oid, target))
 
     # Only read Markdown bytes. No checkouts, filters, hooks or project code.
     for (_, target), content in zip(blobs, read_blobs(repo, [oid for oid, _ in blobs]), strict=True):
@@ -190,7 +212,9 @@ def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
         revised = staged_entries(repo, first, original) if staged else tree_entries(repo, last)
         snapshot(repo, original, before)
         snapshot(repo, revised, after)
-        report = review(before, after, explain=explain, follow_edits=follow_edits, bookmarks=bookmarks)
+        report = review(before, after, explain=explain, follow_edits=follow_edits,
+                        bookmarks=bookmarks, tracked_before=inventory(original),
+                        tracked_after=inventory(revised))
         if find_renames:
             suggest_renames(report, after, original, revised)
         if staged:

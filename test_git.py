@@ -107,6 +107,58 @@ class GitReviewTests(unittest.TestCase):
         with patch("review_git.git", return_value=valid):
             self.assertEqual(list(read_blobs(self.root, [oid])), [b"a\nb"])
 
+    def test_assets_and_directories_without_placeholders(self):
+        from review_git import inventory, snapshot, tree_entries
+        (self.root / "a b/sub").mkdir(parents=True)
+        self.write("a b/sub/Café.png", "image")
+        self.write("index.md", "[dir](a%20b/) [pic](a%20b/sub/Caf%C3%A9.png) [partial](a)")
+        head = self.save()
+        entries = tree_entries(self.root, head)
+        lookup = inventory(entries)
+        for path in ("a b", "a b/sub", "a b/sub/Café.png"):
+            self.assertTrue(lookup(path))
+        for path in ("a", "a b/s", "a b/sub/café.png", "a b/sub/Café.png/x", "unknown"):
+            self.assertFalse(lookup(path))
+        dest = self.root.parent / "temporary"
+        snapshot(self.root, entries, dest)
+        self.assertFalse((dest / "a b").exists())
+        self.assertTrue((dest / "guide.md").is_file())
+        report = review_commits(self.root, self.first, head)
+        self.assertEqual([f["target"] for f in report["introduced"]], ["a"])
+        self.run_git("rm", "-qr", "a b")
+        staged = review_commits(self.root, head, staged=True)
+        self.assertCountEqual([f["target"] for f in staged["introduced"]],
+                              ["a%20b/", "a%20b/sub/Caf%C3%A9.png"])
+
+    def test_ignored_markdown_is_present_but_not_parsed(self):
+        (self.root / "node_modules").mkdir()
+        (self.root / "node_modules/lib.md").write_bytes(b"\xff")
+        self.write("index.md", "[manual](node_modules/lib.md#setup) [dir](node_modules)")
+        self.run_git("add", "-f", "node_modules/lib.md")
+        head = self.save()
+        report = review_commits(self.root, self.first, head)
+        self.assertEqual(report["after_files"], 2)
+        self.assertEqual(report["introduced"], [])
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX byte filenames")
+    def test_unrelated_non_utf8_asset_name_does_not_block_review(self):
+        content = self.run_git("rev-parse", "HEAD:guide.md").strip()
+        subprocess.run(["git", "-C", self.root, "update-index", "-z", "--index-info"],
+                       input=b"100644 " + content + b"\tassets/other-\xff.png\x00", check=True)
+        self.run_git("commit", "-qm", "Fixture with raw asset filename")
+        self.assertEqual(review_commits(self.root, self.first)["introduced"], [])
+
+    def test_literal_status_of_directory_named_like_markdown(self):
+        (self.root / "folder.md").mkdir()
+        self.write("folder.md/data.txt", "hello")
+        self.write("index.md", "[folder](folder.md#chapter)")
+        self.save()
+        self.assertFalse(review_commits(self.root, self.first)["introduced"])
+        saved = self.root.parent / "bookmarks.txt"
+        saved.write_text("folder.md#chapter")
+        with self.assertRaisesRegex(ValueError, "expected Markdown file"):
+            review_commits(self.root, "HEAD", bookmarks=saved)
+
     def test_assets_and_multiple_batches(self):
         (self.root / "my asset.png").write_bytes(b"\xff\0")
         for i in range(35):

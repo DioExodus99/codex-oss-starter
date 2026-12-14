@@ -88,7 +88,7 @@ python review_git.py HEAD~1 HEAD --format json
 
 The JSON includes both resolved commit IDs, new problems, possible section moves and the number of findings that disappeared. By default, exit 0 means no new warnings, 1 means review the changes, and 2 means the comparison could not run. Start with an advisory check. A move can be intentional, and a missing warning may mean someone deleted the link.
 
-The reviewer uses temporary directories. It reads committed Markdown and creates empty placeholders for other tracked files. It skips symlinks and submodules and does not download missing history. Both revisions need at least one scanned Markdown file. Large trees need temporary space for both file inventories. Use [the folder comparison](#review-a-documentation-change) for uncommitted edits.
+The reviewer writes only the scanned Markdown documents to temporary directories. It checks other files against Git's in-memory list of paths. For example, a link to `assets/my%20plot.png` requires the tracked file `assets/my plot.png` with that exact spelling. A link to `assets/` needs at least one tracked regular file below it. No image bytes or empty asset placeholders are needed. The reviewer skips symlinks and submodules and does not download missing history. Both revisions need at least one scanned Markdown file. Large trees still need memory for the two inventories. Use [the folder comparison](#review-a-documentation-change) for uncommitted edits.
 
 ### Check what you are about to commit
 

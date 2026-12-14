@@ -556,7 +556,7 @@ def local_path(root, base, path):
     return dest, None
 
 
-def problem(root, source, target, sections_cache=None):
+def problem(root, source, target, sections_cache=None, *, tracked=None):
     try:
         url = urlsplit(target)
         if url.scheme or url.netloc:
@@ -572,6 +572,10 @@ def problem(root, source, target, sections_cache=None):
             if reason:
                 return reason
         if not dest.exists():
+            # Git reviews materialize only Markdown. Other tracked files and
+            # directories can be checked against their exact repository paths.
+            if tracked is not None and tracked(dest.relative_to(root).as_posix()):
+                return None
             return "missing"
         if (fragment and dest.suffix.lower() == ".md" and dest.is_file()
                 and IGNORE.isdisjoint(dest.relative_to(root).parts)):
@@ -604,7 +608,7 @@ class Finding(NamedTuple):
         return f"{self.source}:{self.line}: {self.reason}: {self.target}"
 
 
-def scan(root, *, anchors=False, on_link=None):
+def scan(root, *, anchors=False, on_link=None, tracked=None):
     """Return a deterministic file count and structured findings."""
     root = root.resolve()
     count = 0
@@ -627,7 +631,7 @@ def scan(root, *, anchors=False, on_link=None):
             try:
                 with source.open(encoding="utf-8-sig") as lines:
                     for number, target in targets(lines):
-                        error = problem(root, source, target, cache)
+                        error = problem(root, source, target, cache, tracked=tracked)
                         if error:
                             findings.append(Finding(location, number, error, target))
                         elif on_link is not None:
