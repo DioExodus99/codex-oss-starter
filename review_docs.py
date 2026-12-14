@@ -38,7 +38,7 @@ def read_bookmarks(path):
     return rows
 
 
-def collect(root, bookmarks=(), *, baseline=False, tracked=None):
+def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=False):
     """Index only links to sections in readable documents inside the scanned tree."""
     links = defaultdict(list)
 
@@ -62,7 +62,7 @@ def collect(root, bookmarks=(), *, baseline=False, tracked=None):
         links[key].append((number, target))
 
     count, findings = scan(root, anchors=True, on_link=visit, tracked=tracked)
-    if not count:
+    if not count and not allow_empty:
         raise ValueError(f"No Markdown files in {root}")
     if bookmarks:
         source = root / BOOKMARK_SOURCE
@@ -179,10 +179,11 @@ def repaired_links(before, after, old_links, links, moves, candidates):
 
 
 def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
-           tracked_before=None, tracked_after=None, check_markers=False):
+           tracked_before=None, tracked_after=None, check_markers=False, allow_empty_base=False):
     before, after = before.resolve(), after.resolve()
     saved = read_bookmarks(bookmarks)
-    old_count, previous, old_links = collect(before, saved, baseline=True, tracked=tracked_before)
+    old_count, previous, old_links = collect(before, saved, baseline=True, tracked=tracked_before,
+                                             allow_empty=allow_empty_base)
     new_count, current, links = collect(after, saved, tracked=tracked_after)
     introduced, cleared = compare_findings(previous, current)
     explain = explain or follow_edits or check_markers
@@ -305,7 +306,8 @@ def markdown_report(result):
     lines = ["## Documentation review", ""]
     if "base_commit" in result:
         label = "staged changes" if result.get("head_kind") == "index" else result["head_commit"][:12]
-        lines.extend([f"Comparing {result['base_commit'][:12]} to {label}", ""])
+        origin = "empty tree" if result.get("base_kind") == "empty" else result["base_commit"][:12]
+        lines.extend([f"Comparing {origin} to {label}", ""])
     lines.extend([f"Markdown files before: {result['before_files']}. After: {result['after_files']}. "
                   f"No longer reported: {result['no_longer_reported']}.", ""])
     if "bookmark_count" in result:

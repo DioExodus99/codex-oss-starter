@@ -202,21 +202,34 @@ def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
         raise ValueError("A local Git repository and Git executable are required")
     if staged and (head is not None or merge_base):
         raise ValueError("--staged cannot be combined with a head revision or --merge-base")
-    first = commit(repo, base)
+    # None is explicit. A mistyped or unavailable revision must never become an empty base.
+    if staged and base is None:
+        if bookmarks is not None:
+            raise ValueError("--bookmarks requires a real base for checking saved addresses")
+        first = None
+    else:
+        first = commit(repo, base)
     last = None if staged else commit(repo, "HEAD" if head is None else head)
     if merge_base:
         first = git(repo, "merge-base", first, last).decode().strip()
     with TemporaryDirectory(prefix="review-docs-") as temp:
         before, after = Path(temp) / "before", Path(temp) / "after"
-        original = tree_entries(repo, first)
-        revised = staged_entries(repo, first, original) if staged else tree_entries(repo, last)
+        original = {} if first is None else tree_entries(repo, first)
+        if staged:
+            # Compute the empty tree ID in the repository's object format, without writing it.
+            tree = first or git(repo, "hash-object", "-t", "tree", "--stdin", data=b"").decode().strip()
+            revised = staged_entries(repo, tree, original)
+        else:
+            revised = tree_entries(repo, last)
         snapshot(repo, original, before)
         snapshot(repo, revised, after)
         report = review(before, after, explain=explain, follow_edits=follow_edits,
                         bookmarks=bookmarks, check_markers=check_markers, tracked_before=inventory(original),
-                        tracked_after=inventory(revised))
+                        tracked_after=inventory(revised), allow_empty_base=first is None)
         if find_renames:
             suggest_renames(report, after, original, revised)
+        if first is None:
+            report["base_kind"] = "empty"
         if staged:
             report["head_kind"] = "index"
         return dict(report, base_commit=first, head_commit=last)
@@ -228,16 +241,20 @@ def main():
     parser.add_argument("head", nargs="?")
     parser.add_argument("--staged", action="store_true",
                         help="review the index against a base commit (default HEAD)")
+    parser.add_argument("--empty-base", action="store_true",
+                        help="with --staged, check the entire index, including before a first commit")
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--merge-base", action="store_true",
                         help="compare from the common ancestor of base and head")
     add_report_options(parser)
     add_rename_option(parser)
     args = parser.parse_args()
+    if args.empty_base and (not args.staged or args.base is not None):
+        parser.error("--empty-base requires --staged without a base revision")
     if args.base is None and not args.staged:
         parser.error("provide a base revision or use --staged")
     try:
-        base = "HEAD" if args.base is None else args.base
+        base = "HEAD" if args.base is None and not args.empty_base else args.base
         result = review_commits(args.repo, base, args.head, staged=args.staged,
                                 merge_base=args.merge_base, explain=args.explain,
                                 follow_edits=args.follow_edits, bookmarks=args.bookmarks,
@@ -246,7 +263,8 @@ def main():
         parser.error(str(exc))
     if args.format == "text":
         label = "index" if args.staged else result['head_commit'][:12]
-        print(f"Reviewing {result['base_commit'][:12]}..{label}")
+        origin = "empty" if args.empty_base else result["base_commit"][:12]
+        print(f"Reviewing {origin}..{label}")
     return report_result(result, args.format, args.fail_on)
 
 

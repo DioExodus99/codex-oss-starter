@@ -11,6 +11,7 @@ A link can still work after a change and send readers to the wrong instructions.
 | Try a read-only review with Codex | [Two prompts and expected findings](CODEX_REVIEW.md) |
 | Check bookmarks readers saved outside your project | [Try a fixed list of addresses](#check-readers-saved-bookmarks) |
 | Add a summary to a GitHub Actions run | [Example pull request workflow](#review-a-pull-request-in-ci) |
+| Check every staged file before the first commit | `python review_git.py --staged --empty-base` |
 | Check staged changes before committing | `python review_git.py --staged` |
 | Review a local pull request branch | `python review_git.py --merge-base main HEAD` |
 | Find a renamed Markdown file | [Check for an identical file at a new path](#where-did-the-file-go) |
@@ -103,9 +104,23 @@ python ../codex-oss-starter/review_git.py --staged --explain
 
 This compares the Git index with `HEAD`. If you stage a broken link and fix it only in your editor, the warning remains until you stage the repair. Untracked files, unstaged edits and intent-to-add placeholders do not count. A genuinely staged empty file does count. The command reads the local index without writing a tree, switching branches or changing what is staged.
 
-Use `python docs.pyz git --staged --repo ../my-project --format markdown --fail-on new` from a folder containing the portable tool. To compare with a different local base, use `python review_git.py --staged main`. The staged mode cannot take a second revision or `--merge-base`. It requires a non-bare repository, an existing base commit and a resolved index. Both versions need at least one Markdown file. It reads the repository's normal index and ignores an alternate `GIT_INDEX_FILE`.
+Use `python docs.pyz git --staged --repo ../my-project --format markdown --fail-on new` from a folder containing the portable tool. To compare with a different local base, use `python review_git.py --staged main`. The staged mode cannot take a second revision or `--merge-base`. It requires a non-bare repository, an existing base commit and a resolved index. In this default mode both versions need at least one Markdown file. It reads the repository's normal index and ignores an alternate `GIT_INDEX_FILE`.
 
 JSON uses `head_kind` equal to `index` and `head_commit` equal to `null` because staged changes have no commit ID yet. The regular two-commit report is unchanged.
+
+#### Before the first commit
+
+From a new project, stage at least one Markdown file. Run this command with a trusted copy of the tool outside the project.
+
+~~~sh
+python ../codex-oss-starter/review_git.py --staged --empty-base --format markdown
+~~~
+
+This checks the **entire index** against an empty tree. It works before the first commit and when adding the first Markdown file to an existing repository. It also reports pre-existing problems in unchanged staged content. It needs no commit, writes no Git objects and leaves the index alone. Use ordinary `--staged` after the first commit to see only new problems.
+
+For example, stage a README linking to `guide.md#setup`. A file that exists only in the editor is still missing from this review. Stage the guide with a Setup heading and run the command again. A clean review exits with 0. An index with no Markdown exits with 2 even under `--fail-on never`.
+
+An empty base has no previous addresses to compare. Omit `--bookmarks`, `--merge-base` and all revision arguments. There are no rename or section move suggestions. In JSON, `base_kind` is `empty`, `head_kind` is `index`, and both commit IDs are `null`.
 
 ### Check readers' saved bookmarks
 
