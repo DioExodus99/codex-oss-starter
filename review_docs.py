@@ -33,6 +33,12 @@ def collect(root):
     count, findings = scan(root, anchors=True, on_link=visit)
     if not count:
         raise ValueError(f"No Markdown files in {root}")
+    # The scanner reports unreadable Markdown as a file finding. It cannot
+    # provide a trustworthy link or section inventory for that file.
+    unreadable = {f.source for f in findings if f.line is None}
+    if unreadable:
+        links = {key: refs for key, refs in links.items()
+                 if key[0] not in unreadable and key[1] not in unreadable}
     return count, findings, links
 
 
@@ -53,11 +59,11 @@ def compare_findings(previous, current):
     return introduced, sum(remaining.values())
 
 
-def load_index(root, document, *, heading_lines=None):
+def read_document(root, document):
     path = (root / document).resolve()
     if not path.is_relative_to(root) or not path.is_file():
         raise ValueError("Referenced document changed during review")
-    return index(path.read_text(encoding="utf-8-sig"), heading_lines=heading_lines)
+    return path.read_text(encoding="utf-8-sig")
 
 
 def scoped_contexts(lines, repeated):
@@ -142,9 +148,14 @@ def review(before, after, *, explain=False, follow_edits=False):
     candidates = set()
     for source, document, fragment in shared:
         if document not in moves:
-            first = load_index(before, document)
+            original = read_document(before, document)
+            revised = read_document(after, document)
+            if original == revised:
+                moves[document] = {}
+                continue
+            first = index(original)
             landings = {} if explain else None
-            second = load_index(after, document, heading_lines=landings)
+            second = index(revised, heading_lines=landings)
             matches = compare(first, second, follow_edits=follow_edits)
             moves[document] = {m.old_anchor: m for m in matches}
             if explain:

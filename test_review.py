@@ -79,6 +79,53 @@ class ReviewTests(unittest.TestCase):
         (self.after / "guide.md").write_text("# Go\nOther\n# Go\nOriginal\n# Go\nOriginal")
         self.assertEqual(review(self.before, self.after, explain=True)["possible_retargets"], [])
 
+    def test_unchanged_document_skips_comparison_only(self):
+        from unittest.mock import patch
+        self.pages("[read](guide.md#go)", "[read](guide.md#go)\n[missing](guide.md#absent)")
+        for root in (self.before, self.after):
+            (root / "guide.md").write_text("# Go\nStep one")
+        with patch("review_docs.index", side_effect=AssertionError("redundant index")):
+            data = self.result()
+        self.assertEqual(data["introduced"][0]["reason"], "missing anchor")
+        self.assertEqual(data["possible_retargets"], [])
+
+    def test_normalized_newlines(self):
+        from unittest.mock import patch
+        self.pages("[go](guide.md#go)", "[go](guide.md#go)")
+        (self.before / "guide.md").write_bytes(b"# Go\r\nStep one\r\n")
+        (self.after / "guide.md").write_bytes(b"# Go\nStep one\n")
+        with patch("review_docs.index", side_effect=AssertionError("redundant index")):
+            self.assertEqual(self.result()["possible_retargets"], [])
+
+    def test_unreadable_destination_preserves_other_findings(self):
+        self.docs()
+        links = "[go](guide.md#go)\n[bad](broken.md#read)"
+        self.pages(links, links + "\n[also](missing.md)")
+        (self.before / "broken.md").write_text("# Read\nOriginal")
+        (self.after / "broken.md").write_bytes(b"# Read\n\xff")
+        report = self.result()
+        self.assertEqual({i["reason"] for i in report["introduced"]}, {"invalid UTF-8", "missing"})
+        self.assertEqual(len(report["possible_retargets"]), 1)
+        self.assertEqual(report["possible_retargets"][0]["document"], "guide.md")
+
+    def test_repaired_encoding_is_cleared(self):
+        self.pages("[go](guide.md#go)", "[go](guide.md#go)")
+        (self.before / "guide.md").write_bytes(b"# Go\n\xff")
+        (self.after / "guide.md").write_text("# Go\nReadable")
+        result = self.result()
+        self.assertEqual(result["no_longer_reported"], 1)
+        self.assertEqual(result["current_problems"], 0)
+        self.assertEqual(result["possible_retargets"], [])
+
+    def test_unchanged_invalid_destination_remains_counted(self):
+        self.pages("[go](guide.md#go)", "[go](guide.md#go)")
+        for root in (self.before, self.after):
+            (root / "guide.md").write_bytes(b"# Go\n\xff")
+        report = self.result()
+        self.assertEqual(report["previous_problems"], 1)
+        self.assertEqual(report["current_problems"], 1)
+        self.assertEqual(report["introduced"], [])
+
     def test_linked_move(self):
         self.docs()
         self.pages("[read](guide.md#go)", "Intro\n[read](./guide.md#go)")
