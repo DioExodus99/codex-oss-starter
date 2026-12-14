@@ -15,6 +15,10 @@ inputs:
     description: Also suggest possible moves supported by unchanged lines
     required: false
     default: 'false'
+  bookmarks:
+    description: Optional saved project-relative Markdown addresses, one path with a fragment per line
+    required: false
+    default: ''
 outputs:
   new-problems:
     description: Number of newly reported problems
@@ -35,4 +39,5 @@ runs:
         DOC_REVIEW_HEAD: ${{ inputs.head }}
         DOC_REVIEW_POLICY: ${{ inputs.fail-on }}
         DOC_REVIEW_EDITS: ${{ inputs.follow-edits }}
+        DOC_REVIEW_BOOKMARKS: ${{ inputs.bookmarks }}
       run: python3 -E -s -B "$GITHUB_ACTION_PATH/review_action.py"

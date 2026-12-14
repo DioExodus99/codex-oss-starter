@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import re
 import sys
+from tempfile import TemporaryDirectory
 
 from review_docs import markdown_report, review_exit_code
 from review_git import review_commits
@@ -21,8 +22,15 @@ def run(env):
         raise ValueError("follow-edits must be true or false")
     summary = Path(env["GITHUB_STEP_SUMMARY"])
     output = Path(env["GITHUB_OUTPUT"])
-    report = review_commits(env["GITHUB_WORKSPACE"], base, head, merge_base=True,
-                            explain=True, follow_edits=edits == "true")
+    # Treat the optional input as literal lines, never as a file path on the runner.
+    addresses = env.get("DOC_REVIEW_BOOKMARKS", "")
+    with TemporaryDirectory() as temp:
+        bookmarks = None
+        if addresses:
+            bookmarks = Path(temp) / "saved.txt"
+            bookmarks.write_text(addresses, encoding="utf-8")
+        report = review_commits(env["GITHUB_WORKSPACE"], base, head, merge_base=True,
+                                explain=True, follow_edits=edits == "true", bookmarks=bookmarks)
     counts = dict(new_problems=len(report["introduced"]),
                   possible_moves=len(report["possible_retargets"]),
                   cleared=report["no_longer_reported"])
@@ -44,5 +52,5 @@ if __name__ == "__main__":
         sys.exit(2)
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"Documentation review could not complete ({type(exc).__name__}). "
-              "Check inputs, checkout history, Markdown files and output paths.", file=sys.stderr)
+              "Check inputs, base bookmarks, checkout history, Markdown files and output paths.", file=sys.stderr)
         sys.exit(2)

@@ -19,7 +19,7 @@ class ActionTests(unittest.TestCase):
     save = test_git.GitReviewTests.save
     write = test_git.GitReviewTests.write
 
-    def invoke(self, *, policy="new", edits="false", base=None, head="HEAD", shell=False):
+    def invoke(self, *, policy="new", edits="false", base=None, head="HEAD", shell=False, bookmarks=""):
         summary = self.root.parent / "job summary.md"
         output = self.root.parent / "step outputs"
         summary.write_text("Previous step\n")
@@ -27,7 +27,7 @@ class ActionTests(unittest.TestCase):
         self.summary, self.output = summary, output
         env = dict(os.environ, GITHUB_STEP_SUMMARY=str(summary), GITHUB_OUTPUT=str(output),
                    GITHUB_ACTION_PATH=str(ROOT), GITHUB_WORKSPACE=str(self.root),
-                   DOC_REVIEW_BASE=base or self.first, DOC_REVIEW_POLICY=policy, DOC_REVIEW_EDITS=edits,
+                   DOC_REVIEW_BOOKMARKS=bookmarks, DOC_REVIEW_BASE=base or self.first, DOC_REVIEW_POLICY=policy, DOC_REVIEW_EDITS=edits,
                    DOC_REVIEW_HEAD=self.run_git("rev-parse", head).decode().strip())
         if shell:
             lines = (ROOT / "action.yml").read_text(encoding="utf-8").splitlines()
@@ -49,6 +49,27 @@ class ActionTests(unittest.TestCase):
         self.assertIn("review #setup-1", text)
         self.assertIn("same section body on line 3", text)
         self.assertEqual(self.invoke(policy="all").returncode, 1)
+
+    def test_saved_addresses_from_workflow(self):
+        self.write("guide.md", "# Setup\nClient\n# Setup\nServer")
+        self.write("index.md", "[Server](guide.md#setup-1)\n[Old](lost.md)")
+        self.save()
+        self.assertEqual(self.invoke(policy="all").returncode, 0)
+        result = self.invoke(bookmarks="guide.md#setup\n/guide.md#setup-1\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("possible_moves=2", result.stdout)
+        self.assertIn("<bookmarks>:2", self.summary.read_text(encoding="utf-8"))
+        self.assertNotIn("guide.md", result.stdout)
+        self.assertEqual(self.invoke(policy="all", bookmarks="guide.md#setup").returncode, 1)
+
+    def test_bookmarks_are_lines_and_must_resolve_on_base(self):
+        saved = self.root / "saved.txt"
+        saved.write_text("guide.md#setup")
+        for invalid in (str(saved), "guide.md#unknown", "https://example.org/doc.md#go"):
+            result = self.invoke(policy="never", bookmarks=invalid)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(self.output.read_text(), "")
+            self.assertNotIn(invalid, result.stderr)
 
     def test_new_problem_and_clearance(self):
         self.write("index.md", "[new](bad.md)")
