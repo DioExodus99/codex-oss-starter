@@ -16,6 +16,25 @@ def read(name):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_unchanged_page_index_counts(self):
+        reference = {}
+        for variant in ("before", "after"):
+            report = read("index-" + variant)
+            self.assertEqual(report["pages"], 10000)
+            expected = {(n, flag) for n in (0, 1, 10000) for flag in (False, True)}
+            for row in report["results"]:
+                key = row["changed"], row["follow_edits"]
+                expected.remove(key)
+                self.assertEqual(row["warnings"], row["changed"])
+                self.assertRegex(row["report_sha256"], r"^[a-f0-9]{64}$")
+                if variant == "before":
+                    self.assertEqual(row["builds"], 20000)
+                    reference[key] = row["report_sha256"]
+                else:
+                    self.assertEqual(row["builds"], 2 * row["changed"])
+                    self.assertEqual(row["report_sha256"], reference[key])
+            self.assertFalse(expected)
+
     def test_picture_replay_preserves_the_historical_difference(self):
         report = json.loads((DATA / "picture-replay.json").read_text())
         self.assertEqual(report["manifest"], sha256((DATA / "readmes.json").read_bytes()).hexdigest())
