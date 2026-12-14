@@ -9,6 +9,7 @@ A link can still work after a change and send readers to the wrong instructions.
 | What you want to check | Command |
 | --- | --- |
 | Review a local pull request branch | `python review_git.py --merge-base main HEAD` |
+| Find when a bookmark changed | `python trace_section.py guide.md setup HEAD~10 HEAD` |
 | Try the server and client example | `python demo.py` |
 | Find broken paths and missing or ambiguous Markdown anchors | `python check_links.py . --anchors` |
 | See what a proposed change introduces | `python review_docs.py before/ after/` |
@@ -88,6 +89,28 @@ Use `--follow-edits` with `review_git.py`, `review_docs.py` or `compare_sections
 This option includes explanations for folder and Git reviews. For a partial match JSON uses `evidence.match` equal to `unchanged_lines` and `evidence.matched_lines` for the count. The single-file comparison includes `matched_lines` directly on each partial match.
 
 **Check the proposed destination before editing.** A pair of instructions copied together can point to the wrong topic. Full rewrites and heavily repeated boilerplate may give no signal at all. See [the experiment and counterexample](research/EDITED.md). For pull requests start with `--fail-on new` to keep possible moves advisory. The single-file comparison always exits 1 when it finds a move.
+
+### Find the first commit to review
+
+A working bookmark can change destinations on Monday and return to its original destination on Wednesday. Comparing just those endpoints misses what readers saw on Tuesday. [Trace one heading](trace_section.py) from a known good commit through a local Git history.
+
+~~~sh
+python trace_section.py --repo ../my-project docs/guide.md setup HEAD~10 HEAD
+~~~
+
+Use a repository-relative Markdown path and a generated heading fragment. You can also pass a quoted fragment such as `'#setup'`. The original section needs a unique body under its normalized heading or a unique [explicit marker](#find-valid-links-that-lead-to-the-wrong-section). For each version the tool compares against that original identity. It never adopts the contents of a different landing as its new baseline.
+
+| Status | What to review |
+| --- | --- |
+| `same` | The bookmarked heading still matches the original evidence. |
+| `moved` | The bookmark lands on another heading. Check the suggested anchor and line. |
+| `unresolved` | The original heading address is absent or ambiguous, but the section was located. |
+| `unverified` | The original evidence is missing or ambiguous. Editing the body alone can do this. |
+| `unavailable` | The path no longer holds a tracked regular file. Check for a rename or removal. |
+
+The trace checks the base, then follows first-parent history to the head. On a merge it sees the integrated version. It does not follow renames, side branches or uncommitted work. It records the base and changes of the file's Git blob, including a disappearance or return. It reads only this path from local history. The default range limit is 100 commits including both endpoints. Set `--limit` up to 1,000. A missing base or an overlong range is an error, so a partial trace cannot be mistaken for a clean one.
+
+Exit 1 means at least one revision needs review, even if the final bookmark is correct. Exit 0 means all matched, and 2 indicates invalid input or a failed trace. Use `--format json` for the full commit IDs, first flagged revision and events without the section prose. To avoid carrying a guess through history, this command uses exact matches and explicit markers only.
 
 ### Review a pull request in CI
 
