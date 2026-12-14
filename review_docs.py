@@ -227,7 +227,8 @@ def summary_line(item):
 def markdown_report(result):
     lines = ["## Documentation review", ""]
     if "base_commit" in result:
-        lines.extend([f"Comparing {result['base_commit'][:12]} to {result['head_commit'][:12]}", ""])
+        label = "staged changes" if result.get("head_kind") == "index" else result["head_commit"][:12]
+        lines.extend([f"Comparing {result['base_commit'][:12]} to {label}", ""])
     lines.extend([f"Markdown files before and after: {result['before_files']} → {result['after_files']}. "
                   f"No longer reported: {result['no_longer_reported']}.", ""])
     for label, key in (("New problems", "introduced"), ("Possible section moves", "possible_retargets")):

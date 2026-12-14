@@ -1,4 +1,4 @@
-"""Review two local commits without switching branches or changing the index."""
+"""Review local commits or staged documentation without changing the index."""
 import argparse
 import os
 from pathlib import Path, PureWindowsPath
@@ -40,16 +40,47 @@ def relative_path(name):
     return Path(*parts)
 
 
-def snapshot(repo, revision, root):
+def tree_entries(repo, revision):
+    entries = {}
+    for row in git(repo, "ls-tree", "-rz", "--full-tree", revision).split(b"\0"):
+        if row:
+            meta, name = row.split(b"\t", 1)
+            mode, kind, oid = meta.split()
+            if kind == b"blob" and mode in (b"100644", b"100755"):
+                entries[name] = oid
+    return entries
+
+
+def staged_entries(repo, base, original):
+    """Apply only the index delta, excluding intent-to-add and working tree bytes."""
+    if git(repo, "rev-parse", "--is-bare-repository").strip() != b"false":
+        raise ValueError("Staged review needs a non-bare Git repository")
+    data = git(repo, "-c", "core.fsmonitor=false", "diff", "--cached", "--raw",
+               "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv",
+               "--no-relative", "--ignore-submodules=none", "--ita-invisible-in-index",
+               "-z", base, "--")
+    entries = original.copy()
+    fields = data.split(b"\0")
+    if fields[-1] or len(fields) % 2 != 1:
+        raise ValueError("Incomplete staged changes")
+    for offset in range(0, len(fields) - 1, 2):
+        header, name = fields[offset:offset+2]
+        _, mode, _, oid, status = header.split()
+        if status == b"U":
+            raise ValueError("Resolve unmerged index entries before reviewing staged changes")
+        if status not in (b"A", b"M", b"D", b"T"):
+            raise ValueError("Unexpected staged change")
+        if mode in (b"100644", b"100755"):
+            entries[name] = oid
+        else:
+            entries.pop(name, None)
+    return entries
+
+
+def snapshot(repo, entries, root):
     root.mkdir()
     blobs = []
-    for row in git(repo, "ls-tree", "-rz", "--full-tree", revision).split(b"\0"):
-        if not row:
-            continue
-        meta, name = row.split(b"\t", 1)
-        mode, kind, oid = meta.split()
-        if kind != b"blob" or mode not in (b"100644", b"100755"):
-            continue
+    for name, oid in entries.items():
         rel = relative_path(name.decode("utf-8"))
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -76,38 +107,52 @@ def snapshot(repo, revision, root):
             offset = stop + 1
 
 
-def review_commits(repo, base, head="HEAD", *, merge_base=False, explain=False, follow_edits=False):
+def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
+                   follow_edits=False, staged=False):
     repo = Path(repo).resolve()
     if not repo.is_dir() or not shutil.which("git"):
         raise ValueError("A local Git repository and Git executable are required")
-    first, last = commit(repo, base), commit(repo, head)
+    if staged and (head is not None or merge_base):
+        raise ValueError("--staged cannot be combined with a head revision or --merge-base")
+    first = commit(repo, base)
+    last = None if staged else commit(repo, "HEAD" if head is None else head)
     if merge_base:
         first = git(repo, "merge-base", first, last).decode().strip()
     with TemporaryDirectory(prefix="review-docs-") as temp:
         before, after = Path(temp) / "before", Path(temp) / "after"
-        snapshot(repo, first, before)
-        snapshot(repo, last, after)
+        original = tree_entries(repo, first)
+        revised = staged_entries(repo, first, original) if staged else tree_entries(repo, last)
+        snapshot(repo, original, before)
+        snapshot(repo, revised, after)
         report = review(before, after, explain=explain, follow_edits=follow_edits)
+        if staged:
+            report["head_kind"] = "index"
         return dict(report, base_commit=first, head_commit=last)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("base", help="existing local branch, tag or commit")
-    parser.add_argument("head", nargs="?", default="HEAD")
+    parser.add_argument("base", nargs="?", help="existing local branch, tag or commit")
+    parser.add_argument("head", nargs="?")
+    parser.add_argument("--staged", action="store_true",
+                        help="review the index against a base commit (default HEAD)")
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--merge-base", action="store_true",
                         help="compare from the common ancestor of base and head")
     add_report_options(parser)
     args = parser.parse_args()
+    if args.base is None and not args.staged:
+        parser.error("provide a base revision or use --staged")
     try:
-        result = review_commits(args.repo, args.base, args.head,
+        base = "HEAD" if args.base is None else args.base
+        result = review_commits(args.repo, base, args.head, staged=args.staged,
                                 merge_base=args.merge_base, explain=args.explain,
                                 follow_edits=args.follow_edits)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     if args.format == "text":
-        print(f"Reviewing {result['base_commit'][:12]}..{result['head_commit'][:12]}")
+        label = "index" if args.staged else result['head_commit'][:12]
+        print(f"Reviewing {result['base_commit'][:12]}..{label}")
     return report_result(result, args.format, args.fail_on)
 
 

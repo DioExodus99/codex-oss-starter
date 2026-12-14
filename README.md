@@ -8,6 +8,7 @@ A link can still work after a change and send readers to the wrong instructions.
 
 | What you want to check | Command |
 | --- | --- |
+| Check staged changes before committing | `python review_git.py --staged` |
 | Review a local pull request branch | `python review_git.py --merge-base main HEAD` |
 | Find when a bookmark changed | `python trace_section.py guide.md setup HEAD~10 HEAD` |
 | Try the server and client example | `python demo.py` |
@@ -84,6 +85,20 @@ python review_git.py HEAD~1 HEAD --format json
 The JSON includes both resolved commit IDs, new problems, possible section moves and the number of findings that disappeared. By default, exit 0 means no new warnings, 1 means review the changes, and 2 means the comparison could not run. Start with an advisory check. A move can be intentional, and a missing warning may mean someone deleted the link.
 
 The reviewer uses temporary directories. It reads committed Markdown and creates empty placeholders for other tracked files. It skips symlinks and submodules and does not download missing history. Both revisions need at least one scanned Markdown file. Large trees need temporary space for both file inventories. Use [the folder comparison](#review-a-documentation-change) for uncommitted edits.
+
+### Check what you are about to commit
+
+Run this from your project with the path to a trusted copy of the reviewer. Stage files as usual before you run it.
+
+~~~sh
+python ../codex-oss-starter/review_git.py --staged --explain
+~~~
+
+This compares the Git index with `HEAD`. If you stage a broken link and fix it only in your editor, the warning remains until you stage the repair. Untracked files, unstaged edits and intent-to-add placeholders do not count. A genuinely staged empty file does count. The command reads the local index without writing a tree, switching branches or changing what is staged.
+
+Use `python docs.pyz git --staged --repo ../my-project --format markdown --fail-on new` from a folder containing the portable tool. To compare with a different local base, use `python review_git.py --staged main`. The staged mode cannot take a second revision or `--merge-base`. It requires a non-bare repository, an existing base commit and a resolved index. Both versions need at least one Markdown file. It reads the repository's normal index and ignores an alternate `GIT_INDEX_FILE`.
+
+JSON uses `head_kind` equal to `index` and `head_commit` equal to `null` because staged changes have no commit ID yet. The regular two-commit report is unchanged.
 
 ### Why did this link get flagged?
 
