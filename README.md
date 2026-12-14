@@ -4,7 +4,7 @@ A link can still work after a change and send readers to the wrong instructions.
 
 **[Try the free single-file checker](TRY.md)** · [Download the ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/d2df5d79599d0ac7ef71433a7c92984ba7aa64a6.zip) · [Share a result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md)
 
-**[Would you want this warning on a pull request?](https://github.com/DioExodus99/codex-oss-starter/issues/1)** Two sections are called “Setup”. Swap their order and the same link can take readers from server instructions to client instructions. Try the [demo](#try-it) or leave a one-sentence answer in the thread.
+**[Would you want this warning on a pull request?](https://github.com/DioExodus99/codex-oss-starter/issues/1)** Two sections are called “Setup”. Swap their order and the same link can take readers from server instructions to client instructions. Try the [two-click example](#why-did-this-link-get-flagged) right here on GitHub.
 
 | What you want to check | Command |
 | --- | --- |
@@ -57,6 +57,20 @@ python review_git.py HEAD~1 HEAD --format json
 The JSON includes both resolved commit IDs, new problems, possible section moves and the number of findings that disappeared. By default, exit 0 means no new warnings, 1 means review the changes, and 2 means the comparison could not run. Start with an advisory check. A move can be intentional, and a missing warning may mean someone deleted the link.
 
 The reviewer uses temporary directories. It reads committed Markdown and creates empty placeholders for other tracked files. It skips symlinks and submodules and does not download missing history. Both revisions need at least one scanned Markdown file. Large trees need temporary space for both file inventories. Use [the folder comparison](#review-a-documentation-change) for uncommitted edits.
+
+### Why did this link get flagged?
+
+Open [the original link](examples/before/guide.md#setup) and [the same link after the edit](examples/after/guide.md#setup). Which one starts the server? The two [original](examples/before/index.md) and [revised](examples/after/index.md) source links are identical. Only the order of the instructions changed.
+
+To reproduce this comparison, run `python review_docs.py examples/before examples/after --explain`. For a local branch use `python review_git.py --merge-base main HEAD --explain`. The example prints
+
+~~~text
+index.md:3: check guide.md#setup (review #setup-1) [guide.md before line 1, now lands on line 1, same section body on line 5]
+~~~
+
+Open the old guide at line 1. In the new guide compare lines 1 and 5. The link still opens line 1, but the instructions that used to be there appear at [line 5](examples/after/guide.md#setup-1). Check which instructions the author intended before changing the link.
+
+With `--format json --explain`, each possible move has an `evidence` object. Its one-based heading lines are `before_line` in the old guide and `landing_line` and `matched_line` in the new guide. The `match` value is `exact_body` for a unique matching heading slug and section body or `explicit_anchor` for a unique marker that can travel with edited instructions. This option adds no body excerpts and leaves the findings and exit status unchanged.
 
 ### Review a pull request in CI
 

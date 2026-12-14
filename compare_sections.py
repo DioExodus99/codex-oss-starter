@@ -24,13 +24,15 @@ class Move(NamedTuple):
     stable_anchor: str | None = None
 
 
-def index(text):
+def index(text, *, heading_lines=None):
     """Prefer an explicit section name. Otherwise compare the slug and exact body."""
     lines = text.splitlines()
     headings = list(sections(lines))
     bodies = defaultdict(list)
     counts = anchor_counts(lines, headings)
     anchors = {h.anchor for h in headings if h.anchor and counts[h.anchor] == 1}
+    if heading_lines is not None:
+        heading_lines.update((h.anchor, h.line) for h in headings if h.anchor in anchors)
     for i, heading in enumerate(headings):
         stop = headings[i+1].line - 1 if i+1 < len(headings) else len(lines)
         body = "\n".join(lines[heading.end_line:stop]).strip("\n")

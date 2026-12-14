@@ -38,6 +38,17 @@ class GitReviewTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(Path(__file__).with_name("review_git.py")),
                                "--repo", str(self.root), *args], text=True, capture_output=True)
 
+    def test_explain_git_json_and_summary(self):
+        self.write("guide.md", "# Setup\nClient\n# Setup\nServer")
+        head = self.save()
+        args = (self.first, head, "--fail-on", "new", "--explain", "--format")
+        result = self.cli(*args, "json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        warning, = json.loads(result.stdout)["possible_retargets"]
+        self.assertEqual(warning["evidence"], dict(match="exact_body", before_line=1,
+                                                   landing_line=1, matched_line=3))
+        self.assertIn("same section body on line 3", self.cli(*args, "markdown").stdout)
+
     def test_summary_keeps_moves_advisory(self):
         self.write("guide.md", "# Setup\nClient\n# Setup\nServer")
         head = self.save()

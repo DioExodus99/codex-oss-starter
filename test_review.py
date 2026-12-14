@@ -51,6 +51,34 @@ class ReviewTests(unittest.TestCase):
         self.docs()
         self.assertEqual(self.result()["possible_retargets"], [])
 
+    def test_explain_three_distinct_lines(self):
+        self.pages("[read](guide.md#go)", "[read](guide.md#go)")
+        (self.before / "guide.md").write_text("Intro\nMore\n\n# Go\nOriginal")
+        (self.after / "guide.md").write_text("# Go\n\n# Go\nOriginal")
+        result = review(self.before, self.after, explain=True)
+        warning, = result["possible_retargets"]
+        self.assertEqual(warning.pop("evidence"), dict(before_line=4, landing_line=1,
+                                                       matched_line=3, match="exact_body"))
+        self.assertEqual(result, self.result())
+
+    def test_explain_marker_after_edit(self):
+        self.pages("[read](guide.md#go)", "[read](guide.md#go)")
+        (self.before / "guide.md").write_text('# Go\n<a id="start"></a>\nPrivate prose')
+        (self.after / "guide.md").write_text('Intro\n\n# Go\nOther\n# Go\n<a id="start"></a>\nEdited prose')
+        cmd = [sys.executable, str(Path(__file__).with_name("review_docs.py")),
+               self.before, self.after, "--explain"]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("before line 1, now lands on line 3, same explicit anchor on line 5", result.stdout)
+        self.assertIn("review #start", result.stdout)
+        self.assertNotIn("prose", result.stdout)
+
+    def test_explain_ambiguous_body_stays_silent(self):
+        self.pages("[read](guide.md#go)", "[read](guide.md#go)")
+        (self.before / "guide.md").write_text("# Go\nOriginal")
+        (self.after / "guide.md").write_text("# Go\nOther\n# Go\nOriginal\n# Go\nOriginal")
+        self.assertEqual(review(self.before, self.after, explain=True)["possible_retargets"], [])
+
     def test_linked_move(self):
         self.docs()
         self.pages("[read](guide.md#go)", "Intro\n[read](./guide.md#go)")

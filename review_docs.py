@@ -52,11 +52,11 @@ def compare_findings(previous, current):
     return introduced, sum(remaining.values())
 
 
-def load_index(root, document):
+def load_index(root, document, *, heading_lines=None):
     path = (root / document).resolve()
     if not path.is_relative_to(root) or not path.is_file():
         raise ValueError("Referenced document changed during review")
-    return index(path.read_text(encoding="utf-8-sig"))
+    return index(path.read_text(encoding="utf-8-sig"), heading_lines=heading_lines)
 
 
 def source_contexts(root, links, candidates):
@@ -102,20 +102,28 @@ def repaired_links(before, after, old_links, links, moves, candidates):
     return repaired
 
 
-def review(before, after):
+def review(before, after, *, explain=False):
     before, after = before.resolve(), after.resolve()
     old_count, previous, old_links = collect(before)
     new_count, current, links = collect(after)
     introduced, cleared = compare_findings(previous, current)
     moves = {}
+    evidence = {}
     warnings = []
     shared = sorted(links.keys() & old_links.keys())
     candidates = set()
     for source, document, fragment in shared:
         if document not in moves:
             first = load_index(before, document)
-            second = load_index(after, document)
+            landings = {} if explain else None
+            second = load_index(after, document, heading_lines=landings)
             moves[document] = {m.old_anchor: m for m in compare(first, second)}
+            if explain:
+                for anchor, move in moves[document].items():
+                    evidence[document, anchor] = dict(
+                        before_line=move.old_line, landing_line=landings[anchor],
+                        matched_line=move.new_line,
+                        match="explicit_anchor" if move.stable_anchor else "exact_body")
         if fragment in moves[document]:
             candidates.add((source, document))
     repaired = repaired_links(before, after, old_links, links, moves, candidates)
@@ -124,9 +132,11 @@ def review(before, after):
         if move:
             for line, target in links[source, document, fragment]:
                 if (source, document, line) not in repaired:
-                    warnings.append(dict(source=source, line=line, target=target,
-                                         document=document,
-                                         suggested_anchor=move.stable_anchor or move.new_anchor))
+                    warning = dict(source=source, line=line, target=target, document=document,
+                                   suggested_anchor=move.stable_anchor or move.new_anchor)
+                    if explain:
+                        warning["evidence"] = evidence[document, fragment]
+                    warnings.append(warning)
     return dict(schema_version=1, before_files=old_count, after_files=new_count,
                 previous_problems=len(previous), current_problems=len(current),
                 no_longer_reported=cleared, introduced=introduced,
@@ -142,13 +152,15 @@ def main():
     if not args.before.is_dir() or not args.after.is_dir():
         parser.error("expected two project directories")
     try:
-        result = review(args.before, args.after)
+        result = review(args.before, args.after, explain=args.explain)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     return report_result(result, args.format, args.fail_on)
 
 
 def add_report_options(parser):
+    parser.add_argument("--explain", action="store_true",
+                        help="show where each link landed before and after and why a move was suggested")
     parser.add_argument("--format", choices=("text", "json", "markdown"), default="text")
     parser.add_argument("--fail-on", choices=("all", "new", "never"), default="all",
                         help="exit 1 for all review warnings, only new problems, or neither")
@@ -159,7 +171,13 @@ def finding_line(item):
     if item["line"] is not None:
         location += f":{item['line']}"
     if "suggested_anchor" in item:
-        return f"{location}: check {item['target']} (review #{item['suggested_anchor']})"
+        message = f"{location}: check {item['target']} (review #{item['suggested_anchor']})"
+        if "evidence" in item:
+            e = item["evidence"]
+            reason = "same explicit anchor" if e["match"] == "explicit_anchor" else "same section body"
+            message += (f" [{item['document']} before line {e['before_line']}, "
+                        f"now lands on line {e['landing_line']}, {reason} on line {e['matched_line']}]")
+        return message
     return f"{location}: {item['reason']} {item['target'] or ''}".rstrip()
 
 
