@@ -108,7 +108,7 @@ def snapshot(repo, entries, root):
 
 
 def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
-                   follow_edits=False, staged=False):
+                   follow_edits=False, staged=False, bookmarks=None):
     repo = Path(repo).resolve()
     if not repo.is_dir() or not shutil.which("git"):
         raise ValueError("A local Git repository and Git executable are required")
@@ -124,7 +124,7 @@ def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
         revised = staged_entries(repo, first, original) if staged else tree_entries(repo, last)
         snapshot(repo, original, before)
         snapshot(repo, revised, after)
-        report = review(before, after, explain=explain, follow_edits=follow_edits)
+        report = review(before, after, explain=explain, follow_edits=follow_edits, bookmarks=bookmarks)
         if staged:
             report["head_kind"] = "index"
         return dict(report, base_commit=first, head_commit=last)
@@ -147,7 +147,7 @@ def main():
         base = "HEAD" if args.base is None else args.base
         result = review_commits(args.repo, base, args.head, staged=args.staged,
                                 merge_base=args.merge_base, explain=args.explain,
-                                follow_edits=args.follow_edits)
+                                follow_edits=args.follow_edits, bookmarks=args.bookmarks)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     if args.format == "text":

@@ -9,6 +9,8 @@ A link can still work after a change and send readers to the wrong instructions.
 | What you want to check | Command |
 | --- | --- |
 | Try a read-only review with Codex | [Two prompts and expected findings](CODEX_REVIEW.md) |
+| Check bookmarks readers saved outside your project | [Try a fixed list of addresses](#check-readers-saved-bookmarks) |
+| Add a summary to a GitHub Actions run | [Example pull request workflow](#review-a-pull-request-in-ci) |
 | Check staged changes before committing | `python review_git.py --staged` |
 | Review a local pull request branch | `python review_git.py --merge-base main HEAD` |
 | Find when a bookmark changed | `python trace_section.py guide.md setup HEAD~10 HEAD` |
@@ -100,6 +102,27 @@ This compares the Git index with `HEAD`. If you stage a broken link and fix it o
 Use `python docs.pyz git --staged --repo ../my-project --format markdown --fail-on new` from a folder containing the portable tool. To compare with a different local base, use `python review_git.py --staged main`. The staged mode cannot take a second revision or `--merge-base`. It requires a non-bare repository, an existing base commit and a resolved index. Both versions need at least one Markdown file. It reads the repository's normal index and ignores an alternate `GIT_INDEX_FILE`.
 
 JSON uses `head_kind` equal to `index` and `head_commit` equal to `null` because staged changes have no commit ID yet. The regular two-commit report is unchanged.
+
+### Check readers' saved bookmarks
+
+A support email links to the second Setup heading in a guide. You update every link in the project after reorganizing the guide. Anyone opening that old email still lands on the wrong instructions.
+
+Save the addresses you want to keep working in a UTF-8 text file, one local `path.md#anchor` per line. Use paths from the project root. Try the [one-line example](examples/bookmarks.txt) with the two sample folders.
+
+~~~sh
+python review_docs.py examples/before examples/after --bookmarks examples/bookmarks.txt --explain --fail-on new
+~~~
+
+The report adds a second warning. The project's link to `#setup` now lands on client instructions. The saved client link, labeled `<bookmarks>:1`, now lands on server instructions. Check the suggested `#setup` for the client. If readers cannot update an old bookmark, consider keeping the original section order or providing a stable named destination before publishing a link.
+
+Use the same list with commits or staged changes. The list comes from the path you pass on your machine and stays fixed for both versions.
+
+~~~sh
+python review_git.py --repo ../my-project --staged --bookmarks saved.txt
+python review_git.py --repo ../my-project --merge-base main HEAD --bookmarks saved.txt
+~~~
+
+Blank lines are ignored. Use local paths without query strings, parent traversal or external URLs. Each bookmark must resolve to a unique anchor in the base version. Invalid input exits with 2 even in advisory mode. A missing file or heading in the new version counts as a new problem. A possible move follows the normal review policy. JSON adds `bookmark_count` when a list is supplied. Reports can include these addresses, so use public examples when sharing. This check cannot detect every rewrite or tell you which links readers have saved.
 
 ### Why did this link get flagged?
 

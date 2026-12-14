@@ -7,11 +7,38 @@ from pathlib import Path
 import sys
 from urllib.parse import unquote, urlsplit
 
-from check_links import IGNORE, local_path, scan, sections, slug
+from check_links import IGNORE, Finding, local_path, problem, scan, sections, slug
 from compare_sections import add_edit_option, compare, index
 
 
-def collect(root):
+BOOKMARK_SOURCE = "<bookmarks>"
+
+
+def read_bookmarks(path):
+    """Read an external, fixed set of local Markdown destinations once per review."""
+    if path is None:
+        return []
+    rows = []
+    with Path(path).open(encoding="utf-8-sig") as source:
+        for number, line in enumerate(source, 1):
+            target = line.strip()
+            if not target:
+                continue
+            url = urlsplit(target)
+            name = unquote(url.path, errors="strict").lstrip("/")
+            parts = name.split("/")
+            if (url.scheme or url.netloc or url.query or not url.fragment
+                    or not name.lower().endswith(".md") or "\\" in name or ":" in name
+                    or any(p in ("", ".", "..") or p in IGNORE for p in parts)
+                    or not all(c.isprintable() for c in target)):
+                raise ValueError(f"Bookmark line {number} needs a local path like guide.md#setup")
+            rows.append((number, target, name))
+    if not rows:
+        raise ValueError("The bookmark list is empty")
+    return rows
+
+
+def collect(root, bookmarks=(), *, baseline=False):
     """Index only links to sections in readable documents inside the scanned tree."""
     links = defaultdict(list)
 
@@ -37,6 +64,21 @@ def collect(root):
     count, findings = scan(root, anchors=True, on_link=visit)
     if not count:
         raise ValueError(f"No Markdown files in {root}")
+    if bookmarks:
+        source = root / BOOKMARK_SOURCE
+        cache = {}
+        for number, target, name in bookmarks:
+            error = problem(root, source, target, cache)
+            dest = root / name
+            if not error and dest not in cache:
+                error = "expected Markdown file"
+            if baseline and (error or cache[dest] is None):
+                raise ValueError(f"Bookmark line {number} fails in the base version "
+                                 f"({error or 'unreadable document'})")
+            if error:
+                findings.append(Finding(BOOKMARK_SOURCE, number, error, target))
+            else:
+                visit(source, number, target)
     # The scanner reports unreadable Markdown as a file finding. It cannot
     # provide a trustworthy link or section inventory for that file.
     unreadable = {f.source for f in findings if f.line is None}
@@ -90,7 +132,7 @@ def source_contexts(root, links, candidates):
     """Match a unique link line within each source and destination file."""
     by_source = defaultdict(list)
     for (source, doc, anchor), refs in links.items():
-        if (source, doc) in candidates:
+        if source != BOOKMARK_SOURCE and (source, doc) in candidates:
             by_source[source].extend((doc, anchor, line, target) for line, target in refs)
     contexts = {}
     for source, refs in by_source.items():
@@ -136,10 +178,11 @@ def repaired_links(before, after, old_links, links, moves, candidates):
     return repaired
 
 
-def review(before, after, *, explain=False, follow_edits=False):
+def review(before, after, *, explain=False, follow_edits=False, bookmarks=None):
     before, after = before.resolve(), after.resolve()
-    old_count, previous, old_links = collect(before)
-    new_count, current, links = collect(after)
+    saved = read_bookmarks(bookmarks)
+    old_count, previous, old_links = collect(before, saved, baseline=True)
+    new_count, current, links = collect(after, saved)
     introduced, cleared = compare_findings(previous, current)
     explain = explain or follow_edits
     moves = {}
@@ -181,10 +224,13 @@ def review(before, after, *, explain=False, follow_edits=False):
                     if explain:
                         warning["evidence"] = evidence[document, fragment]
                     warnings.append(warning)
-    return dict(schema_version=1, before_files=old_count, after_files=new_count,
-                previous_problems=len(previous), current_problems=len(current),
-                no_longer_reported=cleared, introduced=introduced,
-                possible_retargets=warnings)
+    result = dict(schema_version=1, before_files=old_count, after_files=new_count,
+                  previous_problems=len(previous), current_problems=len(current),
+                  no_longer_reported=cleared, introduced=introduced,
+                  possible_retargets=warnings)
+    if saved:
+        result["bookmark_count"] = len(saved)
+    return result
 
 
 def main():
@@ -196,7 +242,8 @@ def main():
     if not args.before.is_dir() or not args.after.is_dir():
         parser.error("expected two project directories")
     try:
-        result = review(args.before, args.after, explain=args.explain, follow_edits=args.follow_edits)
+        result = review(args.before, args.after, explain=args.explain,
+                        follow_edits=args.follow_edits, bookmarks=args.bookmarks)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     return report_result(result, args.format, args.fail_on)
@@ -204,6 +251,8 @@ def main():
 
 def add_report_options(parser):
     add_edit_option(parser)
+    parser.add_argument("--bookmarks", type=Path, metavar="FILE",
+                        help="also check one saved path#anchor per line against both versions")
     parser.add_argument("--explain", action="store_true",
                         help="show where each link landed before and after and why a move was suggested")
     parser.add_argument("--format", choices=("text", "json", "markdown"), default="text")
@@ -243,6 +292,8 @@ def markdown_report(result):
         lines.extend([f"Comparing {result['base_commit'][:12]} to {label}", ""])
     lines.extend([f"Markdown files before and after: {result['before_files']} → {result['after_files']}. "
                   f"No longer reported: {result['no_longer_reported']}.", ""])
+    if "bookmark_count" in result:
+        lines.extend([f"Saved bookmarks checked: {result['bookmark_count']}.", ""])
     for label, key in (("New problems", "introduced"), ("Possible section moves", "possible_retargets")):
         items = result[key]
         lines.extend([f"### {label} ({len(items)})", ""])
@@ -264,6 +315,8 @@ def report_result(result, output_format, fail_on="all"):
     elif output_format == "markdown":
         print(markdown_report(result))
     else:
+        if "bookmark_count" in result:
+            print(f"Saved bookmarks checked: {result['bookmark_count']}.")
         for group in ("introduced", "possible_retargets"):
             for item in result[group]:
                 print(finding_line(item))
