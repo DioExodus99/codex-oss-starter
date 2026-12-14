@@ -536,6 +536,26 @@ def anchor_ids(source):
     return set(anchor_counts(list(source)))
 
 
+def local_path(root, base, path):
+    """Check components in order, before a symlink or .. can redirect the lookup."""
+    relative = Path(path)
+    if relative.anchor:
+        return None, "outside root"
+    dest = base
+    for part in relative.parts:
+        if part == "..":
+            if dest == root:
+                return None, "outside root"
+            dest = dest.parent
+        else:
+            dest = dest / part
+            if not dest.is_relative_to(root):
+                return None, "outside root"
+            if dest.is_symlink():
+                return None, "symlink path"
+    return dest, None
+
+
 def problem(root, source, target, sections_cache=None):
     try:
         url = urlsplit(target)
@@ -546,9 +566,11 @@ def problem(root, source, target, sections_cache=None):
             return None
         path = unquote(url.path)
         base = root if path.startswith("/") else source.parent
-        dest = (base / path.lstrip("/")).resolve() if path else source
-        if not dest.is_relative_to(root):
-            return "outside root"
+        dest = source
+        if path:
+            dest, reason = local_path(root, base, path.lstrip("/"))
+            if reason:
+                return reason
         if not dest.exists():
             return "missing"
         if (fragment and dest.suffix.lower() == ".md" and dest.is_file()
@@ -643,7 +665,7 @@ def main():
     if args.anchors_only:
         total = len(findings)
         findings = [item for item in findings
-                    if item.reason not in ("missing", "outside root", "invalid path")]
+                    if item.reason not in ("missing", "outside root", "invalid path", "symlink path")]
         omitted = total - len(findings)
     if not count and args.fail_empty:
         findings.append(Finding(".", None, "no Markdown files", None))

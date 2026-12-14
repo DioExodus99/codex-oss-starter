@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 from urllib.parse import unquote, urlsplit
 
-from check_links import IGNORE, scan, sections, slug
+from check_links import IGNORE, local_path, scan, sections, slug
 from compare_sections import add_edit_option, compare, index
 
 
@@ -21,8 +21,12 @@ def collect(root):
             return
         path = unquote(url.path)
         parent = root if path.startswith("/") else source.parent
-        dest = (parent / path.lstrip("/")).resolve() if path else source
-        if not dest.is_relative_to(root) or dest.suffix.lower() != ".md" or not dest.is_file():
+        dest = source
+        if path:
+            dest, reason = local_path(root, parent, path.lstrip("/"))
+            if reason:
+                return
+        if dest.suffix.lower() != ".md" or not dest.is_file():
             return
         relative = dest.relative_to(root)
         if not IGNORE.isdisjoint(relative.parts):
@@ -60,8 +64,8 @@ def compare_findings(previous, current):
 
 
 def read_document(root, document):
-    path = (root / document).resolve()
-    if not path.is_relative_to(root) or not path.is_file():
+    path, reason = local_path(root, root, document)
+    if reason or not path.is_file():
         raise ValueError("Referenced document changed during review")
     return path.read_text(encoding="utf-8-sig")
 
@@ -90,10 +94,7 @@ def source_contexts(root, links, candidates):
             by_source[source].extend((doc, anchor, line, target) for line, target in refs)
     contexts = {}
     for source, refs in by_source.items():
-        path = (root / source).resolve()
-        if not path.is_relative_to(root) or not path.is_file():
-            raise ValueError("Link source changed during review")
-        lines = path.read_text(encoding="utf-8-sig").split("\n")
+        lines = read_document(root, source).split("\n")
         counts = Counter(line for _, _, line, _ in refs)
         groups = defaultdict(list)
         for doc, anchor, line, target in refs:

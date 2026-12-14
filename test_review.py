@@ -47,6 +47,17 @@ class ReviewTests(unittest.TestCase):
         self.pages("[x](gone)", "fixed")
         self.assertEqual(self.result()["no_longer_reported"], 1)
 
+    def test_skip_moves_through_directory_symlink(self):
+        self.docs()
+        self.pages("", "[Setup](alias/guide.md#go)")
+        try:
+            (self.after / "alias").symlink_to(self.after, target_is_directory=True)
+        except OSError:
+            self.skipTest("symlinks unavailable")
+        report = self.result()
+        self.assertEqual([f["reason"] for f in report["introduced"]], ["symlink path"])
+        self.assertEqual(report["possible_retargets"], [])
+
     def test_unlinked_moves(self):
         self.docs()
         self.assertEqual(self.result()["possible_retargets"], [])

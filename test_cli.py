@@ -98,6 +98,18 @@ class CommandTests(unittest.TestCase):
             (skip / "a.md").write_text("[a](missing)")
         self.assertEqual(self.report(0)["files"], 0)
 
+    def test_anchor_mode_omits_symlink_destinations(self):
+        (self.root / "real.md").write_text("# Start")
+        try:
+            (self.root / "sub").symlink_to(self.root, target_is_directory=True)
+        except OSError:
+            self.skipTest("symlinks unavailable")
+        (self.root / "read.md").write_text("[linked](sub/real.md#missing)")
+        self.assertEqual(self.report(1, "--anchors")["findings"][0]["reason"], "symlink path")
+        report = self.report(0, "--anchors-only")
+        self.assertEqual(report["omitted_path_warnings"], 1)
+        self.assertEqual(report["files"], 2)
+
     def test_hidden_source_link(self):
         (self.root / "real.md").touch()
         try:

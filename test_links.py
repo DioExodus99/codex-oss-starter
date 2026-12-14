@@ -41,6 +41,20 @@ class LinkTests(unittest.TestCase):
     def test_escape(self):
         self.assertIn("outside root", self.scan("[x](../../outside)")[0])
 
+    def test_destination_symlinks(self):
+        (self.root / "asset.png").touch()
+        try:
+            (self.root / "shortcut").symlink_to(self.root, target_is_directory=True)
+            (self.root / "alias").symlink_to(self.root / "asset.png")
+        except OSError:
+            self.skipTest("symlinks unavailable")
+        for target in ("/shortcut/asset.png", "../%73hortcut/asset.png", "../alias",
+                       "../shortcut/../asset.png"):
+            with self.subTest(target=target):
+                self.assertEqual(self.scan(f"[asset]({target})"),
+                                 [f"docs/guide.md:1: symlink path: {target}"])
+        self.assertEqual(self.scan("[original](../asset.png)"), [])
+
     def test_multiple(self):
         self.assertEqual(len(self.scan("[one](x) [two](y)")), 2)
 

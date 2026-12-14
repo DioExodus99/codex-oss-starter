@@ -210,7 +210,7 @@ Paths are relative to the scanned directory, using forward slashes. Lines start 
 
 ## Check only section links
 
-Already have a file checker? Run `python check_links.py . --anchors-only --fail-empty` to report missing and ambiguous section names in existing Markdown files. This also works with a partial copy of a documentation folder. It keeps read errors visible. It counts missing files, invalid paths and links outside the scanned folder separately as omitted path warnings. They do not affect the exit code in this mode. In JSON, see `omitted_path_warnings`.
+Already have a file checker? Run `python check_links.py . --anchors-only --fail-empty` to report missing and ambiguous section names in existing Markdown files. This also works with a partial copy of a documentation folder. It keeps read errors visible. It counts missing files, invalid paths, symlink paths and links outside the scanned folder separately as omitted path warnings. They do not affect the exit code in this mode. In JSON, see `omitted_path_warnings`.
 
 A link to an absent Markdown page cannot be checked for a section. Run `--anchors` on the complete repository to include file warnings. Choose one mode per run.
 
@@ -330,6 +330,10 @@ See [instructions][guide].
 [guide]:
   CONTRIBUTING.md
 ~~~
+
+### Links through symbolic links
+
+If `latest` is a symlink to `version-2`, a link to `latest/guide.md#setup` now produces a `symlink path` warning. The checker stops at the symlink even if its target is inside the project. Link directly to `version-2/guide.md#setup` to check that heading. The same rule applies to symlinks to individual files. With `--anchors-only`, these destinations count as omitted path warnings. Git reviews omit symlinks from their snapshots, so they can appear as missing paths there.
 
 ### Check responsive images
 
