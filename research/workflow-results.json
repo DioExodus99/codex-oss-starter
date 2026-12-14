@@ -1,0 +1,15 @@
+{
+  "scores": {
+    "actions": 12288,
+    "all_failures": 3976,
+    "cleared": 2048,
+    "conflicts": 768,
+    "never_failures": 0,
+    "new_failures": 3808,
+    "possible_moves": 2304,
+    "problems": 9216,
+    "rename_hints": 768,
+    "staged": 4096
+  },
+  "width": 4
+}

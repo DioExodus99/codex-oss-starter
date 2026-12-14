@@ -54,6 +54,27 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(new.pop("files"), [2, 2])
             self.assertEqual(old, new)
 
+    def test_workflow_policy_counts(self):
+        data = read("workflow-results")
+        self.assertEqual(data["width"], 4)
+        scores = data["scores"]
+        reviews = 4**4 * 2**4
+        self.assertEqual(scores["staged"], reviews)
+        self.assertEqual(scores["actions"], 3 * reviews)
+        # Three marker states resolve. Only the first path state retains the
+        # original file. Three guide states resolve and two include the icon.
+        no_new = 3 * 1 * 3 * 2 * 16
+        self.assertEqual(scores["new_failures"], reviews - no_new)
+        self.assertEqual(scores["never_failures"], 0)
+        self.assertEqual(scores["all_failures"] - scores["new_failures"], 168)
+        # Each hint applies to one of four states with its flag on. Saved
+        # bookmarks add a second source in half of those reviews.
+        self.assertEqual(scores["rename_hints"], reviews // 8 + reviews // 16)
+        self.assertEqual(scores["conflicts"], scores["rename_hints"])
+        self.assertEqual(scores["possible_moves"], scores["conflicts"] + reviews // 4 + reviews // 8)
+        self.assertEqual(scores["problems"], 9216)
+        self.assertEqual(scores["cleared"], reviews // 2)
+
     def test_staged_reports_match_under_both_object_formats(self):
         records = [read("staged-" + fmt) for fmt in ("sha1", "sha256")]
         self.assertEqual([r["object_format"] for r in records], ["sha1", "sha256"])

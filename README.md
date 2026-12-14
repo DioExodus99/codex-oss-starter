@@ -289,7 +289,7 @@ The [optional composite action](action.yml) compares the merge base with the pro
 
 The hints example turns on `check-markers` and `find-renames`. Both default to `'false'` in the current action. A [marker conflict](#check-for-misplaced-markers-before-merging) counts as a possible move. Check whether the marker belongs with the original instructions before changing any links. A [rename hint](#where-did-the-file-go) still counts as a new problem until the missing link is fixed. Both appear in the job summary. Only counts go to the step log.
 
-For a local preview, run this from your project with the same base and proposed revisions. The local reviewer normally exits with 1 for either kind of warning, so use `--fail-on new` to match the action default.
+For a local preview, run this from your project with the same base and proposed revisions. The local reviewer normally exits with 1 for either kind of warning, so use `--fail-on new` to match the action default. See [how 168 reviews changed exit status without changing any findings](research/WORKFLOW.md).
 
 ~~~sh
 python3 ../codex-oss-starter/review_git.py --merge-base main HEAD --format markdown --explain --fail-on new --check-markers --find-renames
