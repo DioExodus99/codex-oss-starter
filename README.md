@@ -52,9 +52,30 @@ This compares the common ancestor with the proposed commit. It leaves the curren
 python review_git.py HEAD~1 HEAD --format json
 ~~~
 
-The JSON includes both resolved commit IDs, new problems, possible section moves and the number of findings that disappeared. Exit 0 means no new warnings, 1 means review the changes, and 2 means the comparison could not run. Start with an advisory check. A move can be intentional, and a missing warning may mean someone deleted the link.
+The JSON includes both resolved commit IDs, new problems, possible section moves and the number of findings that disappeared. By default, exit 0 means no new warnings, 1 means review the changes, and 2 means the comparison could not run. Start with an advisory check. A move can be intentional, and a missing warning may mean someone deleted the link.
 
 The reviewer uses temporary directories. It reads committed Markdown and creates empty placeholders for other tracked files. It skips symlinks and submodules and does not download missing history. Both revisions need at least one scanned Markdown file. Large trees need temporary space for both file inventories. Use [the folder comparison](#review-a-documentation-change) for uncommitted edits.
+
+### Review a pull request in CI
+
+Use a trusted copy of the reviewer alongside the project. With both commits available locally, this shell step writes a Markdown report to a GitHub Actions job summary. Set `REVIEWER` to the trusted tool directory and `BASE_SHA` and `HEAD_SHA` to the pull request commit IDs. Run from the project checkout.
+
+~~~sh
+python3 -E -s "$REVIEWER/review_git.py" --merge-base "$BASE_SHA" "$HEAD_SHA" \
+  --format markdown --fail-on new >> "$GITHUB_STEP_SUMMARY"
+~~~
+
+A broken link introduced by the change fails this step. A link that still works but may point to different instructions appears with a suggested anchor for human review. Keep the reviewer outside the proposed changes and use read-only repository access.
+
+Both review commands support the same exit policies. Try a local preview with `python review_docs.py before/ after/ --format markdown --fail-on never`.
+
+| Option | When the reviewer exits with 1 |
+| --- | --- |
+| `--fail-on all` (default) | New problems or possible section moves |
+| `--fail-on new` | New problems only |
+| `--fail-on never` | Never, for an advisory report |
+
+Invalid input still exits with 2. The policy leaves the findings unchanged. Markdown shows the first 50 entries per group, shortens lines over 500 characters and escapes backticks and control characters. Use `--format json` for the complete data.
 
 ### What happened on real changes?
 
@@ -147,7 +168,7 @@ python review_docs.py before/ after/ --format json
 
 [The review command](review_docs.py) checks headings and file paths in both trees. Moving an old warning to a new line does not make it a new problem. Warnings are matched by source file, reason and link target, counting repeated occurrences. If the source file is renamed or the target is spelled differently, it can count as new. A warning can disappear because a link was removed.
 
-The command also looks for section moves at anchors that occur in links from the same source file in both versions. It skips moves at unreferenced anchors. It can suggest a replacement for review, but cannot establish the author's intent. Both snapshots must contain Markdown. Exit status is 1 for new problems or possible retargets, 0 for neither and 2 for invalid input. Use the regular checker to see all open problems, including old ones.
+The command also looks for section moves at anchors that occur in links from the same source file in both versions. It skips moves at unreferenced anchors. It can suggest a replacement for review, but cannot establish the author's intent. Both snapshots must contain Markdown. By default, exit status is 1 for new problems or possible retargets, 0 for neither and 2 for invalid input. Use the regular checker to see all open problems, including old ones.
 
 A page can still contain both `#setup` and `#setup-1` after its author has repaired both links. To recognize a fix, the reviewer matches a unique source line in each version, ignoring the literal destination when it appears once. For example, `[Server](guide.md#setup)` becoming `[Server](guide.md#setup-1)` follows a move if the server instructions also moved to `#setup-1`. A reference use can match by its unchanged source line. Repeated labels, multiple links on one line and changed surrounding prose can still lead to extra warnings. See the [repair experiment](research/REPAIRS.md).
 

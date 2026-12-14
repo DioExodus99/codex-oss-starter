@@ -137,7 +137,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
-    parser.add_argument("--format", choices=("text", "json"), default="text")
+    add_report_options(parser)
     args = parser.parse_args()
     if not args.before.is_dir() or not args.after.is_dir():
         parser.error("expected two project directories")
@@ -145,26 +145,67 @@ def main():
         result = review(args.before, args.after)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
-    return report_result(result, args.format)
+    return report_result(result, args.format, args.fail_on)
 
 
-def report_result(result, output_format):
-    """Print the shared folder or Git review report and return its exit status."""
+def add_report_options(parser):
+    parser.add_argument("--format", choices=("text", "json", "markdown"), default="text")
+    parser.add_argument("--fail-on", choices=("all", "new", "never"), default="all",
+                        help="exit 1 for all review warnings, only new problems, or neither")
+
+
+def finding_line(item):
+    location = item["source"]
+    if item["line"] is not None:
+        location += f":{item['line']}"
+    if "suggested_anchor" in item:
+        return f"{location}: check {item['target']} (review #{item['suggested_anchor']})"
+    return f"{location}: {item['reason']} {item['target'] or ''}".rstrip()
+
+
+def summary_line(item):
+    # Keep even unusual filenames inside a single line of a backtick fence.
+    raw = finding_line(item)
+    line = "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii")
+                   for c in raw[:500]).replace("`", r"\x60")
+    return line[:497] + "..." if len(raw) > 500 or len(line) > 500 else line
+
+
+def markdown_report(result):
+    lines = ["## Documentation review", ""]
+    if "base_commit" in result:
+        lines.extend([f"Comparing {result['base_commit'][:12]} to {result['head_commit'][:12]}", ""])
+    lines.extend([f"Markdown files before and after: {result['before_files']} → {result['after_files']}. "
+                  f"No longer reported: {result['no_longer_reported']}.", ""])
+    for label, key in (("New problems", "introduced"), ("Possible section moves", "possible_retargets")):
+        items = result[key]
+        lines.extend([f"### {label} ({len(items)})", ""])
+        if items:
+            if key == "possible_retargets":
+                lines.extend(["Check the suggested anchors against the intended instructions.", ""])
+            lines.append("```text")
+            lines.extend("- " + summary_line(item) for item in items[:50])
+            lines.extend(["```", ""])
+            if len(items) > 50:
+                lines.extend([f"{len(items) - 50} more in this group. Use JSON for the full report.", ""])
+    return "\n".join(lines)
+
+
+def report_result(result, output_format, fail_on="all"):
+    """Keep the report independent of the caller's exit policy."""
     if output_format == "json":
         print(json.dumps(result))
+    elif output_format == "markdown":
+        print(markdown_report(result))
     else:
-        for item in result["introduced"]:
-            location = item["source"]
-            if item["line"] is not None:
-                location += f":{item['line']}"
-            print(f"{location}: {item['reason']} {item['target'] or ''}".rstrip())
-        for item in result["possible_retargets"]:
-            print(f"{item['source']}:{item['line']}: check {item['target']} "
-                  f"(review #{item['suggested_anchor']})")
+        for group in ("introduced", "possible_retargets"):
+            for item in result[group]:
+                print(finding_line(item))
         print(f"New problems: {len(result['introduced'])}. "
               f"No longer reported: {result['no_longer_reported']}. "
               f"Possible retargets: {len(result['possible_retargets'])}.")
-    return int(bool(result["introduced"] or result["possible_retargets"]))
+    return int(bool((fail_on != "never" and result["introduced"]) or
+                    (fail_on == "all" and result["possible_retargets"])))
 
 
 if __name__ == "__main__":

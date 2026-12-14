@@ -38,6 +38,19 @@ class GitReviewTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(Path(__file__).with_name("review_git.py")),
                                "--repo", str(self.root), *args], text=True, capture_output=True)
 
+    def test_summary_keeps_moves_advisory(self):
+        self.write("guide.md", "# Setup\nClient\n# Setup\nServer")
+        head = self.save()
+        args = (self.first, head, "--format", "markdown")
+        strict = self.cli(*args)
+        advisory = self.cli(*args, "--fail-on", "new")
+        self.assertEqual(strict.returncode, 1)
+        self.assertEqual(advisory.returncode, 0, advisory.stderr)
+        self.assertEqual(strict.stdout, advisory.stdout)
+        self.assertIn(f"{self.first[:12]} to {head[:12]}", advisory.stdout)
+        self.assertIn("Possible section moves (1)", advisory.stdout)
+        self.assertIn("index.md:1: check guide.md#setup (review #setup-1)", advisory.stdout)
+
     def test_move_and_uncommitted_edits(self):
         self.write("guide.md", "# Setup\nClient\n# Setup\nServer")
         second = self.save()

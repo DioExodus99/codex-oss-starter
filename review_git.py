@@ -8,7 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 from check_links import IGNORE
-from review_docs import report_result, review
+from review_docs import add_report_options, report_result, review
 
 
 def git(repo, *args, data=None):
@@ -97,7 +97,7 @@ def main():
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--merge-base", action="store_true",
                         help="compare from the common ancestor of base and head")
-    parser.add_argument("--format", choices=("text", "json"), default="text")
+    add_report_options(parser)
     args = parser.parse_args()
     try:
         result = review_commits(args.repo, args.base, args.head, merge_base=args.merge_base)
@@ -105,7 +105,7 @@ def main():
         parser.error(str(exc))
     if args.format == "text":
         print(f"Reviewing {result['base_commit'][:12]}..{result['head_commit'][:12]}")
-    return report_result(result, args.format)
+    return report_result(result, args.format, args.fail_on)
 
 
 if __name__ == "__main__":
