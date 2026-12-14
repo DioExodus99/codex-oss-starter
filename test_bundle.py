@@ -1,0 +1,102 @@
+"""Exercise the portable application outside the source directory."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from zipfile import ZipFile
+
+from build_tool import bundle
+
+
+ROOT = Path(__file__).resolve().parent
+
+
+class BundleTests(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.work = Path(temporary.name)
+        self.archive = self.work / "my docs.pyz"
+        self.archive.write_bytes(bundle())
+
+    def invoke(self, *args, program=None):
+        return subprocess.run([sys.executable, "-I", program or self.archive, *args],
+                              cwd=self.work, capture_output=True, text=True, timeout=20)
+
+    def test_explicit_manifest(self):
+        with ZipFile(self.archive) as archive:
+            self.assertEqual(set(archive.namelist()), {
+                "__main__.py", "check_links.py", "compare_sections.py", "review_docs.py",
+                "review_git.py", "trace_section.py", "demo.py", "LICENSE"})
+            self.assertIsNone(archive.testzip())
+
+    def test_default_build_and_digest(self):
+        (self.work / ".env").write_text("private value")
+        result = self.invoke(program=ROOT / "build_tool.py")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = (self.work / "docs.pyz").read_bytes()
+        self.assertEqual(data, self.archive.read_bytes())
+        self.assertEqual(result.stdout.strip(), sha256(data).hexdigest() + "  docs.pyz")
+        self.assertNotIn(b"private value", data)
+
+    def test_preserve_existing_output(self):
+        self.archive.write_bytes(b"keep")
+        result = self.invoke(self.archive, program=ROOT / "build_tool.py")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(self.archive.read_bytes(), b"keep")
+
+    def test_reject_non_archive(self):
+        result = self.invoke("sample.md", program=ROOT / "build_tool.py")
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse((self.work / "sample.md").exists())
+
+    def test_demo_from_folder_and_archive(self):
+        result = self.invoke("demo")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("guide.md#server", result.stdout)
+        self.assertEqual(self.invoke("demo", program=ROOT).stdout, result.stdout)
+
+    def test_bad_commands(self):
+        for args in ((), ("unknown",), ("demo", "--unexpected")):
+            self.assertEqual(self.invoke(*args).returncode, 2)
+
+    def test_broken_link_json(self):
+        (self.work / "index.md").write_text("[Read](gone.md)")
+        result = self.invoke("check", ".", "--format", "json")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["problems"], 1)
+
+    def test_compare_and_review(self):
+        before = ROOT / "examples" / "original"
+        after = ROOT / "examples" / "edited"
+        result = self.invoke("compare", before / "guide.md", after / "guide.md", "--follow-edits")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("2 unchanged lines", result.stdout)
+        result = self.invoke("review", before, after, "--follow-edits", "--fail-on", "new")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("review #setup-1", result.stdout)
+
+    @unittest.skipUnless(shutil.which("git"), "Git required")
+    def test_git_commands_from_archive(self):
+        def git(*args):
+            subprocess.run(["git", "-c", "user.name=Example", "-c", "user.email=test@example.invalid",
+                            "-c", "commit.gpgsign=false", *args], cwd=self.work, check=True,
+                           capture_output=True)
+        git("init")
+        for version in ("before", "after"):
+            for name in ("index.md", "guide.md"):
+                shutil.copyfile(ROOT / "examples" / version / name, self.work / name)
+            git("add", "index.md", "guide.md")
+            git("commit", "-m", version)
+        for command in (("git", "HEAD~1"), ("trace", "guide.md", "setup", "HEAD~1")):
+            result = self.invoke(*command)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("#setup-1", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

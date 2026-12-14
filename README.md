@@ -2,7 +2,7 @@
 
 A link can still work after a change and send readers to the wrong instructions. Compare two versions of a documentation folder to find those links, check for missing files and flag newly broken headings. Everything runs offline with Python’s standard library.
 
-**[Try the free single-file checker](TRY.md)** · [Download the ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/d2df5d79599d0ac7ef71433a7c92984ba7aa64a6.zip) · [Share a result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md)
+**[Try the free single-file checker](TRY.md)** · [Build the portable toolkit](#carry-the-reviewer-as-one-file) · [Download the ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/refs/heads/main.zip) · [Share a result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md)
 
 **[Would you want this warning on a pull request?](https://github.com/DioExodus99/codex-oss-starter/issues/1)** Two sections are called “Setup”. Swap their order and the same link can take readers from server instructions to client instructions. Try the [two-click example](#why-did-this-link-get-flagged) right here on GitHub.
 
@@ -40,6 +40,30 @@ docs/guide.md:2: missing: fig.png
 ```
 
 Fix the path or restore the image, then rerun the command. Exit codes are 0 for a clean scan, 1 for reported problems and 2 for invalid arguments. Check the file count to confirm the scan covered your docs.
+
+### Carry the reviewer as one file
+
+From the project folder, run `python . --help` to see every command or `python . demo` to try the section swap. To take the same commands to another checkout, build a portable Python zip application.
+
+~~~sh
+python build_tool.py docs.pyz
+python docs.pyz demo
+python docs.pyz check ../my-project --anchors --fail-empty
+python docs.pyz review examples/original examples/edited --follow-edits --fail-on new
+~~~
+
+Copy just `docs.pyz` wherever you need it and run it with Python 3.10 or later. There are no packages to install. The `git` and `trace` commands also need Git and local history. The examples folder stays in this repository. The built-in demo creates its own temporary examples.
+
+| Portable command | Equivalent script |
+| --- | --- |
+| `python docs.pyz check` | `check_links.py` |
+| `python docs.pyz compare` | `compare_sections.py` |
+| `python docs.pyz review` | `review_docs.py` |
+| `python docs.pyz git` | `review_git.py` |
+| `python docs.pyz trace` | `trace_section.py` |
+| `python docs.pyz demo` | `demo.py` |
+
+Add `--help` after a command to see its arguments. [The builder](build_tool.py) takes only the seven named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
 
 ## Try it on a pull request
 
