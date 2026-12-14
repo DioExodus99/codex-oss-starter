@@ -1,0 +1,175 @@
+{
+  "generator": "3a85fc26b3b73a1175770da55bd2ad22a4a1f53fb85d0a046b18fcdda5cdf41c",
+  "new": {
+    "sha1-body": {
+      "calls": {
+        "cat-file": 3700,
+        "diff-tree": 3640,
+        "ls-tree": 3700,
+        "rev-list": 3700,
+        "rev-parse": 7400
+      },
+      "commits": 120,
+      "identity": "body",
+      "object_format": "sha1",
+      "reports_sha256": "49481966974b3029d2f9ea51045f52502aac32dd7c859a8bb7153291b589bf90",
+      "statuses": {
+        "moved": 18920,
+        "same": 20790,
+        "unavailable": 12660,
+        "unverified": 38230
+      },
+      "visits": 152090,
+      "windows": 3700
+    },
+    "sha1-marker": {
+      "calls": {
+        "cat-file": 3700,
+        "diff-tree": 3640,
+        "ls-tree": 3700,
+        "rev-list": 3700,
+        "rev-parse": 7400
+      },
+      "commits": 120,
+      "identity": "marker",
+      "object_format": "sha1",
+      "reports_sha256": "d1c318024f3c7af25dcec2cefba3a91896c1603a6b922d33cbf6d2dc68d4265e",
+      "statuses": {
+        "moved": 25560,
+        "same": 27430,
+        "unavailable": 12660,
+        "unresolved": 12970,
+        "unverified": 11980
+      },
+      "visits": 152090,
+      "windows": 3700
+    },
+    "sha256-body": {
+      "calls": {
+        "cat-file": 3700,
+        "diff-tree": 3640,
+        "ls-tree": 3700,
+        "rev-list": 3700,
+        "rev-parse": 7400
+      },
+      "commits": 120,
+      "identity": "body",
+      "object_format": "sha256",
+      "reports_sha256": "342e77bf51ab3fa17180cbdc908184c5f51221a4e182b706e5a8a9b22e14bc00",
+      "statuses": {
+        "moved": 18920,
+        "same": 20790,
+        "unavailable": 12660,
+        "unverified": 38230
+      },
+      "visits": 152090,
+      "windows": 3700
+    },
+    "sha256-marker": {
+      "calls": {
+        "cat-file": 3700,
+        "diff-tree": 3640,
+        "ls-tree": 3700,
+        "rev-list": 3700,
+        "rev-parse": 7400
+      },
+      "commits": 120,
+      "identity": "marker",
+      "object_format": "sha256",
+      "reports_sha256": "afefe7e4ec42cf24415e7780870e5374ca4c54b4102dde026d782e09b2adc6ce",
+      "statuses": {
+        "moved": 25560,
+        "same": 27430,
+        "unavailable": 12660,
+        "unresolved": 12970,
+        "unverified": 11980
+      },
+      "visits": 152090,
+      "windows": 3700
+    }
+  },
+  "old": {
+    "sha1-body": {
+      "calls": {
+        "cat-file": 77940,
+        "ls-tree": 152090,
+        "rev-list": 3700,
+        "rev-parse": 7400
+      },
+      "commits": 120,
+      "identity": "body",
+      "object_format": "sha1",
+      "reports_sha256": "49481966974b3029d2f9ea51045f52502aac32dd7c859a8bb7153291b589bf90",
+      "statuses": {
+        "moved": 18920,
+        "same": 20790,
+        "unavailable": 12660,
+        "unverified": 38230
+      },
+      "visits": 152090,
+      "windows": 3700
+    },
+    "sha1-marker": {
+      "calls": {
+        "cat-file": 77940,
+        "ls-tree": 152090,
+        "rev-list": 3700,
+        "rev-parse": 7400
+      },
+      "commits": 120,
+      "identity": "marker",
+      "object_format": "sha1",
+      "reports_sha256": "d1c318024f3c7af25dcec2cefba3a91896c1603a6b922d33cbf6d2dc68d4265e",
+      "statuses": {
+        "moved": 25560,
+        "same": 27430,
+        "unavailable": 12660,
+        "unresolved": 12970,
+        "unverified": 11980
+      },
+      "visits": 152090,
+      "windows": 3700
+    },
+    "sha256-body": {
+      "calls": {
+        "cat-file": 77940,
+        "ls-tree": 152090,
+        "rev-list": 3700,
+        "rev-parse": 7400
+      },
+      "commits": 120,
+      "identity": "body",
+      "object_format": "sha256",
+      "reports_sha256": "342e77bf51ab3fa17180cbdc908184c5f51221a4e182b706e5a8a9b22e14bc00",
+      "statuses": {
+        "moved": 18920,
+        "same": 20790,
+        "unavailable": 12660,
+        "unverified": 38230
+      },
+      "visits": 152090,
+      "windows": 3700
+    },
+    "sha256-marker": {
+      "calls": {
+        "cat-file": 77940,
+        "ls-tree": 152090,
+        "rev-list": 3700,
+        "rev-parse": 7400
+      },
+      "commits": 120,
+      "identity": "marker",
+      "object_format": "sha256",
+      "reports_sha256": "afefe7e4ec42cf24415e7780870e5374ca4c54b4102dde026d782e09b2adc6ce",
+      "statuses": {
+        "moved": 25560,
+        "same": 27430,
+        "unavailable": 12660,
+        "unresolved": 12970,
+        "unverified": 11980
+      },
+      "visits": 152090,
+      "windows": 3700
+    }
+  }
+}

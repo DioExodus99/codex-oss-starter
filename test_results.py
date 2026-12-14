@@ -110,6 +110,21 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(data["grid"]["incorrect_cases"], wrong)
             self.assertEqual(data["public_fixture"], dict(removals=10, detected=detected, extra=0))
 
+    def test_trace_windows_match_before_and_after_batching(self):
+        data = read("trace-windows")
+        self.assertEqual(data["generator"], sha256((DATA / "trace_windows.py").read_bytes()).hexdigest())
+        keys = {f"{fmt}-{kind}" for fmt in ("sha1", "sha256") for kind in ("body", "marker")}
+        self.assertEqual(set(data["old"]), keys)
+        self.assertEqual(set(data["new"]), keys)
+        for key in keys:
+            old, new = data["old"][key], data["new"][key]
+            self.assertEqual(sum(old.pop("calls").values()), 241130)
+            self.assertEqual(sum(new.pop("calls").values()), 22140)
+            self.assertEqual(old, new)
+            self.assertEqual((new["commits"], new["windows"], new["visits"]), (120, 3700, 152090))
+            self.assertEqual(key, new["object_format"] + "-" + new["identity"])
+            self.assertRegex(new["reports_sha256"], r"^[0-9a-f]{64}$")
+
     def test_history_replay(self):
         data = json.loads((DATA / "history-results.json").read_text())
         self.assertEqual(data["sha256"]["history_replay.py"],
