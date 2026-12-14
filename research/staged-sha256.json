@@ -1,0 +1,17 @@
+{
+  "object_format": "sha256",
+  "scores": {
+    "cleared": 30720,
+    "comparisons": 16384,
+    "introduced": 35840,
+    "possible_retargets": 6144
+  },
+  "sha256": {
+    "check_links.py": "466167eb6e2a0daefd3255b0ae364f0386d72f64b18d0558b6c952831b0e5e25",
+    "compare_sections.py": "4f381a14f4b28281141d3af106f2fc6d15ae41b7bf1023deb04a98b3e5616587",
+    "review_docs.py": "b6ba796d45cb89c29273a48647b6ef9ee5f45500a1827f7ad13870f8232ff554",
+    "review_git.py": "be363afe98fd16911d1190f19f8269ffe7f607395ac20ad204ff93d66b08f2a7",
+    "staged_parity.py": "a375998b0c43693489886d01781093bcf91f13e231c77fe9538b20574e3d8ba0"
+  },
+  "width": 7
+}

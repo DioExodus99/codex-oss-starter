@@ -16,6 +16,17 @@ def read(name):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_staged_reports_match_under_both_object_formats(self):
+        records = [read("staged-" + fmt) for fmt in ("sha1", "sha256")]
+        self.assertEqual([r["object_format"] for r in records], ["sha1", "sha256"])
+        self.assertEqual(records[0]["sha256"], records[1]["sha256"])
+        self.assertEqual(records[0]["sha256"]["staged_parity.py"],
+                         sha256((DATA / "staged_parity.py").read_bytes()).hexdigest())
+        for record in records:
+            self.assertEqual(record["width"], 7)
+            self.assertEqual(record["scores"], dict(comparisons=4**7, introduced=35840,
+                                                    cleared=30720, possible_retargets=6144))
+
     def test_saved_bookmarks_include_invisible_changes(self):
         data = read("bookmark-results")
         self.assertEqual(data["sha256"]["bookmark_test.py"],
