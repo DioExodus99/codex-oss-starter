@@ -196,7 +196,7 @@ def suggest_renames(report, root, before, after):
 
 
 def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
-                   follow_edits=False, staged=False, bookmarks=None, find_renames=False):
+                   follow_edits=False, staged=False, bookmarks=None, find_renames=False, check_markers=False):
     repo = Path(repo).resolve()
     if not repo.is_dir() or not shutil.which("git"):
         raise ValueError("A local Git repository and Git executable are required")
@@ -213,7 +213,7 @@ def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
         snapshot(repo, original, before)
         snapshot(repo, revised, after)
         report = review(before, after, explain=explain, follow_edits=follow_edits,
-                        bookmarks=bookmarks, tracked_before=inventory(original),
+                        bookmarks=bookmarks, check_markers=check_markers, tracked_before=inventory(original),
                         tracked_after=inventory(revised))
         if find_renames:
             suggest_renames(report, after, original, revised)
@@ -241,7 +241,7 @@ def main():
         result = review_commits(args.repo, base, args.head, staged=args.staged,
                                 merge_base=args.merge_base, explain=args.explain,
                                 follow_edits=args.follow_edits, bookmarks=args.bookmarks,
-                                find_renames=args.find_renames)
+                                find_renames=args.find_renames, check_markers=args.check_markers)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     if args.format == "text":

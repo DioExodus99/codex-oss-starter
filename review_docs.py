@@ -8,7 +8,7 @@ import sys
 from urllib.parse import unquote, urlsplit
 
 from check_links import IGNORE, Finding, local_path, print_output, problem, scan, sections, slug
-from compare_sections import add_edit_option, compare, index
+from compare_sections import add_edit_option, compare, index, marker_conflicts
 
 
 BOOKMARK_SOURCE = "<bookmarks>"
@@ -179,13 +179,13 @@ def repaired_links(before, after, old_links, links, moves, candidates):
 
 
 def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
-           tracked_before=None, tracked_after=None):
+           tracked_before=None, tracked_after=None, check_markers=False):
     before, after = before.resolve(), after.resolve()
     saved = read_bookmarks(bookmarks)
     old_count, previous, old_links = collect(before, saved, baseline=True, tracked=tracked_before)
     new_count, current, links = collect(after, saved, tracked=tracked_after)
     introduced, cleared = compare_findings(previous, current)
-    explain = explain or follow_edits
+    explain = explain or follow_edits or check_markers
     moves = {}
     evidence = {}
     warnings = []
@@ -198,9 +198,10 @@ def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
             if original == revised:
                 moves[document] = {}
                 continue
-            first = index(original)
+            old_rows, new_rows = ([], []) if check_markers else (None, None)
+            first = index(original, evidence=old_rows)
             landings = {} if explain else None
-            second = index(revised, heading_lines=landings)
+            second = index(revised, heading_lines=landings, evidence=new_rows)
             matches = compare(first, second, follow_edits=follow_edits)
             moves[document] = {m.old_anchor: m for m in matches}
             if explain:
@@ -212,6 +213,12 @@ def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
                     if move.matched_lines:
                         evidence[document, anchor].update(match="unchanged_lines",
                                                           matched_lines=move.matched_lines)
+            if check_markers:
+                for move, line in marker_conflicts(old_rows, new_rows, second[0]):
+                    moves[document][move.old_anchor] = move
+                    evidence[document, move.old_anchor] = dict(
+                        before_line=move.old_line, landing_line=line, matched_line=move.new_line,
+                        match="marker_conflict")
         if fragment in moves[document]:
             candidates.add((source, document))
     repaired = repaired_links(before, after, old_links, links, moves, candidates)
@@ -244,7 +251,8 @@ def main():
         parser.error("expected two project directories")
     try:
         result = review(args.before, args.after, explain=args.explain,
-                        follow_edits=args.follow_edits, bookmarks=args.bookmarks)
+                        follow_edits=args.follow_edits, bookmarks=args.bookmarks,
+                        check_markers=args.check_markers)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     return report_result(result, args.format, args.fail_on)
@@ -252,6 +260,8 @@ def main():
 
 def add_report_options(parser):
     add_edit_option(parser)
+    parser.add_argument("--check-markers", action="store_true",
+                        help="flag an explicit marker whose original text now appears elsewhere")
     parser.add_argument("--bookmarks", type=Path, metavar="FILE",
                         help="also check one saved path#anchor per line against both versions")
     parser.add_argument("--explain", action="store_true",
@@ -270,6 +280,8 @@ def finding_line(item):
         if "evidence" in item:
             e = item["evidence"]
             reason = "same explicit anchor" if e["match"] == "explicit_anchor" else "same section body"
+            if e["match"] == "marker_conflict":
+                reason = "marker conflict, original text under heading"
             if e["match"] == "unchanged_lines":
                 reason = f"{e['matched_lines']} unchanged lines in section starting"
             message += (f" [{item['document']} before line {e['before_line']}, "

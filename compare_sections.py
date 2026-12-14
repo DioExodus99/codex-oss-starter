@@ -67,6 +67,30 @@ def index(text, *, heading_lines=None, evidence=None):
     return anchors, bodies
 
 
+def marker_conflicts(before, after, anchors):
+    """Find surviving markers whose unique original instructions now occur elsewhere."""
+    def unique(rows):
+        found = {}
+        for row in rows:
+            if row.signature is not None:
+                found[row.signature] = None if row.signature in found else row
+        return found
+
+    current = {row.marker: row for row in after if row.marker}
+    destinations = unique(after)
+    for signature, previous in unique(before).items():
+        if not previous or previous.marker not in current:
+            continue
+        landing = current[previous.marker]
+        other = destinations.get(signature)
+        if not other or other == landing:
+            continue
+        replacement = other.marker or other.heading.anchor
+        if other.marker or replacement in anchors:
+            yield (Move(previous.marker, replacement, previous.marker_line, other.heading.line),
+                   landing.marker_line)
+
+
 def line_index(bodies):
     """Map each distinctive line to its sole location, retaining duplicate vetoes."""
     locations = {}

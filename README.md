@@ -227,6 +227,19 @@ Use the [supported marker form](#find-valid-links-that-lead-to-the-wrong-section
 
 A `conflict` requires the original nonempty body under the same normalized heading title to appear exactly once in each version, after removing the leading marker. The original marker must still point elsewhere. Check `landing_line` for the marker and `matched_line` for the other heading. A replacement anchor appears only if unambiguous. Editing the text or repeating it can hide a conflict. A writer may also have intentionally reused the text. A `same` result for a marker confirms its presence without this specific conflict. It cannot prove that the intended meaning stayed the same.
 
+### Check for misplaced markers before merging
+
+[Open the original server link](examples/markers-before/index.md#server) and [the same address after editing](examples/markers-after/index.md#server). The second link still works. It now takes readers to client instructions. Compare both folders without creating a Git history.
+
+~~~sh
+python review_docs.py examples/markers-before examples/markers-after --check-markers --fail-on new
+python review_git.py --repo ../my-project --staged --check-markers --format json
+~~~
+
+The first command should find zero new problems and one possible move. The words “review #client” point to the location of the original instructions. **Keep the public server link and move the server marker back with the server instructions.** Changing the link to `#client` would leave existing bookmarks behind.
+
+This optional check looks at explicit markers referenced in both versions. You can include a [saved bookmark list](#check-readers-saved-bookmarks). It requires a unique body and an unambiguous address for the proposed location. JSON marks the evidence as `marker_conflict`. The warning uses the same exit policy as other possible moves and includes the original marker line, the current landing line and the heading above the matching text. A missing or duplicated marker is handled by ordinary anchor checking. Rewritten or identical instructions can hide a move, so check those by hand.
+
 ### Review a pull request in CI
 
 To try this in a project, copy [review-workflow.yml](examples/review-workflow.yml) to `.github/workflows/review-docs.yml` there. The example pins both actions to commit IDs, requests read-only access and checks out full history. No separate token is needed. The review runs offline once Actions has fetched the tools and repository.
