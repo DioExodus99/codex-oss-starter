@@ -158,7 +158,9 @@ Exit 1 means at least one revision needs review, even if the final bookmark is c
 
 ### Review a pull request in CI
 
-Use a trusted copy of the reviewer alongside the project. With both commits available locally, this shell step writes a Markdown report to a GitHub Actions job summary. Set `REVIEWER` to the trusted tool directory and `BASE_SHA` and `HEAD_SHA` to the pull request commit IDs. Run from the project checkout.
+The [optional composite action](action.yml) compares the merge base with the proposed commit. Supply full commit IDs as `base` and `head` and check out enough history to find their common ancestor. Use Linux with Bash, Git and Python 3.10+. The [runner](review_action.py) writes a job summary and exposes three counts as step outputs, `new-problems`, `possible-moves` and `cleared`. By default, `fail-on` is `new` and `follow-edits` is `false`. Try `fail-on: never` while evaluating the signal. Run `python -m unittest test_action` for local runner tests. This repository does not enable a workflow by installing the action metadata.
+
+For a shell integration, use a trusted copy of the reviewer alongside the project. With both commits available locally, this shell step writes a Markdown report to a GitHub Actions job summary. Set `REVIEWER` to the trusted tool directory and `BASE_SHA` and `HEAD_SHA` to the pull request commit IDs. Run from the project checkout.
 
 ~~~sh
 python3 -E -s "$REVIEWER/review_git.py" --merge-base "$BASE_SHA" "$HEAD_SHA" \

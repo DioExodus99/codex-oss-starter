@@ -269,6 +269,10 @@ def report_result(result, output_format, fail_on="all"):
         print(f"New problems: {len(result['introduced'])}. "
               f"No longer reported: {result['no_longer_reported']}. "
               f"Possible retargets: {len(result['possible_retargets'])}.")
+    return review_exit_code(result, fail_on)
+
+
+def review_exit_code(result, fail_on):
     return int(bool((fail_on != "never" and result["introduced"]) or
                     (fail_on == "all" and result["possible_retargets"])))
 

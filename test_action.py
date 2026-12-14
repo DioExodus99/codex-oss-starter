@@ -1,0 +1,101 @@
+"""Emulate the runner's files and Git history locally without a GitHub token."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import unittest
+
+import test_git
+
+
+ROOT = Path(__file__).resolve().parent
+
+
+@unittest.skipUnless(shutil.which("git"), "Git required")
+class ActionTests(unittest.TestCase):
+    setUp = test_git.GitReviewTests.setUp
+    run_git = test_git.GitReviewTests.run_git
+    save = test_git.GitReviewTests.save
+    write = test_git.GitReviewTests.write
+
+    def invoke(self, *, policy="new", edits="false", base=None, head="HEAD", shell=False):
+        summary = self.root.parent / "job summary.md"
+        output = self.root.parent / "step outputs"
+        summary.write_text("Previous step\n")
+        output.write_text("")
+        self.summary, self.output = summary, output
+        env = dict(os.environ, GITHUB_STEP_SUMMARY=str(summary), GITHUB_OUTPUT=str(output),
+                   GITHUB_ACTION_PATH=str(ROOT), GITHUB_WORKSPACE=str(self.root),
+                   DOC_REVIEW_BASE=base or self.first, DOC_REVIEW_POLICY=policy, DOC_REVIEW_EDITS=edits,
+                   DOC_REVIEW_HEAD=self.run_git("rev-parse", head).decode().strip())
+        if shell:
+            lines = (ROOT / "action.yml").read_text(encoding="utf-8").splitlines()
+            command, = [line.strip()[5:] for line in lines if line.strip().startswith("run: ")]
+            self.assertEqual(command, 'python3 -E -s -B "$GITHUB_ACTION_PATH/review_action.py"')
+            args = ["bash", "-c", command]
+        else:
+            args = [sys.executable, "-E", "-s", "-B", ROOT / "review_action.py"]
+        return subprocess.run(args, cwd=self.root, env=env, text=True, capture_output=True, timeout=20)
+
+    def test_advisory_move_with_summary(self):
+        self.write("guide.md", "# Setup\nClient\n# Setup\nServer")
+        self.save()
+        result = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.output.read_text(), "new_problems=0\npossible_moves=1\ncleared=0\n")
+        text = self.summary.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("Previous step\n## Documentation review"))
+        self.assertIn("review #setup-1", text)
+        self.assertIn("same section body on line 3", text)
+        self.assertEqual(self.invoke(policy="all").returncode, 1)
+
+    def test_new_problem_and_clearance(self):
+        self.write("index.md", "[new](bad.md)")
+        self.save()
+        result = self.invoke()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(self.output.read_text(), "new_problems=1\npossible_moves=0\ncleared=1\n")
+        self.assertNotIn("bad.md", result.stdout)
+        self.assertIn("bad.md", self.summary.read_text(encoding="utf-8"))
+        self.assertEqual(self.invoke(policy="never").returncode, 0)
+
+    def test_bad_options_and_missing_history(self):
+        for invalid in ({"base": "main"}, {"policy": "warn"}, {"edits": "maybe"}, {"base": "a"*40}):
+            result = self.invoke(policy="never", **invalid) if "policy" not in invalid else self.invoke(**invalid)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(self.output.read_text(), "")
+
+    def test_merge_base_excludes_base_branch_fix(self):
+        self.write("lost.md", "Fixed on base")
+        base = self.save()
+        self.run_git("checkout", "-q", "--detach", self.first)
+        self.write("extra.md", "Other topic")
+        self.save()
+        self.assertEqual(self.invoke(base=base).returncode, 0)
+        self.assertIn("new_problems=0", self.output.read_text())
+        self.assertIn(self.first[:12], self.summary.read_text(encoding="utf-8"))
+
+    def test_opt_in_edits(self):
+        guide = "# Setup\nStart the server.\nCheck the logs now."
+        self.write("guide.md", guide)
+        base = self.save()
+        self.write("guide.md", "# Setup\nClient\n" + guide + "\nOne more line.")
+        self.save()
+        self.assertEqual(self.invoke(base=base, policy="all").returncode, 0)
+        self.assertEqual(self.invoke(base=base, policy="all", edits="true").returncode, 1)
+        self.assertIn("2 unchanged lines", self.summary.read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("bash") and shutil.which("python3"),
+                         "Bash and python3 required for action shell")
+    def test_action_shell_with_unrelated_checkout_module(self):
+        self.write("review_git.py", 'raise Exception("wrong module")')
+        self.write("note.md", "[go](guide.md#setup)")
+        self.save()
+        result = self.invoke(shell=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "new_problems=0 possible_moves=0 cleared=0\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

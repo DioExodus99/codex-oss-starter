@@ -1,0 +1,38 @@
+name: Review Markdown destinations
+description: Compare two local Git revisions for newly broken links and possible section moves
+inputs:
+  base:
+    description: Full base commit ID from the checked out repository
+    required: true
+  head:
+    description: Full proposed commit ID from the checked out repository
+    required: true
+  fail-on:
+    description: Use new for new problems, all for any warning, or never for an advisory review
+    required: false
+    default: 'new'
+  follow-edits:
+    description: Also suggest possible moves supported by unchanged lines
+    required: false
+    default: 'false'
+outputs:
+  new-problems:
+    description: Number of newly reported problems
+    value: ${{ steps.review.outputs.new_problems }}
+  possible-moves:
+    description: Number of links that may now lead to another section
+    value: ${{ steps.review.outputs.possible_moves }}
+  cleared:
+    description: Number of previous problems no longer reported
+    value: ${{ steps.review.outputs.cleared }}
+runs:
+  using: composite
+  steps:
+    - id: review
+      shell: bash
+      env:
+        DOC_REVIEW_BASE: ${{ inputs.base }}
+        DOC_REVIEW_HEAD: ${{ inputs.head }}
+        DOC_REVIEW_POLICY: ${{ inputs.fail-on }}
+        DOC_REVIEW_EDITS: ${{ inputs.follow-edits }}
+      run: python3 -E -s -B "$GITHUB_ACTION_PATH/review_action.py"
