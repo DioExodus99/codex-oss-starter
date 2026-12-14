@@ -22,6 +22,7 @@ class Move(NamedTuple):
     old_line: int
     new_line: int
     stable_anchor: str | None = None
+    matched_lines: int = 0
 
 
 def index(text, *, heading_lines=None):
@@ -47,19 +48,85 @@ def index(text, *, heading_lines=None):
     return anchors, bodies
 
 
-def compare(original, revised):
+def line_index(bodies):
+    """Map each distinctive line to its sole location, retaining duplicate vetoes."""
+    locations = {}
+    lengths = {}
+    for key, headings in bodies.items():
+        if key[0] != "body":
+            continue
+        _, title, body = key
+        lines = [line.strip() for line in body.splitlines() if line.strip()]
+        for heading in headings:
+            lengths[heading] = len(lines)
+            for offset, line in enumerate(lines):
+                if sum(c.isalnum() for c in line) < 12:
+                    continue
+                token = (title, line)
+                locations[token] = None if token in locations else (heading, offset)
+    return locations, lengths
+
+
+def edited_pairs(old, new):
+    """Only accept reciprocal, ordered matches covering at least two thirds on both sides."""
+    left, old_lengths = line_index(old)
+    right, new_lengths = line_index(new)
+    forward, backward = defaultdict(set), defaultdict(set)
+    pairs = defaultdict(list)
+    for token, previous in left.items():
+        current = right.get(token)
+        if not previous or not current:
+            continue
+        before, i = previous
+        after, j = current
+        forward[before].add(after)
+        backward[after].add(before)
+        pairs[before, after].append((i, j))
+    for (before, after), offsets in pairs.items():
+        if len(forward[before]) != 1 or len(backward[after]) != 1:
+            continue
+        count = len(offsets)
+        if count < 2 or count * 3 < 2 * max(old_lengths[before], new_lengths[after]):
+            continue
+        if all(a[1] < b[1] for a, b in zip(offsets, offsets[1:])):
+            yield before, after, count
+
+
+def add_edit_option(parser):
+    parser.add_argument("--follow-edits", action="store_true",
+                        help="also suggest moves supported by distinctive unchanged lines")
+
+
+def compare(original, revised, *, follow_edits=False):
     """Compare indexes. Require one unambiguous match and a surviving old anchor."""
     original_anchors, old = original
     anchors, new = revised
+    claimed = set()
     for key, candidates in old.items():
         matches = new.get(key, ())
         if len(candidates) != 1 or len(matches) != 1:
             continue
         before, after = candidates[0], matches[0]
+        if follow_edits:
+            claimed.add(before)
         if (before.anchor in original_anchors and before.anchor in anchors
                 and before.anchor != after.anchor and after.anchor in anchors):
             stable = key[1] if key[0] == "marker" else None
             yield Move(before.anchor, after.anchor, before.line, after.line, stable)
+
+    if follow_edits:
+        for before, after, count in edited_pairs(old, new):
+            if (before not in claimed and before.anchor in original_anchors
+                    and before.anchor in anchors and before.anchor != after.anchor
+                    and after.anchor in anchors):
+                yield Move(before.anchor, after.anchor, before.line, after.line, matched_lines=count)
+
+
+def move_record(move):
+    record = move._asdict()
+    if not move.matched_lines:
+        del record["matched_lines"]
+    return record
 
 
 def main():
@@ -67,18 +134,21 @@ def main():
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path)
     parser.add_argument("--format", choices=("text", "json"), default="text")
+    add_edit_option(parser)
     args = parser.parse_args()
     try:
         original, revised = [index(p.read_text(encoding="utf-8-sig"))
                              for p in (args.before, args.after)]
     except (OSError, UnicodeError) as exc:
         parser.error(str(exc))
-    moves = list(compare(original, revised))
+    moves = list(compare(original, revised, follow_edits=args.follow_edits))
     if args.format == "json":
-        print(json.dumps({"schema_version": 1, "possible_retargets": [m._asdict() for m in moves]}))
+        print(json.dumps({"schema_version": 1, "possible_retargets": [move_record(m) for m in moves]}))
     else:
         for m in moves:
             evidence = f"anchor #{m.stable_anchor}" if m.stable_anchor else "the same body"
+            if m.matched_lines:
+                evidence = f"a match on {m.matched_lines} unchanged lines"
             print(f"Check #{m.old_anchor} (old line {m.old_line}): "
                   f"{evidence} is now at #{m.new_anchor} (new line {m.new_line}).")
         print(f"Possible section retargets: {len(moves)}.")

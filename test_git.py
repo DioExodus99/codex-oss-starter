@@ -38,6 +38,19 @@ class GitReviewTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(Path(__file__).with_name("review_git.py")),
                                "--repo", str(self.root), *args], text=True, capture_output=True)
 
+    def test_follow_edits_in_git(self):
+        block = "# Setup\nStart the server.\nCheck the local logs."
+        self.write("guide.md", block + "\n# Setup\nClient")
+        previous = self.save()
+        self.write("guide.md", "# Setup\nClient\n" + block + "\nMore information.")
+        head = self.save()
+        self.assertEqual(self.cli(previous, head).returncode, 0)
+        result = self.cli(previous, head, "--follow-edits", "--format", "json")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        warning, = json.loads(result.stdout)["possible_retargets"]
+        self.assertEqual(warning["evidence"]["matched_lines"], 2)
+        self.assertEqual(warning["suggested_anchor"], "setup-1")
+
     def test_explain_git_json_and_summary(self):
         self.write("guide.md", "# Setup\nClient\n# Setup\nServer")
         head = self.save()

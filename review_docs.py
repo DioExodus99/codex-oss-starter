@@ -7,7 +7,7 @@ import sys
 from urllib.parse import unquote, urlsplit
 
 from check_links import IGNORE, scan
-from compare_sections import compare, index
+from compare_sections import add_edit_option, compare, index
 
 
 def collect(root):
@@ -102,11 +102,12 @@ def repaired_links(before, after, old_links, links, moves, candidates):
     return repaired
 
 
-def review(before, after, *, explain=False):
+def review(before, after, *, explain=False, follow_edits=False):
     before, after = before.resolve(), after.resolve()
     old_count, previous, old_links = collect(before)
     new_count, current, links = collect(after)
     introduced, cleared = compare_findings(previous, current)
+    explain = explain or follow_edits
     moves = {}
     evidence = {}
     warnings = []
@@ -117,13 +118,17 @@ def review(before, after, *, explain=False):
             first = load_index(before, document)
             landings = {} if explain else None
             second = load_index(after, document, heading_lines=landings)
-            moves[document] = {m.old_anchor: m for m in compare(first, second)}
+            matches = compare(first, second, follow_edits=follow_edits)
+            moves[document] = {m.old_anchor: m for m in matches}
             if explain:
                 for anchor, move in moves[document].items():
                     evidence[document, anchor] = dict(
                         before_line=move.old_line, landing_line=landings[anchor],
                         matched_line=move.new_line,
                         match="explicit_anchor" if move.stable_anchor else "exact_body")
+                    if move.matched_lines:
+                        evidence[document, anchor].update(match="unchanged_lines",
+                                                          matched_lines=move.matched_lines)
         if fragment in moves[document]:
             candidates.add((source, document))
     repaired = repaired_links(before, after, old_links, links, moves, candidates)
@@ -152,13 +157,14 @@ def main():
     if not args.before.is_dir() or not args.after.is_dir():
         parser.error("expected two project directories")
     try:
-        result = review(args.before, args.after, explain=args.explain)
+        result = review(args.before, args.after, explain=args.explain, follow_edits=args.follow_edits)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     return report_result(result, args.format, args.fail_on)
 
 
 def add_report_options(parser):
+    add_edit_option(parser)
     parser.add_argument("--explain", action="store_true",
                         help="show where each link landed before and after and why a move was suggested")
     parser.add_argument("--format", choices=("text", "json", "markdown"), default="text")
@@ -175,6 +181,8 @@ def finding_line(item):
         if "evidence" in item:
             e = item["evidence"]
             reason = "same explicit anchor" if e["match"] == "explicit_anchor" else "same section body"
+            if e["match"] == "unchanged_lines":
+                reason = f"{e['matched_lines']} unchanged lines in section starting"
             message += (f" [{item['document']} before line {e['before_line']}, "
                         f"now lands on line {e['landing_line']}, {reason} on line {e['matched_line']}]")
         return message

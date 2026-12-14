@@ -76,7 +76,7 @@ def snapshot(repo, revision, root):
             offset = stop + 1
 
 
-def review_commits(repo, base, head="HEAD", *, merge_base=False, explain=False):
+def review_commits(repo, base, head="HEAD", *, merge_base=False, explain=False, follow_edits=False):
     repo = Path(repo).resolve()
     if not repo.is_dir() or not shutil.which("git"):
         raise ValueError("A local Git repository and Git executable are required")
@@ -87,7 +87,8 @@ def review_commits(repo, base, head="HEAD", *, merge_base=False, explain=False):
         before, after = Path(temp) / "before", Path(temp) / "after"
         snapshot(repo, first, before)
         snapshot(repo, last, after)
-        return dict(review(before, after, explain=explain), base_commit=first, head_commit=last)
+        report = review(before, after, explain=explain, follow_edits=follow_edits)
+        return dict(report, base_commit=first, head_commit=last)
 
 
 def main():
@@ -101,7 +102,8 @@ def main():
     args = parser.parse_args()
     try:
         result = review_commits(args.repo, args.base, args.head,
-                                merge_base=args.merge_base, explain=args.explain)
+                                merge_base=args.merge_base, explain=args.explain,
+                                follow_edits=args.follow_edits)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     if args.format == "text":

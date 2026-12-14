@@ -70,7 +70,24 @@ index.md:3: check guide.md#setup (review #setup-1) [guide.md before line 1, now 
 
 Open the old guide at line 1. In the new guide compare lines 1 and 5. The link still opens line 1, but the instructions that used to be there appear at [line 5](examples/after/guide.md#setup-1). Check which instructions the author intended before changing the link.
 
-With `--format json --explain`, each possible move has an `evidence` object. Its one-based heading lines are `before_line` in the old guide and `landing_line` and `matched_line` in the new guide. The `match` value is `exact_body` for a unique matching heading slug and section body or `explicit_anchor` for a unique marker that can travel with edited instructions. This option adds no body excerpts and leaves the findings and exit status unchanged.
+With `--format json --explain`, each possible move has an `evidence` object. Its one-based heading lines are `before_line` in the old guide and `landing_line` and `matched_line` in the new guide. With the default matching rules, the `match` value is `exact_body` for a unique matching heading slug and section body or `explicit_anchor` for a unique marker that can travel with edited instructions. This option adds no body excerpts and leaves the findings and exit status unchanged.
+
+### Follow a section through small edits
+
+What if the author swaps two Setup sections and changes one of the three server instructions? Compare the [original](examples/original/guide.md) and [revised](examples/edited/guide.md) guides. Try both commands from this checkout.
+
+~~~sh
+python review_docs.py examples/original examples/edited
+python review_docs.py examples/original examples/edited --follow-edits --fail-on new
+~~~
+
+The first review finds no move. The second reports two unchanged lines pointing to the section that starts at line 7. This advisory command exits successfully because the destination still exists. See [the source link](examples/edited/index.md) and [the proposed destination](examples/edited/guide.md#setup-1).
+
+Use `--follow-edits` with `review_git.py`, `review_docs.py` or `compare_sections.py`. It keeps exact matches and explicit names first. For other unmarked sections with the same normalized heading, it looks for at least two unchanged lines in order, each containing at least 12 letters or digits. It ignores surrounding whitespace and blank lines. Each matching line must occur only once under that heading in each version. The matched lines must cover at least two thirds of the nonblank lines in both sections. Conflicting unique matches across sections cancel a suggestion.
+
+This option includes explanations for folder and Git reviews. For a partial match JSON uses `evidence.match` equal to `unchanged_lines` and `evidence.matched_lines` for the count. The single-file comparison includes `matched_lines` directly on each partial match.
+
+**Check the proposed destination before editing.** A pair of instructions copied together can point to the wrong topic. Full rewrites and heavily repeated boilerplate may give no signal at all. For pull requests start with `--fail-on new` to keep possible moves advisory. The single-file comparison always exits 1 when it finds a move.
 
 ### Review a pull request in CI
 
@@ -154,7 +171,7 @@ Suppose a guide has two headings called “Setup”, one for a server and one fo
 python compare_sections.py before.md after.md
 ~~~
 
-The comparison reports a possible move when a unique section body with the same normalized heading reappears at a new anchor and the old anchor still exists. It suggests an anchor to review without rewriting files. Without a marker it skips empty, ambiguous and edited bodies. It cannot tell which links people saved. Prefer distinct headings such as “Server setup” and “Client setup”.
+The comparison reports a possible move when a unique section body with the same normalized heading reappears at a new anchor and the old anchor still exists. It suggests an anchor to review without rewriting files. By default it skips empty, ambiguous and edited bodies without a marker. See [how to follow small edits](#follow-a-section-through-small-edits). It cannot tell which links people saved. Prefer distinct headings such as “Server setup” and “Client setup”.
 
 If the same title is unavoidable, give each section a unique name on its first nonblank body line in **both** versions. Keep the name with its instructions when moving or editing them.
 
