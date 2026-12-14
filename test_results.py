@@ -27,6 +27,19 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(record["scores"], dict(comparisons=4**7, introduced=35840,
                                                     cleared=30720, possible_retargets=6144))
 
+    def test_staged_controls_after_bookmark_changes(self):
+        first, second = (read("staged-six-" + fmt) for fmt in ("sha1", "sha256"))
+        self.assertEqual(first.pop("object_format"), "sha1")
+        self.assertEqual(second.pop("object_format"), "sha256")
+        self.assertEqual(first, second)
+        self.assertEqual(first["width"], 6)
+        self.assertEqual(first["scores"], dict(comparisons=4**6, introduced=7168,
+                                               cleared=6912, possible_retargets=1536))
+        self.assertEqual(first["sha256"]["staged_parity.py"],
+                         sha256((DATA / "staged_parity.py").read_bytes()).hexdigest())
+        for name in ("review_docs.py", "check_links.py", "compare_sections.py"):
+            self.assertEqual(first["sha256"][name], read("bookmark-results")["sha256"][name])
+
     def test_saved_bookmarks_include_invisible_changes(self):
         data = read("bookmark-results")
         self.assertEqual(data["sha256"]["bookmark_test.py"],

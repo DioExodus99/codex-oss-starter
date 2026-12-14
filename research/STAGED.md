@@ -22,6 +22,12 @@ The [tested revision](https://github.com/DioExodus99/codex-oss-starter/tree/311b
 
 These are the same 16,384 states repeated under two object formats. Counts of findings are summed across states. The reviewer left the index unchanged in every comparison. Both paths use the same link and section logic, so agreement cannot establish that each warning is correct. The grid uses ordinary resolved indexes with regular files. Separate [unit tests](../test_staged.py) exercise special cases.
 
+## Check after the bookmark changes
+
+We repeated the comparison with [the revision used by the example workflow](https://github.com/DioExodus99/codex-oss-starter/tree/7937c4a24a85e3027fb9fd2dee1a0eb00fd9ef9f). This time we varied the first six paths, keeping the seventh at its base state. That gives 4,096 pairs per run. The [SHA-1 run on Python 3.12](staged-six-sha1.json) and [SHA-256 run on Python 3.13](staged-six-sha256.json) both finished without differences. Each counted 7,168 new findings, 6,912 cleared findings and 1,536 possible moves.
+
+This smaller run checks default staged input with explanations and edited-section matching enabled. It did not pass a bookmark list. See [the bookmark tests](../test_bookmarks.py) for staged and committed reviews with a fixed list. These combinations overlap with the earlier grid, so they are not additional unique scenarios.
+
 ## Repeat locally
 
 Run in Bash from a clone with the tested revision. Leave Python assertions enabled. Use a Git version with SHA-256 repository support for the second run. The generator writes objects only in a temporary repository and deletes it on completion.
@@ -41,5 +47,7 @@ do
   diff "research/staged-$format.json" "$work/$format.json"
 done
 ~~~
+
+For the six-path run, replace the revision with `7937c4a24a85e3027fb9fd2dee1a0eb00fd9ef9f`, use `--width 6` and compare with `research/staged-six-$format.json`. Use Python 3.12 for SHA-1 and Python 3.13 for SHA-256 to match the recorded setup.
 
 For a short check on your current copy, use `python3 research/staged_parity.py --width 3`. This varies only the first three paths, for 64 comparisons.
