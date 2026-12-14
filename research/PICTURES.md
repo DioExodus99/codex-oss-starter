@@ -27,7 +27,7 @@ The missing files were deliberately simulated. The result makes no claim about m
 
 ## Reproduce
 
-[The script](picture_test.py) runs offline. Omit `--readme` for the synthetic cases alone. For the paired run, obtain the exact linked README separately and set the shell variable `README_FILE` to its local path. The script checks the input digest before extracting the picture blocks.
+[The script](picture_test.py) runs offline. Omit `--readme` for the synthetic cases alone. For the paired run, obtain the exact linked README separately and set the shell variable `README_FILE` to its local path. The script checks the input digest before extracting the picture blocks. Each result includes a digest of the checker, so both comparisons below use the original checker revisions.
 
 ~~~sh
 tmp=$(mktemp -d)
@@ -35,7 +35,8 @@ mkdir "$tmp/research"
 cp research/picture_test.py "$tmp/research/"
 git show f9e571ccaeb856d17f264514891faa81d3f917f5:check_links.py > "$tmp/check_links.py"
 python "$tmp/research/picture_test.py" --readme "$README_FILE" > "$tmp/before.json"
-python research/picture_test.py --readme "$README_FILE" > "$tmp/after.json"
+git show fefe8a7f21ff347076d35dea3f2d32720dfe7c43:check_links.py > "$tmp/check_links.py"
+python "$tmp/research/picture_test.py" --readme "$README_FILE" > "$tmp/after.json"
 diff research/picture-before.json "$tmp/before.json"
 diff research/picture-after.json "$tmp/after.json"
 ~~~
@@ -58,6 +59,8 @@ The [earlier README comparison](READMES.md) collected paths from rendered HTML u
 To repeat, follow the [README input preparation](READMES.md#reproduce) and run the following from the project root in the same shell with Python 3.13, markdown-it-py 3.0.0 and Pandoc 3.1.11.1.
 
 ~~~sh
-python3 research/picture_replay.py "$work/docs" > "$work/picture-replay.json"
+cp research/*.py research/readmes.json "$work/research/"
+git show fefe8a7f21ff347076d35dea3f2d32720dfe7c43:check_links.py > "$work/check_links.py"
+python3 "$work/research/picture_replay.py" "$work/docs" > "$work/picture-replay.json"
 diff research/picture-replay.json "$work/picture-replay.json"
 ~~~

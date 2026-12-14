@@ -19,4 +19,16 @@ Run `python -m unittest test_results -v` to check the saved counts offline. For 
 
 These checks establish internal consistency only. To reproduce a measurement, follow the commands in its study and compare the generated report to the historical file. Run the smallest example first and use a temporary directory. The experiments with third-party renderers have dependencies separate from the link checker.
 
+## Compare a change with archived measurements
+
+Run one [offline replay](research/recheck.py) with your current source. Python 3.10+ and Git are enough for the history example.
+
+~~~sh
+python research/recheck.py history
+~~~
+
+For a bookmark or section change, try `python research/recheck.py bookmarks headings`. Use `--help` to see the remaining studies. The larger folder and repair experiments create hundreds of thousands of temporary document pairs and can take several minutes. Only run the studies you need. Each study runs once per invocation.
+
+The command prints a difference when scores change. Exit 0 means the selected results matched, 1 means at least one differed, and 2 means an experiment or input failed. Application file digests may differ. The comparison retains recorded experiment generator digests, examples, false alarms and misses. Matching historical scores includes reproducing [known mistakes](research/EDITED.md#a-counterexample-matters-more-than-an-average). A difference may be an improvement. Explain the change before treating it as a regression. To reproduce the historical application itself, follow the [frozen revision instructions](research/REPLAY.md).
+
 When submitting new evidence, include the source revision, input design, run command, observed failures and any known limits. Keep existing results so that reviewers can compare improvements and regressions. Avoid adding private source documents or download caches.

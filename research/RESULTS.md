@@ -2,7 +2,7 @@
 
 A maintainer swaps two sections titled **Setup**. Both original URLs open. Both still land on a heading called Setup. A reader who saved the server instructions now sees the client instructions.
 
-See [which results were rerun on the frozen code](REPLAY.md). Run `python demo.py` from the repository root to reproduce that change, follow the warning and verify a repair. The example uses disposable files. Run `python -m unittest test_results -v` to check the saved research totals offline.
+See [which results were rerun on the frozen code](REPLAY.md). Run `python demo.py` from the repository root to reproduce that change, follow the warning and verify a repair. The example uses disposable files. Run `python -m unittest test_results -v` to check the saved research totals offline. To run a fresh comparison against the saved results, use [the contributor replay commands](../CONTRIBUTING.md#compare-a-change-with-archived-measurements).
 
 ## What helps a maintainer?
 
