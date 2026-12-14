@@ -16,6 +16,8 @@ See [which results were rerun on the frozen code](REPLAY.md). Run `python demo.p
 
 ## What did we observe outside this repository?
 
+[Replaying three merged README repairs](PULL_REQUESTS.md) cleared five missing fragments. Reversing the repairs brought the warnings back. This tests a known change in each document, complementing the extraction comparison below.
+
 [The frozen checker](https://github.com/DioExodus99/codex-oss-starter/tree/74b062b901ac2979c3193ac39245bd25e9c123f3) matched two reference renderers on [22 public project READMEs](READMES.md). Of those, 15 contained local paths. The starting version found 68 of 79 occurrences. The revised version found all 79, including links inside HTML, an indented list and a wrapped label. The test checked extraction. It did not establish whether those targets exist.
 
 Earlier, [three READMEs from the same author](README.md) had matched even before these improvements. The wider collection exposed differences that the earlier sample missed. Neither collection represents all projects.

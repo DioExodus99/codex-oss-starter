@@ -23,6 +23,23 @@ class EvidenceTests(unittest.TestCase):
             for row in rows.values():
                 self.assertEqual(sum(row.values()), 131072)
 
+    def test_pull_request_fixtures(self):
+        sources = read("pr-snapshots")
+        rows = read("pr-results")
+        self.assertEqual([(s["repo"], s["pr"]) for s in sources],
+                         [(r["repo"], r["pr"]) for r in rows])
+        self.assertEqual(len(rows), 3)
+        for row in rows:
+            self.assertGreater(row["repair"]["cleared"], 0)
+            self.assertEqual(row["repair"]["cleared"], len(row["reversal"]["new_missing_anchors"]))
+            self.assertEqual(row["reversal"]["cleared"], 0)
+            self.assertEqual(row["unchanged"]["cleared"], 0)
+            for direction in ("repair", "unchanged", "reversal"):
+                self.assertEqual(row[direction]["other_new"], 0)
+                self.assertEqual(row[direction]["moved"], 0)
+                if direction != "reversal":
+                    self.assertEqual(row[direction]["new_missing_anchors"], [])
+
     def test_external_documents(self):
         report = read("readme-results")
         self.assertEqual(report["manifest"], sha256((DATA / "readmes.json").read_bytes()).hexdigest())

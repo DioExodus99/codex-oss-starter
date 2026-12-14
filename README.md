@@ -54,6 +54,12 @@ The JSON includes both resolved commit IDs, new problems, possible section moves
 
 The reviewer uses temporary directories. It reads committed Markdown and creates empty placeholders for other tracked files. It skips symlinks and submodules and does not download missing history. Both revisions need at least one scanned Markdown file. Large trees need temporary space for both file inventories. Use [the folder comparison](#review-a-documentation-change) for uncommitted edits.
 
+### What happened on real changes?
+
+[Three merged README fixes](research/PULL_REQUESTS.md) cleared five warnings in our local replay. Reversing them brought all five warnings back. We tested individual files from public pull requests. The test does not establish adoption by those projects.
+
+If you try it on your own change, [report a result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md). A missed link or an annoying warning is especially useful. Please use public or invented examples and omit private paths and credentials.
+
 ## Use in an automated check
 
 ~~~sh

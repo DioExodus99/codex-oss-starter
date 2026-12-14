@@ -1,0 +1,76 @@
+[
+  {
+    "repo": "agenda/agenda",
+    "pr": 1843,
+    "repair": {
+      "new_missing_anchors": [],
+      "other_new": 0,
+      "moved": 0,
+      "cleared": 1
+    },
+    "reversal": {
+      "new_missing_anchors": [
+        1957
+      ],
+      "other_new": 0,
+      "moved": 0,
+      "cleared": 0
+    },
+    "unchanged": {
+      "new_missing_anchors": [],
+      "other_new": 0,
+      "moved": 0,
+      "cleared": 0
+    }
+  },
+  {
+    "repo": "NomicFoundation/hardhat",
+    "pr": 8912,
+    "repair": {
+      "new_missing_anchors": [],
+      "other_new": 0,
+      "moved": 0,
+      "cleared": 1
+    },
+    "reversal": {
+      "new_missing_anchors": [
+        258
+      ],
+      "other_new": 0,
+      "moved": 0,
+      "cleared": 0
+    },
+    "unchanged": {
+      "new_missing_anchors": [],
+      "other_new": 0,
+      "moved": 0,
+      "cleared": 0
+    }
+  },
+  {
+    "repo": "douglasjunior/gluon",
+    "pr": 6,
+    "repair": {
+      "new_missing_anchors": [],
+      "other_new": 0,
+      "moved": 0,
+      "cleared": 3
+    },
+    "reversal": {
+      "new_missing_anchors": [
+        25,
+        28,
+        120
+      ],
+      "other_new": 0,
+      "moved": 0,
+      "cleared": 0
+    },
+    "unchanged": {
+      "new_missing_anchors": [],
+      "other_new": 0,
+      "moved": 0,
+      "cleared": 0
+    }
+  }
+]
