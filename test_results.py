@@ -16,6 +16,19 @@ def read(name):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_saved_bookmarks_include_invisible_changes(self):
+        data = read("bookmark-results")
+        self.assertEqual(data["sha256"]["bookmark_test.py"],
+                         sha256((DATA / "bookmark_test.py").read_bytes()).hexdigest())
+        self.assertEqual(data["size"], 6)
+        orders = factorial(data["size"])
+        self.assertEqual(set(data["scores"]), {"exact", "marker", "identical", "rewrite", "permanent"})
+        for case, row in data["scores"].items():
+            stale = 0 if case == "permanent" else 5 * orders
+            matched = stale if case in ("exact", "marker") else 0
+            self.assertEqual(row, dict(orders=orders, saved=6 * orders, stale=stale,
+                                       matched=matched, missed=stale - matched, extra=0))
+
     def test_unchanged_page_index_counts(self):
         reference = {}
         for variant in ("before", "after"):

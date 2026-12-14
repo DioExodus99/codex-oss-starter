@@ -13,9 +13,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Check new problems and show possible section moves
-        uses: DioExodus99/codex-oss-starter@2943055222838f28bfb5bf6f1420323b601d657f
+        uses: DioExodus99/codex-oss-starter@7937c4a24a85e3027fb9fd2dee1a0eb00fd9ef9f
         with:
           base: ${{ github.event.pull_request.base.sha }}
           head: ${{ github.event.pull_request.head.sha }}
           fail-on: 'new'
           follow-edits: 'false'
+          # Optional saved addresses from support emails or release notes.
+          # Only list anchors that exist at the merge base.
+          # bookmarks: |
+          #   guide.md#setup
+          #   guide.md#setup-1
