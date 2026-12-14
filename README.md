@@ -278,18 +278,16 @@ This optional check looks at explicit markers referenced in both versions. You c
 
 ### Review a pull request in CI
 
-To try this in a project, copy [review-workflow.yml](examples/review-workflow.yml) to `.github/workflows/review-docs.yml` there. The example pins both actions to commit IDs, requests read-only access and checks out full history. No separate token is needed. The review runs offline once Actions has fetched the tools and repository.
+Choose one example and copy it to `.github/workflows/review-docs.yml` in the project you want to check. Both request read-only access, check out full history and pin the actions to specific commits. No separate token is needed. The reviewer runs offline once Actions has fetched the tools and repository.
+
+| Example | When to use it |
+| --- | --- |
+| [Review with hints](examples/review-with-hints.yml) | You want to see misplaced markers and suggestions for identical files that moved. [Inspect the pinned runner](https://github.com/DioExodus99/codex-oss-starter/tree/bb95b61fdf7549e7f4a67269771c70b474c7c3eb). |
+| [Original review](examples/review-workflow.yml) | You want the earlier pinned behavior. The two new inputs are unavailable in this version. |
 
 The [optional composite action](action.yml) compares the merge base with the proposed commit. Supply full commit IDs as `base` and `head` and check out enough history to find their common ancestor. Use Linux with Bash, Git and Python 3.10+. The [runner](review_action.py) writes a job summary and exposes three counts as step outputs, `new-problems`, `possible-moves` and `cleared`. By default, `fail-on` is `new` and `follow-edits` is `false`. Try `fail-on: never` while evaluating the signal. Run `python -m unittest test_action` for local runner tests.
 
-The example workflow keeps its original action pin. To use the newer checks, pin a reviewed commit containing both inputs, then add these lines under the action's `with` key. Both default to `'false'`.
-
-~~~yaml
-check-markers: 'true'
-find-renames: 'true'
-~~~
-
-A [marker conflict](#check-for-misplaced-markers-before-merging) counts as a possible move. Check whether the marker belongs with the original instructions before changing any links. A [rename hint](#where-did-the-file-go) still counts as a new problem until the missing link is fixed. Both appear in the job summary. Only counts go to the step log.
+The hints example turns on `check-markers` and `find-renames`. Both default to `'false'` in the current action. A [marker conflict](#check-for-misplaced-markers-before-merging) counts as a possible move. Check whether the marker belongs with the original instructions before changing any links. A [rename hint](#where-did-the-file-go) still counts as a new problem until the missing link is fixed. Both appear in the job summary. Only counts go to the step log.
 
 For a local preview, run this from your project with the same base and proposed revisions. The local reviewer normally exits with 1 for either kind of warning, so use `--fail-on new` to match the action default.
 

@@ -18,6 +18,7 @@ class ActionTests(unittest.TestCase):
     run_git = test_git.GitReviewTests.run_git
     save = test_git.GitReviewTests.save
     write = test_git.GitReviewTests.write
+    cli = test_git.GitReviewTests.cli
 
     def invoke(self, *, policy="new", edits="false", base=None, head="HEAD", shell=False,
                bookmarks="", markers="false", renames="false"):
@@ -131,6 +132,43 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(self.invoke(base=base).returncode, 0)
         self.assertIn("new_problems=0", self.output.read_text())
         self.assertIn(self.first[:12], self.summary.read_text(encoding="utf-8"))
+
+    def test_review_step_contract(self):
+        example = ROOT / "examples" / "review-with-hints.yml"
+        lines = [s.strip() for s in example.read_text(encoding="utf-8").splitlines()
+                 if s.strip() and not s.strip().startswith("#")]
+        refs = [line.split("@") for line in lines if "uses:" in line]
+        self.assertEqual([item[0] for item in refs], ["- uses: actions/checkout",
+                                                     "uses: DioExodus99/codex-oss-starter"])
+        for _, revision in refs:
+            self.assertRegex(revision.split()[0], r"^[0-9a-f]{40}$")
+        self.assertIn(refs[1][1], (ROOT / "README.md").read_text(encoding="utf-8"))
+        for line in ("'on': pull_request", "contents: read", "fetch-depth: 0",
+                     "persist-credentials: false", "fail-on: 'new'", "check-markers: 'true'",
+                     "find-renames: 'true'", "base: ${{ github.event.pull_request.base.sha }}",
+                     "head: ${{ github.event.pull_request.head.sha }}"):
+            self.assertIn(line, lines)
+
+    @unittest.skipUnless(all(shutil.which(cmd) for cmd in ("git", "bash", "python3")),
+                         "Git, Bash and Python required")
+    def test_mixed_review_matches_the_preview(self):
+        for version in ("markers-before", "markers-after"):
+            text = (ROOT / "examples" / version / "index.md").read_text(encoding="utf-8")
+            self.write("marker.md", text)
+            if version == "markers-before":
+                base = self.save()
+            else:
+                self.run_git("mv", "guide.md", "new guide.md")
+                head = self.save()
+        result = self.invoke(shell=True, base=base, markers="true", renames="true")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(result.stdout, "new_problems=1 possible_moves=1 cleared=0\n")
+        expected = self.cli("--merge-base", base, head, "--format", "markdown", "--explain",
+                            "--fail-on", "new", "--check-markers", "--find-renames")
+        self.assertEqual(expected.returncode, 1, expected.stderr)
+        self.assertIn("review new%20guide.md#setup", expected.stdout)
+        self.assertIn("marker conflict", expected.stdout)
+        self.assertEqual(self.summary.read_text(encoding="utf-8"), "Previous step\n" + expected.stdout)
 
     def test_optional_workflow_inputs(self):
         action = (ROOT / "action.yml").read_text(encoding="utf-8")

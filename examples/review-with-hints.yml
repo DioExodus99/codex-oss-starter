@@ -1,0 +1,27 @@
+name: Review Markdown links and bookmarks
+'on': pull_request
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Report marker conflicts and exact file moves
+        id: docs
+        uses: DioExodus99/codex-oss-starter@bb95b61fdf7549e7f4a67269771c70b474c7c3eb
+        with:
+          base: ${{ github.event.pull_request.base.sha }}
+          head: ${{ github.event.pull_request.head.sha }}
+          fail-on: 'new'
+          check-markers: 'true'
+          find-renames: 'true'
+          # Optional. Use public addresses that work at the merge base.
+          # bookmarks: |
+          #   guide.md#server
