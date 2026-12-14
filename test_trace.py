@@ -155,6 +155,90 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertEqual(result.stdout, "")
 
+    def test_repeated_blobs_are_read_and_indexed_once(self):
+        import trace_section
+        from unittest.mock import patch
+        from research.history_replay import fixture
+        repo = self.root.parent / "bounded.git"
+        ids = fixture(repo, 100)
+        calls = []
+        run = subprocess.run
+
+        def capture(args, **kwargs):
+            calls.append(args[4])
+            return run(args, **kwargs)
+
+        with patch.object(subprocess, "run", capture), patch.object(
+                trace_section, "index", wraps=trace_section.index) as index:
+            report = trace(repo, "guide.md", "setup", ids[0], ids[-1], limit=100)
+        self.assertEqual(len(report["events"]), 51)
+        self.assertEqual(len(calls), 6)
+        self.assertEqual(calls.count("diff-tree"), 1)
+        self.assertEqual(calls.count("cat-file"), 1)
+        self.assertEqual(index.call_count, 3)
+        self.assertIsNot(report["events"][0], report["events"][-1])
+
+    def test_multiple_batches_and_unrelated_change(self):
+        revisions = [self.first]
+        for n in range(33):
+            revisions.append(self.change(f"# Setup\nServer {n}"))
+        self.write("other.md", "No change to the guide")
+        self.save()
+        revisions.append(self.change("# Setup\nServer\n# Setup\nClient"))
+        data = trace(self.root, "guide.md", "setup", self.first)
+        self.assertEqual([item["commit"] for item in data["events"]], revisions)
+        self.assertEqual([item["status"] for item in data["events"]],
+                         ["same"] + ["unverified"] * 33 + ["same"])
+
+    def test_file_replaced_by_directory_and_restored(self):
+        guide = self.root / "guide.md"
+        guide.unlink()
+        guide.mkdir()
+        self.write("guide.md/guide.md", "# Setup\nClient")
+        deleted = self.save()
+        self.write("guide.md/second.md", "# Setup\nServer")
+        self.save()
+        shutil.rmtree(guide)
+        restored = self.change("# Setup\nClient\n# Setup\nServer")
+        data = trace(self.root, "guide.md", "setup", self.first)
+        self.assertEqual([(e["commit"], e["status"]) for e in data["events"]],
+                         [(self.first, "same"), (deleted, "unavailable"), (restored, "moved")])
+
+    def test_pathspec_environment_does_not_change_literal_meaning(self):
+        import os
+        from unittest.mock import patch
+        self.write("manual [A].md", "# Setup\nServer")
+        self.write("manual A.md", "# Setup\nOther")
+        base = self.save()
+        self.write("manual [A].md", "# Setup\nClient\n# Setup\nServer")
+        head = self.save()
+        for name in ("GIT_LITERAL_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_GLOB_PATHSPECS",
+                     "GIT_ICASE_PATHSPECS"):
+            with self.subTest(name=name), patch.dict(os.environ, {name: "1"}):
+                data = trace(self.root, "manual [A].md", "setup", base)
+                self.assertEqual(data["first_change"], head)
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX filename")
+    def test_filename_with_tab_newline_and_pathspec_characters(self):
+        path = "tabs\tand\n[#]*.md"
+        self.write(path, "# Setup\nServer")
+        base = self.save()
+        self.write(path, "# Setup\nClient\n# Setup\nServer")
+        head = self.save()
+        data = trace(self.root, path, "setup", base)
+        self.assertEqual(data["document"], path)
+        self.assertEqual(data["first_change"], head)
+
+    def test_mode_changes_do_not_create_events(self):
+        oid = self.run_git("rev-parse", "HEAD:guide.md").decode().strip()
+        for mode in ("100755", "100644"):
+            self.run_git("update-index", "--cacheinfo", mode, oid, "guide.md")
+            self.run_git("commit", "-qm", "Permissions")
+        data = trace(self.root, "guide.md", "setup", self.first)
+        self.assertEqual(data["commits_checked"], 3)
+        self.assertIsNone(data["first_change"])
+        self.assertEqual(len(data["events"]), 1)
+
     def test_fixed_head_excludes_later_commits(self):
         self.change("# Setup\nEdited")
         result = self.cli("guide.md", "setup", self.first, self.first, "--format", "json")

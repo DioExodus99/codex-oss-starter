@@ -93,6 +93,20 @@ class GitReviewTests(unittest.TestCase):
         self.assertEqual(self.run_git("show", ":index.md"), b"staged")
         self.assertEqual((self.root / "index.md").read_text(), "unstaged")
 
+    def test_batch_reader_requires_complete_matching_objects(self):
+        from unittest.mock import patch
+        from review_git import read_blobs
+        oid = b"a" * 40
+        valid = oid + b" blob 3\na\nb\n"
+        for reply in (b"", oid + b" missing\n", valid[:-1], valid + b"unexpected",
+                      valid.replace(b"blob", b"tree"), valid.replace(b"3", b"-1"),
+                      valid.replace(oid, b"b"*40)):
+            with self.subTest(reply=reply), patch("review_git.git", return_value=reply):
+                with self.assertRaises(ValueError):
+                    list(read_blobs(self.root, [oid]))
+        with patch("review_git.git", return_value=valid):
+            self.assertEqual(list(read_blobs(self.root, [oid])), [b"a\nb"])
+
     def test_assets_and_multiple_batches(self):
         (self.root / "my asset.png").write_bytes(b"\xff\0")
         for i in range(35):

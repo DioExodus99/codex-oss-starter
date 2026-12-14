@@ -163,6 +163,8 @@ A working bookmark can change destinations on Monday and return to its original 
 python trace_section.py --repo ../my-project docs/guide.md setup HEAD~10 HEAD
 ~~~
 
+For a longer investigation, try `python trace_section.py --repo ../my-project "docs/Quick Start.md" setup HEAD~999 HEAD --limit 1000 --format json` if the branch has 1,000 first-parent commits. The tracer compares adjacent revisions in a single Git request and reads each distinct Markdown version once, in batches of up to 32. Returning to a previous version still produces an event. File permissions alone do not change the trace. Use the exact path from the repository root, even when running from a subfolder.
+
 For a self-contained demonstration, run `python research/history_replay.py`. See [the 1,000-commit replay](research/HISTORY.md).
 
 Use a repository-relative Markdown path and a generated heading fragment. You can also pass a quoted fragment such as `'#setup'`. The original section needs a unique body under its normalized heading or a unique [explicit marker](#find-valid-links-that-lead-to-the-wrong-section). For each version the tool compares against that original identity. It never adopts the contents of a different landing as its new baseline.

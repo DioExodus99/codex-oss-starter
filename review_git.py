@@ -15,7 +15,9 @@ def git(repo, *args, data=None):
     # Never fetch missing objects, run a pager or use a replacement ref.
     env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_NO_LAZY_FETCH="1",
                GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1")
-    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS",
+                "GIT_ICASE_PATHSPECS"):
         env.pop(key, None)
     p = subprocess.run(["git", "--no-pager", "-C", str(repo), *args],
                        input=data, capture_output=True, env=env)
@@ -90,21 +92,29 @@ def snapshot(repo, entries, root):
             blobs.append((oid, target))
 
     # Only read Markdown bytes. No checkouts, filters, hooks or project code.
-    for start in range(0, len(blobs), 32):
-        batch = blobs[start:start+32]
-        data = git(repo, "cat-file", "--batch", data=b"".join(oid + b"\n" for oid, _ in batch))
+    for (_, target), content in zip(blobs, read_blobs(repo, [oid for oid, _ in blobs]), strict=True):
+        target.write_bytes(content)
+
+
+def read_blobs(repo, oids):
+    """Read ordered raw object IDs in bounded batches, with no checkout filters."""
+    for start in range(0, len(oids), 32):
+        batch = oids[start:start+32]
+        data = git(repo, "cat-file", "--batch", data=b"".join(oid + b"\n" for oid in batch))
         offset = 0
-        for oid, target in batch:
+        for oid in batch:
             end = data.index(b"\n", offset)
             fields = data[offset:end].split()
-            if len(fields) != 3 or fields[:2] != [oid, b"blob"]:
+            if len(fields) != 3 or fields[:2] != [oid, b"blob"] or not fields[2].isdigit():
                 raise ValueError("Missing Markdown content in local Git history")
             offset = end + 1
             stop = offset + int(fields[2])
             if data[stop:stop+1] != b"\n":
                 raise ValueError("Incomplete Git object")
-            target.write_bytes(data[offset:stop])
+            yield data[offset:stop]
             offset = stop + 1
+        if offset != len(data):
+            raise ValueError("Unexpected Git batch output")
 
 
 def review_commits(repo, base, head=None, *, merge_base=False, explain=False,

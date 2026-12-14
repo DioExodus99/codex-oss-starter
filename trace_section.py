@@ -6,7 +6,7 @@ import sys
 from urllib.parse import unquote
 
 from compare_sections import index
-from review_git import commit, git, relative_path
+from review_git import commit, git, read_blobs, relative_path
 
 
 def history(repo, start, end, limit):
@@ -30,7 +30,47 @@ def markdown_blob(repo, revision, document):
     mode, kind, oid = meta.split()
     if name != document.encode("utf-8") or kind != b"blob" or mode not in (b"100644", b"100755"):
         return None
-    return oid.decode("ascii")
+    return oid
+
+
+def changed_blobs(repo, revisions, document):
+    """Read one base entry and compare explicit first-parent pairs in one Git process."""
+    first = markdown_blob(repo, revisions[0], document)
+    if not first:
+        raise ValueError("Base must contain a tracked regular Markdown file")
+    changes = [(revisions[0], first)]
+    if len(revisions) == 1:
+        return changes
+    pairs = "".join(f"{new} {old}\n" for old, new in zip(revisions, revisions[1:]))
+    data = git(repo, "diff-tree", "--stdin", "--raw", "-r", "-z", "--no-abbrev",
+               "--no-abbrev-commit", "--no-renames", "--no-ext-diff", "--no-textconv",
+               "--no-relative", "--ignore-submodules=none", "--", ":(top,literal)" + document,
+               data=pairs.encode("ascii"))
+    fields = iter(data.split(b"\0"))
+    positions = {oid.encode("ascii"): i for i, oid in enumerate(revisions)}
+    position = 0
+    target = document.encode("utf-8")
+    for field in fields:
+        if not field:
+            if next(fields, None) is not None:
+                raise ValueError("Unexpected empty Git record")
+            return changes
+        if not field.startswith(b":"):
+            if positions.get(field, -1) <= position:
+                raise ValueError("Unexpected Git history order")
+            position = positions[field]
+            continue
+        name = next(fields, None)
+        if not position or not name:
+            raise ValueError("Incomplete Git history record")
+        # A directory can temporarily replace the file. Ignore its descendants.
+        if name != target:
+            continue
+        _, mode, _, oid, _ = field.split()
+        current = oid if mode in (b"100644", b"100755") else None
+        if current != changes[-1][1]:
+            changes.append((revisions[position], current))
+    raise ValueError("Unterminated Git history record")
 
 
 def initial_identity(bodies, anchor, lines):
@@ -65,24 +105,16 @@ def trace(repo, document, fragment, base, head="HEAD", *, limit=100):
     repo = Path(repo).resolve()
     first, last = commit(repo, base), commit(repo, head)
     revisions = history(repo, first, last, limit)
-    events = []
-    previous = None
-    for revision in revisions:
-        oid = markdown_blob(repo, revision, document)
-        if revision == first and not oid:
-            raise ValueError("Base must contain a tracked regular Markdown file")
-        if oid == previous:
-            continue
-        previous = oid
-        if oid is None:
-            events.append(dict(commit=revision, status="unavailable"))
-            continue
-        text = git(repo, "cat-file", "blob", oid).decode("utf-8-sig")
+    changes = changed_blobs(repo, revisions, document)
+    unique = list(dict.fromkeys(oid for _, oid in changes if oid is not None))
+    observations = {None: dict(status="unavailable")}
+    for oid, raw in zip(unique, read_blobs(repo, unique), strict=True):
         lines = {}
-        _, bodies = index(text, heading_lines=lines)
-        if revision == first:
+        _, bodies = index(raw.decode("utf-8-sig"), heading_lines=lines)
+        if oid == unique[0]:
             key = initial_identity(bodies, anchor, lines)
-        events.append(dict(commit=revision, **observe(key, anchor, lines, bodies)))
+        observations[oid] = observe(key, anchor, lines, bodies)
+    events = [dict(commit=revision, **observations[oid]) for revision, oid in changes]
     first_change = next((e["commit"] for e in events if e["status"] != "same"), None)
     return dict(schema_version=1, document=document, anchor=anchor,
                 base_commit=first, head_commit=last, commits_checked=len(revisions),
