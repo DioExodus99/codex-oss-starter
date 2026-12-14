@@ -183,12 +183,13 @@ For a longer investigation, try `python trace_section.py --repo ../my-project "d
 
 For a self-contained demonstration, run `python research/history_replay.py`. See [the 1,000-commit replay](research/HISTORY.md).
 
-Use a repository-relative Markdown path and a generated heading fragment. You can also pass a quoted fragment such as `'#setup'`. The original section needs a unique body under its normalized heading or a unique [explicit marker](#find-valid-links-that-lead-to-the-wrong-section). For each version the tool compares against that original identity. It never adopts the contents of a different landing as its new baseline.
+Use a repository-relative Markdown path and a generated heading fragment or a supported explicit marker. You can also pass a quoted fragment such as `'#setup'`. The original section needs a unique body under its normalized heading or a unique [explicit marker](#find-valid-links-that-lead-to-the-wrong-section). For each version the tool compares against that original identity. It never adopts the contents of a different landing as its new baseline.
 
 | Status | What to review |
 | --- | --- |
 | `same` | The bookmarked heading still matches the original evidence. |
 | `moved` | The bookmark lands on another heading. Check the suggested anchor and line. |
+| `conflict` | A permanent marker still works, but the original instructions appear in a different section. Review both locations. |
 | `unresolved` | The original heading address is absent or ambiguous, but the section was located. |
 | `unverified` | The original evidence is missing or ambiguous. Editing the body alone can do this. |
 | `unavailable` | The path no longer holds a tracked regular file. Check for a rename or removal. |
@@ -196,6 +197,18 @@ Use a repository-relative Markdown path and a generated heading fragment. You ca
 The trace checks the base, then follows first-parent history to the head. On a merge it sees the integrated version. It does not follow renames, side branches or uncommitted work. It records the base and changes of the file's Git blob, including a disappearance or return. It reads only this path from local history. The default range limit is 100 commits including both endpoints. Set `--limit` up to 1,000. A missing base or an overlong range is an error, so a partial trace cannot be mistaken for a clean one.
 
 Exit 1 means at least one revision needs review, even if the final bookmark is correct. Exit 0 means all matched, and 2 indicates invalid input or a failed trace. Use `--format json` for the full commit IDs, first flagged revision and events without the section prose. To avoid carrying a guess through history, this command uses exact matches and explicit markers only.
+
+### Did the marker move with the instructions?
+
+A guide has two Setup headings. The first has a line containing only `<a id="server-setup"></a>`, followed by the server instructions. A writer swaps the instructions without moving that marker. A link to `#server-setup` still opens, but now the client instructions follow it.
+
+~~~sh
+python trace_section.py --repo ../my-project guide.md server-setup HEAD~5 HEAD --format json
+~~~
+
+Use the [supported marker form](#find-valid-links-that-lead-to-the-wrong-section) on the first nonblank line below a heading. A direct marker trace adds `address_kind` equal to `marker` to JSON. A unique marker that travels with the instructions stays `same` even if the heading is renamed. If the marker disappears, becomes ambiguous or loses its supported placement, the trace reports `unverified`.
+
+A `conflict` requires the original nonempty body under the same normalized heading title to appear exactly once in each version, after removing the leading marker. The original marker must still point elsewhere. Check `landing_line` for the marker and `matched_line` for the other heading. A replacement anchor appears only if unambiguous. Editing the text or repeating it can hide a conflict. A writer may also have intentionally reused the text. A `same` result for a marker confirms its presence without this specific conflict. It cannot prove that the intended meaning stayed the same.
 
 ### Review a pull request in CI
 

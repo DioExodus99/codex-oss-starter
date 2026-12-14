@@ -7,7 +7,7 @@ import re
 import sys
 from typing import NamedTuple
 
-from check_links import anchor_counts, sections, slug
+from check_links import Section, anchor_counts, sections, slug
 
 
 MARKER = re.compile(
@@ -25,7 +25,14 @@ class Move(NamedTuple):
     matched_lines: int = 0
 
 
-def index(text, *, heading_lines=None):
+class SectionEvidence(NamedTuple):
+    heading: Section
+    marker: str | None
+    marker_line: int | None
+    signature: tuple[str, str] | None
+
+
+def index(text, *, heading_lines=None, evidence=None):
     """Prefer an explicit section name. Otherwise compare the slug and exact body."""
     lines = text.splitlines()
     headings = list(sections(lines))
@@ -39,12 +46,24 @@ def index(text, *, heading_lines=None):
         body = "\n".join(lines[heading.end_line:stop]).strip("\n")
         first = next((line for line in body.splitlines() if line.strip()), "")
         marker = MARKER.fullmatch(first)
+        name = None
         if marker:
             name = marker[2]
             if counts[name] == 1 and name not in anchors:
                 bodies["marker", name].append(heading)
+            else:
+                name = None
         elif body.strip():
             bodies["body", slug(heading.title), body].append(heading)
+        if evidence is not None:
+            line = None
+            prose = body
+            if marker:
+                offset = lines.index(first, heading.end_line, stop)
+                line = offset + 1 if name else None
+                prose = "\n".join(lines[offset + 1:stop]).strip("\n")
+            signature = (slug(heading.title), prose) if prose.strip() else None
+            evidence.append(SectionEvidence(heading, name, line, signature))
     return anchors, bodies
 
 

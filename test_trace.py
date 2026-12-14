@@ -239,6 +239,78 @@ class TraceTests(unittest.TestCase):
         self.assertIsNone(data["first_change"])
         self.assertEqual(len(data["events"]), 1)
 
+    def test_direct_marker_survives_reordering_and_edits(self):
+        base = self.change('# Setup\n\n<a id="server-setup"></a>\nStart this server.')
+        self.change('# Setup\nClient\n# Install\n<a name="server-setup"></a>\nNew directions.')
+        data = trace(self.root, "guide.md", "#server%2Dsetup", base)
+        self.assertIsNone(data["first_change"])
+        self.assertEqual(data["address_kind"], "marker")
+        self.assertEqual(data["match"], "explicit_anchor")
+        self.assertEqual([row["landing_line"] for row in data["events"]], [3, 4])
+        self.assertEqual(self.cli("guide.md", "server-setup", base).returncode, 0)
+
+    def test_marker_conflict_and_recovery(self):
+        server = '<a id="server"></a>'
+        client = '<a id="client"></a>'
+        original = f"# Setup\n{server}\nRun server\n# Setup\n{client}\nOpen client"
+        base = self.change(original)
+        moved = self.change(f"# Setup\n{server}\nOpen client\n# Setup\n{client}\nRun server")
+        self.change(original)
+        result = self.cli("guide.md", "server", base, "--format", "json")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertNotIn("Run server", result.stdout)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["first_change"], moved)
+        self.assertEqual([r["status"] for r in data["events"]], ["same", "conflict", "same"])
+        self.assertEqual(data["events"][1], dict(commit=moved, status="conflict", landing_line=2,
+                                                 matched_line=4, matched_anchor="client"))
+        self.assertIn("review #client", self.cli("guide.md", "server", base).stdout)
+
+    def test_marker_with_setext_and_blank_lines(self):
+        base = self.change('Setup\n=====\n\n<a name="topic"></a>\n\nOld text')
+        self.change('Setup\n=====\n\n<a name="topic"></a>\nOther\n\n# Setup\nOld text')
+        data = trace(self.root, "guide.md", "topic", base)
+        self.assertEqual(data["events"][1]["status"], "conflict")
+        self.assertEqual(data["events"][1]["landing_line"], 4)
+        self.assertEqual(data["events"][1]["matched_anchor"], "setup-1")
+
+    def test_marker_does_not_guess_from_repeated_or_empty_prose(self):
+        marker = '# Setup\n<a id="point"></a>\n'
+        for original, revised in (("Shared\n# Setup\nShared", "New\n# Setup\nShared"),
+                                  ("Shared", "New\n# Setup\nShared\n# Setup\nShared"),
+                                  ("", "New\n# Setup\n")):
+            base = self.change(marker + original)
+            self.change(marker + revised)
+            self.assertIsNone(trace(self.root, "guide.md", "point", base)["first_change"])
+
+    def test_conflict_without_safe_replacement(self):
+        base = self.change('# Setup\n<a id="origin"></a>\nOriginal')
+        self.change('# Setup\n<a id="origin"></a>\nOther\n<a id="setup-1"></a>\n# Setup\nOriginal')
+        data = trace(self.root, "guide.md", "origin", base)
+        self.assertEqual(data["events"][1]["status"], "conflict")
+        self.assertNotIn("matched_anchor", data["events"][1])
+
+    def test_missing_duplicate_and_generated_takeover_of_marker(self):
+        original = '# Setup\n<a id="server"></a>\nLaunch'
+        base = self.change(original)
+        lost = self.change("# Setup\nLaunch")
+        self.change(original + '\n# More\n<a id="server"></a>\nMore')
+        self.change("# Server\nLaunch")
+        self.change(original)
+        data = trace(self.root, "guide.md", "server", base)
+        self.assertEqual(data["first_change"], lost)
+        self.assertEqual([e["status"] for e in data["events"]],
+                         ["same", "unverified", "unverified", "unverified", "same"])
+        self.assertEqual(data["events"][3]["landing_line"], 1)
+
+    def test_duplicate_marker_invalid_at_base(self):
+        base = self.change('# Setup\n<a id="topic"></a>\nOne\n# Other\n<a id="topic"></a>\nTwo')
+        self.assertEqual(self.cli("guide.md", "topic", base).returncode, 2)
+
+    def test_marker_in_example_is_not_a_target(self):
+        base = self.change('# Setup\n~~~html\n<a id="topic"></a>\n~~~')
+        self.assertEqual(self.cli("guide.md", "topic", base).returncode, 2)
+
     def test_fixed_head_excludes_later_commits(self):
         self.change("# Setup\nEdited")
         result = self.cli("guide.md", "setup", self.first, self.first, "--format", "json")

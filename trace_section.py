@@ -1,4 +1,4 @@
-"""Trace one Markdown heading bookmark across a bounded first-parent Git history."""
+"""Trace one Markdown heading or marker bookmark across a bounded first-parent Git history."""
 import argparse
 import json
 from pathlib import Path
@@ -76,7 +76,7 @@ def changed_blobs(repo, revisions, document):
 
 def initial_identity(bodies, anchor, lines):
     if anchor not in lines:
-        raise ValueError("Base needs an unambiguous generated heading anchor")
+        raise ValueError("Base needs a unique heading anchor or a supported explicit marker")
     for key, headings in bodies.items():
         if len(headings) == 1 and headings[0].anchor == anchor:
             return key
@@ -95,6 +95,24 @@ def observe(key, anchor, lines, bodies):
                 matched_line=heading.line, matched_anchor=heading.anchor)
 
 
+def marker_observation(anchor, evidence, signature, lines):
+    """A surviving explicit address can disagree with its original instructions."""
+    landing = next((s for s in evidence if s.marker == anchor), None)
+    if landing is None:
+        return dict(status="unverified", landing_line=lines.get(anchor))
+    if signature and landing.signature != signature:
+        matches = [s for s in evidence if s.signature == signature]
+        if len(matches) == 1:
+            other = matches[0]
+            event = dict(status="conflict", landing_line=landing.marker_line,
+                         matched_line=other.heading.line)
+            if other.marker or other.heading.anchor in lines:
+                event["matched_anchor"] = other.marker or other.heading.anchor
+            return event
+    return dict(status="same", landing_line=landing.marker_line,
+                matched_line=landing.marker_line, matched_anchor=anchor)
+
+
 def trace(repo, document, fragment, base, head="HEAD", *, limit=100, find_renames=False):
     """Compare every changed blob to the fixed base identity, even after a gap."""
     document = relative_path(document).as_posix()
@@ -109,12 +127,26 @@ def trace(repo, document, fragment, base, head="HEAD", *, limit=100, find_rename
     changes = changed_blobs(repo, revisions, document)
     unique = list(dict.fromkeys(oid for _, oid in changes if oid is not None))
     observations = {None: dict(status="unavailable")}
+    direct_marker = False
+    signature = None
     for oid, raw in zip(unique, read_blobs(repo, unique), strict=True):
         lines = {}
-        _, bodies = index(raw.decode("utf-8-sig"), heading_lines=lines)
+        evidence = [] if oid == unique[0] or direct_marker else None
+        _, bodies = index(raw.decode("utf-8-sig"), heading_lines=lines, evidence=evidence)
         if oid == unique[0]:
-            key = initial_identity(bodies, anchor, lines)
-        observations[oid] = observe(key, anchor, lines, bodies)
+            base_marker = next((s for s in evidence if s.marker == anchor), None)
+            if base_marker:
+                key = ("marker", anchor)
+                direct_marker = True
+                signature = base_marker.signature
+                if signature and sum(s.signature == signature for s in evidence) != 1:
+                    signature = None
+            else:
+                key = initial_identity(bodies, anchor, lines)
+        if direct_marker:
+            observations[oid] = marker_observation(anchor, evidence, signature, lines)
+        else:
+            observations[oid] = observe(key, anchor, lines, bodies)
     events = [dict(commit=revision, **observations[oid]) for revision, oid in changes]
     if find_renames:
         # Only inspect the first disappearance. Keep following the reader's original URL.
@@ -126,16 +158,19 @@ def trace(repo, document, fragment, base, head="HEAD", *, limit=100, find_rename
             if document in moves:
                 lost["suggested_document"] = moves[document]
     first_change = next((e["commit"] for e in events if e["status"] != "same"), None)
-    return dict(schema_version=1, document=document, anchor=anchor,
-                base_commit=first, head_commit=last, commits_checked=len(revisions),
-                match="explicit_anchor" if key[0] == "marker" else "exact_body",
-                first_change=first_change, events=events)
+    result = dict(schema_version=1, document=document, anchor=anchor,
+                  base_commit=first, head_commit=last, commits_checked=len(revisions),
+                  match="explicit_anchor" if key[0] == "marker" else "exact_body",
+                  first_change=first_change, events=events)
+    if direct_marker:
+        result["address_kind"] = "marker"
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("document", help="repository-relative Markdown path")
-    parser.add_argument("fragment", help="generated heading anchor, e.g. setup-1")
+    parser.add_argument("fragment", help="generated heading or explicit marker, e.g. setup-1 or server-setup")
     parser.add_argument("base", help="local commit where the bookmark was correct")
     parser.add_argument("head", nargs="?", default="HEAD")
     parser.add_argument("--repo", type=Path, default=Path.cwd())
@@ -156,7 +191,11 @@ def main():
             details = ""
             if event.get("landing_line"):
                 details += f" | bookmark line {event['landing_line']}"
-            if "matched_anchor" in event:
+            if event["status"] == "conflict":
+                details += f" | original instructions under heading on line {event['matched_line']}"
+                if "matched_anchor" in event:
+                    details += f" (review #{event['matched_anchor']})"
+            elif "matched_anchor" in event:
                 details += f" | match #{event['matched_anchor']} line {event['matched_line']}"
             if "suggested_document" in event:
                 details += f" | identical file at {json.dumps(event['suggested_document'], ensure_ascii=False)}"
