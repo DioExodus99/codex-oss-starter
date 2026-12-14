@@ -1,4 +1,5 @@
 """Exercise restricted stdout encodings without changing the interpreter locale."""
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -30,6 +31,31 @@ class ConsoleTests(unittest.TestCase):
                                 capture_output=True, text=True, encoding=encoding, timeout=15)
         self.assertNotIn("Traceback", result.stderr)
         return result
+
+    def test_builder_reports_checksum_without_changing_path(self):
+        reference = None
+        for encoding in ("cp1252", "ascii", "utf-8"):
+            name = f"東京 {encoding}.pyz"
+            with self.subTest(encoding=encoding):
+                result = self.cli("build_tool.py", name, encoding=encoding)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                data = (self.root / name).read_bytes()
+                if reference is None:
+                    reference = data
+                self.assertEqual(data, reference)
+                expected = name if encoding == "utf-8" else r"\u6771\u4eac " + encoding + ".pyz"
+                self.assertEqual(result.stdout, f"{sha256(data).hexdigest()}  {expected}\n")
+                self.assertEqual(self.cli("build_tool.py", name, encoding=encoding).returncode, 2)
+                self.assertEqual((self.root / name).read_bytes(), data)
+
+    @unittest.skipIf(os.name == "nt", "POSIX filenames")
+    def test_builder_keeps_a_single_output_line(self):
+        name = "first\nsecond.pyz"
+        result = self.cli("build_tool.py", name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / name).is_file())
+        self.assertEqual(len(result.stdout.splitlines()), 1)
+        self.assertIn(r"first\nsecond.pyz", result.stdout)
 
     def test_ascii_markdown_no_regression(self):
         result = self.cli("review_docs.py", ROOT / "examples/before", ROOT / "examples/after",

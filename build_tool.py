@@ -3,6 +3,7 @@ import argparse
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+import sys
 from zipfile import ZipFile, ZipInfo
 
 
@@ -41,7 +42,13 @@ def main():
         parser.error("output exists, choose a new filename")
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
-    print(f"{sha256(contents).hexdigest()}  {args.output}")
+    # Keep the builder independent of the modules it packages. Escape only
+    # the display name, never the path used to create the file.
+    label = "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii")
+                    for c in str(args.output))
+    encoding = sys.stdout.encoding or "ascii"
+    label = label.encode(encoding, "backslashreplace").decode(encoding)
+    print(f"{sha256(contents).hexdigest()}  {label}")
 
 
 if __name__ == "__main__":

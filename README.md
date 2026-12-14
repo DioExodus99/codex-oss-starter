@@ -75,7 +75,9 @@ Copy just `docs.pyz` wherever you need it and run it with Python 3.10 or later. 
 | `python docs.pyz trace` | `trace_section.py` |
 | `python docs.pyz demo` | `demo.py` |
 
-Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --history`. The [pinned download](TRY.md) predates the staged and history demos, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the seven named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
+Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --staged` and `python docs.pyz demo --history`. The [pinned download](TRY.md) predates the staged and history demos, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the seven named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
+
+You can choose a new filename, for example `python build_tool.py "Review docs 東京.pyz"`. If your terminal cannot print a character, the builder escapes it on the checksum line. The actual filename stays as typed. Open it with `python "Review docs 東京.pyz" demo --staged`.
 
 ## Try it on a pull request
 
