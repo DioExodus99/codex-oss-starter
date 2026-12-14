@@ -16,6 +16,13 @@ def read(name):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_picture_variants(self):
+        for stage, wrong, detected in (("before", 900, 5), ("after", 0, 10)):
+            data = json.loads((DATA / f"picture-{stage}.json").read_text())
+            self.assertEqual(data["grid"]["cases"], 1800)
+            self.assertEqual(data["grid"]["incorrect_cases"], wrong)
+            self.assertEqual(data["public_fixture"], dict(removals=10, detected=detected, extra=0))
+
     def test_history_replay(self):
         data = json.loads((DATA / "history-results.json").read_text())
         self.assertEqual(data["sha256"]["history_replay.py"],

@@ -23,6 +23,11 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(self.scan("Title\n![graph](fig.png)"),
                          ["docs/guide.md:2: missing: fig.png"])
 
+    def test_picture_fallback_does_not_hide_missing_variant(self):
+        (self.root / "docs" / "light.svg").touch()
+        doc = '<picture>\n<source srcset="dark.svg 1x, https://example.org/image 2x">\n<img src="light.svg">\n</picture>'
+        self.assertEqual(self.scan(doc), ["docs/guide.md:2: missing: dark.svg"])
+
     def test_local(self):
         (self.root / "a b.txt").touch()
         self.assertEqual(self.scan("[a](../a%20b.txt#section) [b](</a b.txt>)"), [])
@@ -128,6 +133,47 @@ class ParserTests(unittest.TestCase):
 
     def test_list_definition(self):
         self.assertEqual(self.extract("- [id]: file\n\n[read][id]"), [(3, "file")])
+
+    def test_picture_images(self):
+        doc = ('<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="dark.svg">\n'
+               '  <img src="fallback.png" srcset="small.png 320w, wide.png 640w">\n</picture>')
+        self.assertEqual(self.extract(doc), [(2, "dark.svg"), (3, "fallback.png"),
+                                             (3, "small.png"), (3, "wide.png")])
+
+    def test_inline_source_and_descriptors(self):
+        self.assertEqual(self.extract('See <SOURCE SRCSET="one.png 1x, two.png 2x"> here'),
+                         [(1, "one.png"), (1, "two.png")])
+
+    def test_preserve_url_commas(self):
+        doc = '<img srcset="data:image/png;base64,AAAA 1x, chart,a.png 2x, large.png 3x">'
+        self.assertEqual(self.extract(doc), [(1, "data:image/png;base64,AAAA"),
+                                             (1, "chart,a.png"), (1, "large.png")])
+
+    def test_srcset_opening_line(self):
+        doc = 'Text\n\n<img\n  srcset="small.png,\n  regular.png 2x,\n  large.png 3x">'
+        self.assertEqual(self.extract(doc), [(3, "small.png"), (3, "regular.png"), (3, "large.png")])
+
+    def test_srcset_skips_descriptors(self):
+        self.assertEqual(self.extract('<img srcset=" ,, small.png 1x, a.png f(x,y), b.png 3x, ">'),
+                         [(1, "small.png"), (1, "a.png"), (1, "b.png")])
+
+    def test_only_first_attribute(self):
+        self.assertEqual(self.extract('<img srcset="first.png" srcset="other.png" src="last.png">'),
+                         [(1, "first.png"), (1, "last.png")])
+
+    def test_srcset_code_and_comments(self):
+        tag = '<source srcset="dark.svg">'
+        for template in ('<!-- {} -->', '`{}`', '~~~html\n{}\n~~~', '    {}', '<script>{}</script>'):
+            self.assertEqual(self.extract(template.format(tag)), [])
+
+    def test_unrelated_tags_and_empty_attributes(self):
+        for doc in ('<a srcset="a.png">x</a>', '<span srcset="b.png">', '<img srcset="">',
+                    '<source srcset="   , ,">', '<img srcset>'):
+            self.assertEqual(self.extract(doc), [])
+
+    def test_srcset_entities_and_media(self):
+        self.assertEqual(self.extract('<source src="clip.mp4">\n<img srcset="a&amp;b.png">'),
+                         [(1, "clip.mp4"), (2, "a&b.png")])
 
     def test_block_html(self):
         for tag in ("div", "table", "pre", "script", "style", "textarea"):

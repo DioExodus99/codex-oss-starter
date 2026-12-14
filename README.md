@@ -318,7 +318,7 @@ When you put a code example after a quoted reference definition, leave a blank l
 
 See the [quote experiment](research/QUOTES.md) for boundary cases and the [media control](research/SPEC.md#the-paired-media-result) for the measurement that exposed this behavior.
 
-The first definition wins, including an explicitly empty destination such as `[guide]: <>`. Reports point to each use, so an unused definition produces no warning. The checker buffers one document at a time. It accounts for tabs in indentation and skips fenced examples inside common lists and block quotes. Adjacent top-level HTML blocks share a parse stream. An unclosed tag can hide the next link, while a new list or quote starts a separate block. It also checks local destinations in HTML anchors and images, such as `<img src="thumb.png">`. Markdown-looking text inside HTML attributes does not create a link. Reference lookahead is capped at 32 lines per definition. Complex nesting and arbitrary HTML have limited support. For instance, this reference can put its path on a separate line.
+The first definition wins, including an explicitly empty destination such as `[guide]: <>`. Reports point to each use, so an unused definition produces no warning. The checker buffers one document at a time. It accounts for tabs in indentation and skips fenced examples inside common lists and block quotes. Adjacent top-level HTML blocks share a parse stream. An unclosed tag can hide the next link, while a new list or quote starts a separate block. It also checks local destinations in HTML anchors and images, such as `<img src="thumb.png">`. It also checks each local `srcset` candidate on `img` and `source`, including dark-mode images and high-resolution variants. Both `src` and `srcset` can be checked on the same tag. Markdown-looking text inside HTML attributes does not create a link. Reference lookahead is capped at 32 lines per definition. Complex nesting and arbitrary HTML have limited support. For instance, this reference can put its path on a separate line.
 
 ~~~md
 See [instructions][guide].
@@ -326,6 +326,17 @@ See [instructions][guide].
 [guide]:
   CONTRIBUTING.md
 ~~~
+
+### Check responsive images
+
+~~~html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="dark.svg">
+  <img src="diagram.png" srcset="diagram.png 1x, diagram@2x.png 2x" alt="Diagram">
+</picture>
+~~~
+
+Run `python check_links.py .` to check local candidates and fallback paths. Each occurrence counts separately. A missing image is reported at the opening line of its tag. The checker does not validate image contents, viewport settings or descriptor syntax. See [the picture tests](research/PICTURES.md).
 
 ## Why the order of characters matters
 

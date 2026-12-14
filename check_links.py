@@ -88,6 +88,36 @@ TAG = re.compile(
 AUTOLINK = re.compile(r"<[a-zA-Z][a-zA-Z0-9+.\-]{1,31}:[^\x00-\x20<>]*>")
 
 
+def image_candidates(value):
+    """Extract srcset URLs, preserving commas inside URLs and skipping descriptors."""
+    spaces = " \t\n\r\f"
+    separators = spaces + ","
+    pos = 0
+    while pos < len(value):
+        while pos < len(value) and value[pos] in separators:
+            pos += 1
+        start = pos
+        while pos < len(value) and value[pos] not in spaces:
+            pos += 1
+        if start == pos:
+            return
+        url = value[start:pos]
+        yield url.rstrip(",")
+        if url.endswith(","):
+            continue
+        # A comma in a parenthesized descriptor does not begin a new URL.
+        in_parens = False
+        while pos < len(value):
+            char = value[pos]
+            pos += 1
+            if char == "," and not in_parens:
+                break
+            if char == "(":
+                in_parens = True
+            elif char == ")":
+                in_parens = False
+
+
 class RawLinks(HTMLParser):
     """Only inspect link-bearing attributes. No requests or script execution."""
     def __init__(self):
@@ -99,12 +129,17 @@ class RawLinks(HTMLParser):
         if tag == "a":
             # The same name and id on one tag still identify one location.
             self.anchors.update({value for name, value in attrs if name in ("id", "name") and value})
-        key = {"a": "href", "img": "src"}.get(tag)
-        if key:
-            for name, value in attrs:
-                if name == key and value is not None:
-                    self.links.append((self.getpos()[0], value))
-                    break
+        if tag not in ("a", "img", "source"):
+            return
+        keys = {"href"} if tag == "a" else {"src", "srcset"}
+        for name, value in attrs:
+            if name not in keys:
+                continue
+            keys.remove(name)
+            if value is None:
+                continue
+            urls = image_candidates(value) if name == "srcset" else (value,)
+            self.links.extend((self.getpos()[0], url) for url in urls)
 
 
 def raw_links(text, anchors=None):
@@ -152,7 +187,7 @@ def inline(line, definitions, anchors=None):
                 continue
             tag = TAG.match(line, i)
             if tag:
-                if tag[1].lower() in ("a", "img"):
+                if tag[1].lower() in ("a", "img", "source"):
                     found.extend((i, dest) for _, dest in raw_links(tag[0], anchors))
                 i = tag.end()
                 continue
@@ -198,7 +233,7 @@ def inline(line, definitions, anchors=None):
                 continue
         i += 1
     # A linked image closes before its parent. Emit the parent first.
-    return sorted(found)
+    return sorted(found, key=lambda pair: pair[0])
 
 
 QUOTE = re.compile(r"^ {0,3}>[ \t]?")

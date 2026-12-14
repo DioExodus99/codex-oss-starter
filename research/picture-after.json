@@ -1,0 +1,14 @@
+{
+  "checker_sha256": "7189c52700e079478dbdc49612fe4a924d87040deed437142deae841f262d1b5",
+  "grid": {
+    "cases": 1800,
+    "expected_urls": 1800,
+    "incorrect_cases": 0,
+    "observed_urls": 1800
+  },
+  "public_fixture": {
+    "detected": 10,
+    "extra": 0,
+    "removals": 10
+  }
+}
