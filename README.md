@@ -2,6 +2,8 @@
 
 A link can still work after a change and send readers to the wrong instructions. Compare two versions of a documentation folder to find those links, check for missing files and flag newly broken headings. Everything runs offline with Python’s standard library.
 
+**[Try the free single-file checker](TRY.md)** · [Download the ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/d2df5d79599d0ac7ef71433a7c92984ba7aa64a6.zip) · [Share a result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md)
+
 | What you want to check | Command |
 | --- | --- |
 | Review a local pull request branch | `python review_git.py --merge-base main HEAD` |
