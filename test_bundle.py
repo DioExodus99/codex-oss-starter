@@ -80,6 +80,30 @@ class BundleTests(unittest.TestCase):
             self.assertIn("History demo needs Git", result.stderr)
             self.assertEqual(self.invoke("demo").returncode, 0)
 
+    @unittest.skipUnless(shutil.which("git"), "Git required")
+    def test_staged_demo_preserves_callers_index_and_folder(self):
+        from unittest.mock import patch
+        index = self.work / "alternate-index"
+        index.write_bytes(b"untouched")
+        with patch.dict(os.environ, {"GIT_INDEX_FILE": str(index)}):
+            archive = self.invoke("demo", "--staged")
+            source = self.invoke("demo", "--staged", program=ROOT)
+        self.assertEqual(archive.returncode, 0, archive.stderr)
+        self.assertEqual(source.stdout, archive.stdout)
+        self.assertEqual(archive.stdout.count("New problems: 1. Possible moves: 1."), 2)
+        self.assertIn("New problems: 0. Possible moves: 1.", archive.stdout)
+        self.assertIn("New problems: 0. Possible moves: 0. Stage the guide", archive.stdout)
+        self.assertEqual(index.read_bytes(), b"untouched")
+        self.assertEqual(set(self.work.iterdir()), {self.archive, index})
+
+    def test_demo_mode_selection(self):
+        from unittest.mock import patch
+        self.assertEqual(self.invoke("demo", "--history", "--staged").returncode, 2)
+        with patch.dict(os.environ, {"PATH": str(self.work)}):
+            result = self.invoke("demo", "--staged")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Staged demo needs Git", result.stderr)
+
     def test_bad_commands(self):
         for args in ((), ("unknown",), ("demo", "--unexpected")):
             self.assertEqual(self.invoke(*args).returncode, 2)

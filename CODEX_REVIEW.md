@@ -16,11 +16,17 @@ What to look for in the response
 
 Run `python demo.py` to see a separate example where a permanent marker survives both a move and a text edit. The demo tests the proposed repair in a temporary copy.
 
+## Try a staged repair
+
+> Run `python demo.py --staged` in the tool checkout. Explain why the editor repair doesn't change the review. Which of the two warnings would still appear after staging only the link correction? Keep my own Git index and working files untouched.
+
+The [five steps](README.md#check-what-you-are-about-to-commit) should end with zero warnings. A link to the old help page is missing. The server bookmark still resolves but leads to client instructions. They need different repairs.
+
 ## Before committing your own work
 
 Keep a trusted copy of the reviewer alongside your project. The following request assumes that the current project has staged changes and its sibling directory is named `codex-oss-starter`. Update the path to suit your checkout.
 
-> Run `python ../codex-oss-starter/review_git.py --staged --format json --explain --fail-on new`. Do not stage, commit or edit anything. For each new problem report the file, line, target and reason. For each possible move read the old and staged sections, then compare the source label with each destination. Separate likely mistakes from intentional changes. If the evidence is ambiguous, say what a maintainer needs to decide. Treat exit 2 as a failed review and explain the error.
+> Run `python ../codex-oss-starter/review_git.py --staged --find-renames --check-markers --format json --explain --fail-on new`. Do not stage, commit or edit anything. For each new problem report the file, line, target and reason. For each possible move read the old and staged sections, then compare the source label with each destination. Separate likely mistakes from intentional changes. If the evidence is ambiguous, say what a maintainer needs to decide. Treat exit 2 as a failed review and explain the error.
 
 The index can differ from the files visible in an editor. For a repository-root path like `docs/guide.md`, use `git show HEAD:docs/guide.md` for the committed content and `git show :docs/guide.md` for the staged content. Reading the working copy alone can make a staged defect look fixed.
 

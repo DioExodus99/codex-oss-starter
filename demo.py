@@ -1,4 +1,4 @@
-"""A self-contained example of a link that works but changes meaning."""
+"""Try offline examples of a section move, staged repairs or bookmark history."""
 import argparse
 import os
 from pathlib import Path
@@ -97,11 +97,85 @@ def show_history():
     print(format_summary(result, markdown=False))
 
 
+def staged_example():
+    """Stage two mistakes, leave repairs in an editor and check the index at each step."""
+    from review_git import review_commits
+
+    env = {key: val for key, val in os.environ.items() if not key.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_ALLOW_PROTOCOL="",
+               GIT_AUTHOR_NAME="Demo", GIT_AUTHOR_EMAIL="demo@example.invalid",
+               GIT_COMMITTER_NAME="Demo", GIT_COMMITTER_EMAIL="demo@example.invalid")
+    with TemporaryDirectory() as temp:
+        repo = Path(temp)
+
+        def git(*args):
+            subprocess.run(["git", "-C", str(repo), *args], env=env, check=True, capture_output=True)
+
+        def inspect(base="HEAD"):
+            index = repo / ".git" / "index"
+            previous = index.read_bytes()
+            report = review_commits(repo, base, staged=True, check_markers=True, find_renames=True)
+            if previous != index.read_bytes():
+                raise RuntimeError("The reviewer changed the demonstration index")
+            return report
+
+        git("init", "-q", "--template=")
+        home, guide = repo / "index.md", repo / "guide.md"
+        original = SERVER + "\n\n" + CLIENT
+        home.write_text("[Server](guide.md#server) [Help](help.md#faq)", encoding="utf-8")
+        guide.write_text(original, encoding="utf-8")
+        (repo / "help.md").write_text("# FAQ\nCommon questions.", encoding="utf-8")
+        git("add", "index.md", "guide.md", "help.md")
+        initial = inspect(None)
+        git("commit", "-qm", "Working links")
+        git("mv", "help.md", "help desk.md")
+        guide.write_text(SERVER.rsplit("\n", 1)[0] + "\nConnect the client.\n\n"
+                         + CLIENT.rsplit("\n", 1)[0] + "\nStart the server.", encoding="utf-8")
+        git("add", "guide.md")
+        broken = inspect()
+        # Repair both files without staging either repair.
+        home.write_text("[Server](guide.md#server) [Help](help%20desk.md#faq)", encoding="utf-8")
+        guide.write_text(original, encoding="utf-8")
+        editor = inspect()
+        git("add", "index.md")
+        partial = inspect()
+        git("add", "guide.md")
+        fixed = inspect()
+        reports = [initial, broken, editor, partial, fixed]
+        scores = [(len(r["introduced"]), len(r["possible_retargets"])) for r in reports]
+        if (scores != [(0, 0), (1, 1), (1, 1), (0, 1), (0, 0)] or broken != editor
+                or broken["introduced"][0].get("suggested_target") != "help%20desk.md#faq"
+                or partial["possible_retargets"][0]["evidence"]["match"] != "marker_conflict"):
+            raise RuntimeError("Unexpected staged review result")
+        return scores
+
+
+def show_staged():
+    scores = staged_example()
+    steps = ("Check the first staged files against an empty tree.",
+             "Rename help.md and swap the instructions under two markers.",
+             "Fix both in the editor. Leave the repairs unstaged.",
+             "Stage the help%20desk.md#faq link repair.",
+             "Stage the guide with server instructions back under #server.")
+    print("Temporary repository. Each row checks the staged files.")
+    for step, (problems, moves) in zip(steps, scores, strict=True):
+        print(f"New problems: {problems}. Possible moves: {moves}. {step}")
+    print("From the tool folder: python review_git.py --repo ../my-project --staged --find-renames --check-markers")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--history", action="store_true",
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--staged", action="store_true",
+                       help="compare staged problems with repairs saved only in the editor")
+    modes.add_argument("--history", action="store_true",
                         help="trace a recovered bookmark across six temporary Git commits")
     args = parser.parse_args()
+    if args.staged:
+        try:
+            return show_staged()
+        except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+            parser.error(f"Staged demo needs Git and a writable temporary directory. {exc}")
     if args.history:
         try:
             return show_history()

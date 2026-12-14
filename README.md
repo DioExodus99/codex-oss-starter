@@ -8,9 +8,10 @@ A link can still work after a change and send readers to the wrong instructions.
 
 | What you want to check | Command |
 | --- | --- |
-| Try a read-only review with Codex | [Two prompts and expected findings](CODEX_REVIEW.md) |
+| Try a read-only review with Codex | [Prompts and expected findings](CODEX_REVIEW.md) |
 | Check bookmarks readers saved outside your project | [Try a fixed list of addresses](#check-readers-saved-bookmarks) |
 | Add a summary to a GitHub Actions run | [Example pull request workflow](#review-a-pull-request-in-ci) |
+| See why an editor fix can still fail review | [Run the staged demo](#check-what-you-are-about-to-commit) |
 | Check every staged file before the first commit | `python review_git.py --staged --empty-base` |
 | Check staged changes before committing | `python review_git.py --staged` |
 | Review a local pull request branch | `python review_git.py --merge-base main HEAD` |
@@ -74,7 +75,7 @@ Copy just `docs.pyz` wherever you need it and run it with Python 3.10 or later. 
 | `python docs.pyz trace` | `trace_section.py` |
 | `python docs.pyz demo` | `demo.py` |
 
-Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --history`. The [pinned download](TRY.md) predates the history demo, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the seven named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
+Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --history`. The [pinned download](TRY.md) predates the staged and history demos, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the seven named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
 
 ## Try it on a pull request
 
@@ -95,6 +96,18 @@ The JSON includes both resolved commit IDs, new problems, possible section moves
 The reviewer writes only the scanned Markdown documents to temporary directories. It checks other files against Git's in-memory list of paths. For example, a link to `assets/my%20plot.png` requires the tracked file `assets/my plot.png` with that exact spelling. A link to `assets/` needs at least one tracked regular file below it. No image bytes or empty asset placeholders are needed. The reviewer skips symlinks and submodules and does not download missing history. Both revisions need at least one scanned Markdown file. Large trees still need memory for the two inventories. Use [the folder comparison](#review-a-documentation-change) for uncommitted edits.
 
 ### Check what you are about to commit
+
+**Try it without touching your checkout.** Run `python demo.py --staged` with Git installed, or `python docs.pyz demo --staged` with a bundle built from this checkout. The demo creates and removes a temporary Git repository. It needs no account, global Git identity or remote.
+
+| What you see in the demo | New problems | Possible moves |
+| --- | ---: | ---: |
+| Stage the first three files | 0 | 0 |
+| Rename a help page and swap server and client instructions | 1 | 1 |
+| Save both fixes in the editor | 1 | 1 |
+| Stage the corrected help link | 0 | 1 |
+| Stage the restored server instructions | 0 | 0 |
+
+Git commits what you stage. If a warning surprises you, inspect `git diff --cached` for staged changes and `git diff` for edits that still need review. Stage only the fixes you want to include.
 
 Run this from your project with the path to a trusted copy of the reviewer. Stage files as usual before you run it.
 

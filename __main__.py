@@ -11,7 +11,7 @@ def main():
         "review": "review two documentation folders",
         "git": "review Git commits or staged changes",
         "trace": "follow one bookmark through Git history",
-        "demo": "try a section swap or a temporary Git history",
+        "demo": "try a section swap, staged repairs or a temporary Git history",
     }
     program = Path(sys.argv[0]).name or "docs"
     parser = argparse.ArgumentParser(
