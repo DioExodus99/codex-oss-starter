@@ -125,6 +125,36 @@ class TraceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "first-parent"):
             trace(self.root, "guide.md", "setup", base)
 
+    def test_merge_reports_integration_commit(self):
+        self.run_git("checkout", "-qb", "other-docs")
+        side = self.change("# Setup\nClient\n# Setup\nServer")
+        self.run_git("checkout", "-q", "--detach", self.first)
+        self.write("main.md", "Unrelated mainline work")
+        self.save()
+        self.run_git("merge", "-q", "--no-ff", "-m", "Integrate edited guide", side)
+        merge = self.run_git("rev-parse", "HEAD").decode().strip()
+        data = trace(self.root, "guide.md", "setup", self.first)
+        self.assertEqual(data["commits_checked"], 3)
+        self.assertEqual(data["first_change"], merge)
+        self.assertEqual([e["commit"] for e in data["events"]], [self.first, merge])
+        with self.assertRaisesRegex(ValueError, "first-parent"):
+            trace(self.root, "guide.md", "setup", side)
+
+    def test_path_is_relative_to_repository_root(self):
+        (self.root / "nested").mkdir()
+        self.write("nested/guide.md", "# Setup\nOther instructions")
+        self.save()
+        data = trace(self.root / "nested", "guide.md", "setup", self.first)
+        self.assertIsNone(data["first_change"])
+        self.assertEqual(len(data["events"]), 1)
+
+    def test_non_utf8_data_fails_without_partial_report(self):
+        (self.root / "guide.md").write_bytes(b"# Setup\n\xff")
+        self.save()
+        result = self.cli("guide.md", "setup", self.first, "--format", "json")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+
     def test_fixed_head_excludes_later_commits(self):
         self.change("# Setup\nEdited")
         result = self.cli("guide.md", "setup", self.first, self.first, "--format", "json")
