@@ -649,6 +649,15 @@ def check(root):
     return count, [item.message() for item in findings]
 
 
+def print_output(message):
+    """Keep the chosen stdout encoding and escape only unsupported characters."""
+    try:
+        print(message)
+    except UnicodeEncodeError:
+        encoding = sys.stdout.encoding or "ascii"
+        print(message.encode(encoding, "backslashreplace").decode(encoding))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, nargs="?", default=Path.cwd())

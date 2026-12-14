@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 from urllib.parse import unquote
 
+from check_links import print_output
 from compare_sections import index
 from review_git import (add_rename_option, commit, git, read_blobs, relative_path,
                         renamed_documents, tree_entries)
@@ -255,7 +256,7 @@ def main():
     if args.format == "json":
         print(json.dumps(result))
     elif "summary" in result:
-        print(format_summary(result, markdown=args.format == "markdown"))
+        print_output(format_summary(result, markdown=args.format == "markdown"))
     else:
         print(f"Checked {result['commits_checked']} commits using {result['match']}.")
         for event in result["events"]:
@@ -270,7 +271,7 @@ def main():
                 details += f" | match #{event['matched_anchor']} line {event['matched_line']}"
             if "suggested_document" in event:
                 details += f" | identical file at {json.dumps(event['suggested_document'], ensure_ascii=False)}"
-            print(f"{event['commit'][:12]} {event['status']}{details}")
+            print_output(f"{event['commit'][:12]} {event['status']}{details}")
         if result["first_change"]:
             print(f"First revision to review: {result['first_change']}")
     return int(result["first_change"] is not None)

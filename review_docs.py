@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 from urllib.parse import unquote, urlsplit
 
-from check_links import IGNORE, Finding, local_path, problem, scan, sections, slug
+from check_links import IGNORE, Finding, local_path, print_output, problem, scan, sections, slug
 from compare_sections import add_edit_option, compare, index
 
 
@@ -294,7 +294,7 @@ def markdown_report(result):
     if "base_commit" in result:
         label = "staged changes" if result.get("head_kind") == "index" else result["head_commit"][:12]
         lines.extend([f"Comparing {result['base_commit'][:12]} to {label}", ""])
-    lines.extend([f"Markdown files before and after: {result['before_files']} → {result['after_files']}. "
+    lines.extend([f"Markdown files before: {result['before_files']}. After: {result['after_files']}. "
                   f"No longer reported: {result['no_longer_reported']}.", ""])
     if "bookmark_count" in result:
         lines.extend([f"Saved bookmarks checked: {result['bookmark_count']}.", ""])
@@ -317,13 +317,13 @@ def report_result(result, output_format, fail_on="all"):
     if output_format == "json":
         print(json.dumps(result))
     elif output_format == "markdown":
-        print(markdown_report(result))
+        print_output(markdown_report(result))
     else:
         if "bookmark_count" in result:
             print(f"Saved bookmarks checked: {result['bookmark_count']}.")
         for group in ("introduced", "possible_retargets"):
             for item in result[group]:
-                print(finding_line(item))
+                print_output(finding_line(item))
         print(f"New problems: {len(result['introduced'])}. "
               f"No longer reported: {result['no_longer_reported']}. "
               f"Possible retargets: {len(result['possible_retargets'])}.")

@@ -7,7 +7,7 @@ import re
 import sys
 from typing import NamedTuple
 
-from check_links import Section, anchor_counts, sections, slug
+from check_links import Section, anchor_counts, print_output, sections, slug
 
 
 MARKER = re.compile(
@@ -168,8 +168,8 @@ def main():
             evidence = f"anchor #{m.stable_anchor}" if m.stable_anchor else "the same body"
             if m.matched_lines:
                 evidence = f"a match on {m.matched_lines} unchanged lines"
-            print(f"Check #{m.old_anchor} (old line {m.old_line}): "
-                  f"{evidence} is now at #{m.new_anchor} (new line {m.new_line}).")
+            print_output(f"Check #{m.old_anchor} (old line {m.old_line}): "
+                         f"{evidence} is now at #{m.new_anchor} (new line {m.new_line}).")
         print(f"Possible section retargets: {len(moves)}.")
     return int(bool(moves))
 
