@@ -89,6 +89,46 @@ class StagedTests(unittest.TestCase):
         report = review_commits(folder, "HEAD", staged=True)
         self.assertEqual(report["introduced"][0]["source"], "outside.md")
 
+    def test_linked_worktree_uses_its_own_index(self):
+        primary = self.root
+        linked = primary.parent / "linked worktree"
+        self.run_git("worktree", "add", "-q", "--detach", str(linked), "HEAD")
+        self.stage("index.md", "[Main](primary-only.md)")
+        primary_index = primary / ".git" / "index"
+        self.root = linked
+        self.stage("index.md", "[Linked](linked-only.md)")
+        self.write("index.md", "Fixed in the editor")
+        linked_index = Path(self.run_git("rev-parse", "--absolute-git-dir").decode().strip()) / "index"
+        originals = [path.read_bytes() for path in (primary_index, linked_index)]
+        for checkout, target in ((primary, "primary-only.md"), (linked, "linked-only.md")):
+            report = review_commits(checkout, "HEAD", staged=True)
+            self.assertEqual([item["target"] for item in report["introduced"]], [target])
+        self.assertEqual(originals, [path.read_bytes() for path in (primary_index, linked_index)])
+
+    def test_sparse_index_can_check_a_page_outside_the_checkout(self):
+        (self.root / "manual").mkdir()
+        (self.root / "docs").mkdir()
+        self.write("manual/ref.md", "# Options\nChoose a mode.")
+        self.write("docs/start.md", "[More](../manual/ref.md#options)")
+        self.write("index.md", "# Home")
+        self.save()
+        help_text = subprocess.run(["git", "-C", self.root, "sparse-checkout", "set", "-h"],
+                                   capture_output=True)
+        if b"sparse-index" not in help_text.stdout + help_text.stderr:
+            self.skipTest("Git without sparse-index support")
+        self.run_git("sparse-checkout", "set", "--cone", "--sparse-index", "docs")
+        missing = self.root / "manual" / "ref.md"
+        self.assertFalse(missing.exists())
+        self.stage("docs/start.md", "[Good](../manual/ref.md#options) [Bad](../manual/ref.md#removed)")
+        index = self.root / ".git" / "index"
+        original = index.read_bytes()
+        for base in ("HEAD", None):
+            report = review_commits(self.root / "docs", base, staged=True)
+            self.assertEqual([(f["reason"], f["target"]) for f in report["introduced"]],
+                             [("missing anchor", "../manual/ref.md#removed")])
+            self.assertEqual(index.read_bytes(), original)
+            self.assertFalse(missing.exists())
+
     def test_other_base(self):
         self.write("lost.md", "Fix")
         self.save()

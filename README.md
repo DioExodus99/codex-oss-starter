@@ -125,6 +125,16 @@ Use `python docs.pyz git --staged --repo ../my-project --format markdown --fail-
 
 JSON uses `head_kind` equal to `index` and `head_commit` equal to `null` because staged changes have no commit ID yet. The regular two-commit report is unchanged.
 
+#### Linked worktrees and sparse checkouts
+
+Point `--repo` at the worktree whose staged files you want to check. For example, if you staged an edit in a second worktree named `docs preview`, run this from the tool folder.
+
+~~~sh
+python review_git.py --repo "../docs preview" --staged --explain
+~~~
+
+Each worktree has its own index. With a sparse checkout, the reviewer can still check a link from `docs/start.md` to `../manual/ref.md#options` when the tracked manual is outside the visible folders. The required Git objects must already be local. The reviewer leaves the sparse checkout unchanged and never fetches missing objects.
+
 #### Before the first commit
 
 From a new project, stage at least one Markdown file. Run this command with a trusted copy of the tool outside the project.
