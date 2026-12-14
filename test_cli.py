@@ -60,6 +60,33 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.report(1)["findings"],
                          [dict(source="bad.md", line=None, reason="invalid UTF-8", target=None)])
 
+    def test_anchors_only_on_partial_checkout(self):
+        (self.root / "forms.md").write_text("## Required State")
+        source = self.root / "links.md"
+        source.write_text("[Field](forms.md#required-state) [asset](missing.png)")
+        report = self.report(0, "--anchors-only")
+        self.assertEqual(report["omitted_path_warnings"], 1)
+        self.assertNotIn("omitted_path_warnings", self.report(1, "--anchors"))
+        (self.root / "forms.md").write_text("## Mandatory State")
+        changed = self.report(1, "--anchors-only")
+        self.assertEqual(changed["findings"], [
+            dict(source="links.md", line=1, reason="missing anchor", target="forms.md#required-state")])
+        self.assertEqual(changed["omitted_path_warnings"], 1)
+
+    def test_anchors_only_keeps_errors(self):
+        self.assertEqual(self.report(1, "--anchors-only", "--fail-empty")["problems"], 1)
+        (self.root / "bad.md").write_bytes(b"\xff")
+        (self.root / "doc.md").write_text('# A\n<a id="a"></a>\n\n[see](#a)')
+        report = self.report(1, "--anchors-only")
+        self.assertEqual([i["reason"] for i in report["findings"]], ["invalid UTF-8", "ambiguous anchor"])
+
+    def test_anchors_only_explains_omissions(self):
+        (self.root / "page.md").write_text("[missing](other.md#title) [outside](../other.md)")
+        result = self.invoke("--anchors-only")
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("Path warnings omitted: 2", result.stdout)
+        self.assertEqual(self.invoke("--anchors", "--anchors-only").returncode, 2)
+
     def test_bom(self):
         (self.root / "a.md").write_text("```\n[x](missing)\n```", encoding="utf-8-sig")
         self.assertEqual(self.report(0, "--fail-empty")["files"], 1)

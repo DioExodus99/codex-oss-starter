@@ -81,6 +81,12 @@ The JSON format writes one object to standard output. The example below shows a 
 
 Paths are relative to the scanned directory, using forward slashes. Lines start at one. File and folder errors have null line and target fields. The count includes Markdown files with invalid UTF-8. The report contains original link destinations, so review it before posting it publicly.
 
+## Check only section links
+
+Already have a file checker? Run `python check_links.py . --anchors-only --fail-empty` to report missing and ambiguous section names in existing Markdown files. This also works with a partial copy of a documentation folder. It keeps read errors visible. It counts missing files, invalid paths and links outside the scanned folder separately as omitted path warnings. They do not affect the exit code in this mode. In JSON, see `omitted_path_warnings`.
+
+A link to an absent Markdown page cannot be checked for a section. Run `--anchors` on the complete repository to include file warnings. Choose one mode per run.
+
 ## Find links to renamed headings
 
 Run `python check_links.py . --anchors` to check destinations such as [the contribution section](#contribute) or [the audit instructions](research/SPEC.md#reproduce-the-snapshots). Combine it with `--format json` for a structured report. A link to an existing file with an unknown heading produces a `missing anchor` finding.

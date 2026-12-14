@@ -595,20 +595,34 @@ def main():
                         help="write a human-readable summary or a JSON report")
     parser.add_argument("--fail-empty", action="store_true",
                         help="return status 1 if no Markdown files were found")
-    parser.add_argument("--anchors", action="store_true",
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--anchors-only", action="store_true",
+                       help="report broken Markdown fragments and read errors, counting omitted path warnings")
+    modes.add_argument("--anchors", action="store_true",
                         help="check fragments against local Markdown headings and custom anchors")
     args = parser.parse_args()
     if not args.folder.is_dir():
         parser.error("expected a directory")
-    count, findings = scan(args.folder, anchors=args.anchors)
+    count, findings = scan(args.folder, anchors=args.anchors or args.anchors_only)
+    omitted = 0
+    if args.anchors_only:
+        total = len(findings)
+        findings = [item for item in findings
+                    if item.reason not in ("missing", "outside root", "invalid path")]
+        omitted = total - len(findings)
     if not count and args.fail_empty:
         findings.append(Finding(".", None, "no Markdown files", None))
     if args.format == "json":
-        print(json.dumps({"schema_version": 1, "files": count, "problems": len(findings),
-                          "findings": [item._asdict() for item in findings]}))
+        report = {"schema_version": 1, "files": count, "problems": len(findings),
+                  "findings": [item._asdict() for item in findings]}
+        if args.anchors_only:
+            report["omitted_path_warnings"] = omitted
+        print(json.dumps(report))
     else:
         for item in findings:
             print(item.message(), file=sys.stderr)
+        if args.anchors_only:
+            print(f"Anchors only. Path warnings omitted: {omitted}.")
         print(f"Markdown files: {count}. Problems: {len(findings)}.")
     return int(bool(findings))
 
