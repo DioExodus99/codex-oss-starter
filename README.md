@@ -4,6 +4,8 @@ A link can still work after a change and send readers to the wrong instructions.
 
 **[Try the free single-file checker](TRY.md)** · [Download the ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/d2df5d79599d0ac7ef71433a7c92984ba7aa64a6.zip) · [Share a result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md)
 
+**[Would you want this warning on a pull request?](https://github.com/DioExodus99/codex-oss-starter/issues/1)** Two sections are called “Setup”. Swap their order and the same link can take readers from server instructions to client instructions. Try the [demo](#try-it) or leave a one-sentence answer in the thread.
+
 | What you want to check | Command |
 | --- | --- |
 | Review a local pull request branch | `python review_git.py --merge-base main HEAD` |
