@@ -8,6 +8,7 @@ See [which results were rerun on the frozen code](REPLAY.md). Run `python demo.p
 
 | Situation | What to do | Evidence |
 | --- | --- | --- |
+| A guide moved to another folder | Check exact Git renames with `--find-renames` | [Repairing links and checking assets](GIT_PATHS.md) |
 | Your editor shows a fix that you have yet to stage | Compare the index to HEAD with `--staged` | [Two Git object formats](STAGED.md) |
 | A reader has an old link even after a repair | Check a fixed list with `--bookmarks` | [Six topics and five bookmark controls](BOOKMARKS.md) |
 | A small edit touches a large documentation tree | Compare sections only in changed guides after the normal scan | [10,000 linked guides](INDEXING.md) |

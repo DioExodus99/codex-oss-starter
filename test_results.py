@@ -16,6 +16,26 @@ def read(name):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_git_paths(self):
+        data = read("git-paths")
+        for path, digest in data["sha256"].items():
+            self.assertEqual(sha256((DATA / path).read_bytes()).hexdigest(), digest)
+        for fmt in ("sha1", "sha256"):
+            row = data["rename"][fmt]
+            self.assertEqual(row["object_format"], fmt)
+            self.assertEqual(len(row["cases"]), 8)
+            self.assertEqual(row["cleared"] + row["remaining"], 8 * 8 * row["width"]**2)
+            self.assertEqual(row["cleared"], 1728)
+            for case, counts in row["cases"].items():
+                expected = {"exact": 1152, "invalid-anchor": 288, "ambiguous-anchor": 288}
+                self.assertEqual(counts, dict(missing=1152, suggested=expected.get(case, 0)))
+        before, after = [data["inventory"][stage]["comparisons"] for stage in ("old", "new")]
+        self.assertEqual(len(before), 3)
+        for i, (old, new) in enumerate(zip(before, after, strict=True)):
+            self.assertEqual(sum(old.pop("files")), [200007, 200006, 200006][i])
+            self.assertEqual(new.pop("files"), [2, 2])
+            self.assertEqual(old, new)
+
     def test_staged_reports_match_under_both_object_formats(self):
         records = [read("staged-" + fmt) for fmt in ("sha1", "sha256")]
         self.assertEqual([r["object_format"] for r in records], ["sha1", "sha256"])

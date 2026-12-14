@@ -1,0 +1,166 @@
+{
+  "inventory": {
+    "new": {
+      "assets": 100000,
+      "comparisons": [
+        {
+          "cleared": 0,
+          "files": [
+            2,
+            2
+          ],
+          "moves": 0,
+          "new": [],
+          "report_sha256": "00d8302b95d6f2aa5afb63618852d06313d5a5d99f6237733e90556534082c6c"
+        },
+        {
+          "cleared": 0,
+          "files": [
+            2,
+            2
+          ],
+          "moves": 1,
+          "new": [
+            "assets/set-0/figure%200.png",
+            "leaf/only/"
+          ],
+          "report_sha256": "b9e5b53503c32f391d8830c8bc15a04f8763e1ea23d2777916907930652f512d"
+        },
+        {
+          "cleared": 2,
+          "files": [
+            2,
+            2
+          ],
+          "moves": 0,
+          "new": [],
+          "report_sha256": "09fff29ab0f7f33f93c7ca2216cbe90a4c62d56ea6957d548ae8b91e465fa139"
+        }
+      ]
+    },
+    "old": {
+      "assets": 100000,
+      "comparisons": [
+        {
+          "cleared": 0,
+          "files": [
+            100003,
+            100004
+          ],
+          "moves": 0,
+          "new": [],
+          "report_sha256": "00d8302b95d6f2aa5afb63618852d06313d5a5d99f6237733e90556534082c6c"
+        },
+        {
+          "cleared": 0,
+          "files": [
+            100004,
+            100002
+          ],
+          "moves": 1,
+          "new": [
+            "assets/set-0/figure%200.png",
+            "leaf/only/"
+          ],
+          "report_sha256": "b9e5b53503c32f391d8830c8bc15a04f8763e1ea23d2777916907930652f512d"
+        },
+        {
+          "cleared": 2,
+          "files": [
+            100002,
+            100004
+          ],
+          "moves": 0,
+          "new": [],
+          "report_sha256": "09fff29ab0f7f33f93c7ca2216cbe90a4c62d56ea6957d548ae8b91e465fa139"
+        }
+      ]
+    }
+  },
+  "rename": {
+    "sha1": {
+      "cases": {
+        "ambiguous-anchor": {
+          "missing": 1152,
+          "suggested": 288
+        },
+        "edited": {
+          "missing": 1152,
+          "suggested": 0
+        },
+        "exact": {
+          "missing": 1152,
+          "suggested": 1152
+        },
+        "invalid-anchor": {
+          "missing": 1152,
+          "suggested": 288
+        },
+        "missing": {
+          "missing": 1152,
+          "suggested": 0
+        },
+        "new-copy": {
+          "missing": 1152,
+          "suggested": 0
+        },
+        "occupied": {
+          "missing": 1152,
+          "suggested": 0
+        },
+        "previous-copy": {
+          "missing": 1152,
+          "suggested": 0
+        }
+      },
+      "cleared": 1728,
+      "object_format": "sha1",
+      "remaining": 7488,
+      "width": 12
+    },
+    "sha256": {
+      "cases": {
+        "ambiguous-anchor": {
+          "missing": 1152,
+          "suggested": 288
+        },
+        "edited": {
+          "missing": 1152,
+          "suggested": 0
+        },
+        "exact": {
+          "missing": 1152,
+          "suggested": 1152
+        },
+        "invalid-anchor": {
+          "missing": 1152,
+          "suggested": 288
+        },
+        "missing": {
+          "missing": 1152,
+          "suggested": 0
+        },
+        "new-copy": {
+          "missing": 1152,
+          "suggested": 0
+        },
+        "occupied": {
+          "missing": 1152,
+          "suggested": 0
+        },
+        "previous-copy": {
+          "missing": 1152,
+          "suggested": 0
+        }
+      },
+      "cleared": 1728,
+      "object_format": "sha256",
+      "remaining": 7488,
+      "width": 12
+    }
+  },
+  "sha256": {
+    "git_inventory.py": "25f84706851a6dd838319ba766a568418aff9ea65267f8a3a04c81ade0470200",
+    "rename_replay.py": "c042003bd72588db58ae3aebec39a87a62b74d60763a9c986eec39875e56ba1b"
+  }
+}
