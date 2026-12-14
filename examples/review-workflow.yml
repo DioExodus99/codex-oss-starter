@@ -1,0 +1,21 @@
+name: Review Markdown links
+'on': pull_request
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check new problems and show possible section moves
+        uses: DioExodus99/codex-oss-starter@2943055222838f28bfb5bf6f1420323b601d657f
+        with:
+          base: ${{ github.event.pull_request.base.sha }}
+          head: ${{ github.event.pull_request.head.sha }}
+          fail-on: 'new'
+          follow-edits: 'false'

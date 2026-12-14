@@ -6,7 +6,7 @@ You can also [see an example on GitHub](#try-a-section-move-without-installing-a
 
 ## Try it on your project
 
-1. [Inspect check_links.py on GitHub](https://github.com/DioExodus99/codex-oss-starter/blob/4fd313a4bd4be57af0e723455e201edb5448bf92/check_links.py) or [save the source file](https://raw.githubusercontent.com/DioExodus99/codex-oss-starter/4fd313a4bd4be57af0e723455e201edb5448bf92/check_links.py). Keep the name `check_links.py`.
+1. [Inspect check_links.py on GitHub](https://github.com/DioExodus99/codex-oss-starter/blob/2943055222838f28bfb5bf6f1420323b601d657f/check_links.py) or [save the source file](https://raw.githubusercontent.com/DioExodus99/codex-oss-starter/2943055222838f28bfb5bf6f1420323b601d657f/check_links.py). Keep the name `check_links.py`.
 2. Open a terminal in the folder where you saved it. Use Python 3.10 or later. No packages to install.
 3. Replace the sample folder with the path to your local project. Start with section links if your team already checks filenames.
 
@@ -38,7 +38,7 @@ Open [the original Setup link](examples/before/guide.md#setup) and [the revised 
 
 ## Run the portable reviewer
 
-[Download the tested source ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/4fd313a4bd4be57af0e723455e201edb5448bf92.zip) and extract it. Open a terminal inside the extracted folder containing `build_tool.py`. These commands create one file named `docs.pyz` and run two examples. A second build requires a fresh output name.
+[Download the tested source ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/2943055222838f28bfb5bf6f1420323b601d657f.zip) and extract it. Open a terminal inside the extracted folder containing `build_tool.py`. These commands create one file named `docs.pyz` and run two examples. A second build requires a fresh output name.
 
 **Windows PowerShell**
 
@@ -60,12 +60,14 @@ python3 -c "import hashlib, pathlib; print(hashlib.sha256(pathlib.Path('docs.pyz
 
 The demo verifies a repair in temporary files. In the second example, the server section moved and one line changed. Expect zero new problems and one possible move. The reviewer uses two unchanged lines to suggest `#setup-1`. The advisory setting keeps this example at exit 0.
 
-The SHA-256 digest of `docs.pyz` built from the tested ZIP is `36517d3101fc7a51e5d4e4615e66a9343e90d05f26d4d73fa284c2175c7fee17`. This digest checks the build for that revision only. The archive contains the tools and license. Use the original source folder for the sample guides.
+The SHA-256 digest of `docs.pyz` built from the tested ZIP is `1f8b29eaf02e1bb67023090e1450d6f60be2b8fc2be35482e8522e2838cee50b`. This digest checks the build for that revision only. The archive contains the tools and license. Use the original source folder for the sample guides.
 
 To check a working repository, copy `docs.pyz` to a convenient location and run `python3 docs.pyz check ../my-project --anchors --fail-empty` with your own path. See [all six commands](README.md#carry-the-reviewer-as-one-file) and [the Git instructions](README.md#try-it-on-a-pull-request). Git history commands require a Git checkout with both revisions available locally.
+
+Before committing, try `python3 docs.pyz git --repo ../my-project --staged --explain --fail-on new` (use `py` in PowerShell). This compares what you staged with the last commit. A fix you saved but have yet to stage will be absent from the report. For automated reviews, see the [example pull request workflow](examples/review-workflow.yml).
 
 ## Tell us what happened
 
 [Share feedback on GitHub](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md). One example is enough. What did you expect, what happened and would you keep the check enabled? A false warning or a missed problem is especially useful. Please use made-up filenames if the project is private. GitHub issues are public.
 
-For reproducibility, this guide pins the download to commit `4fd313a4bd4b`. The SHA-256 digest of the single-file download is `466167eb6e2a0daefd3255b0ae364f0386d72f64b18d0558b6c952831b0e5e25`.
+For reproducibility, this guide pins the download to commit `294305522283`. The SHA-256 digest of the single-file download is `7189c52700e079478dbdc49612fe4a924d87040deed437142deae841f262d1b5`.
