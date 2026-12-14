@@ -238,7 +238,7 @@ python review_git.py --repo ../my-project --staged --check-markers --format json
 
 The first command should find zero new problems and one possible move. The words “review #client” point to the location of the original instructions. **Keep the public server link and move the server marker back with the server instructions.** Changing the link to `#client` would leave existing bookmarks behind.
 
-This optional check looks at explicit markers referenced in both versions. You can include a [saved bookmark list](#check-readers-saved-bookmarks). It requires a unique body and an unambiguous address for the proposed location. JSON marks the evidence as `marker_conflict`. The warning uses the same exit policy as other possible moves and includes the original marker line, the current landing line and the heading above the matching text. A missing or duplicated marker is handled by ordinary anchor checking. Rewritten or identical instructions can hide a move, so check those by hand.
+This optional check looks at explicit markers referenced in both versions. You can include a [saved bookmark list](#check-readers-saved-bookmarks). It requires a unique body and an unambiguous address for the proposed location. JSON marks the evidence as `marker_conflict`. The warning uses the same exit policy as other possible moves and includes the original marker line, the current landing line and the heading above the matching text. A missing or duplicated marker is handled by ordinary anchor checking. [Rewritten or identical instructions can hide a move](research/MARKERS.md), so check those by hand.
 
 ### Review a pull request in CI
 

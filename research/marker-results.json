@@ -1,0 +1,54 @@
+{
+  "orders": 40320,
+  "scores": {
+    "identical": {
+      "correct": 0,
+      "displaced": 282240,
+      "extra": 0,
+      "missed": 282240,
+      "observations": 322560,
+      "unverified": 0
+    },
+    "left-behind": {
+      "correct": 282240,
+      "displaced": 282240,
+      "extra": 0,
+      "missed": 0,
+      "observations": 322560,
+      "unverified": 0
+    },
+    "removed": {
+      "correct": 0,
+      "displaced": 0,
+      "extra": 0,
+      "missed": 0,
+      "observations": 322560,
+      "unverified": 322560
+    },
+    "renamed": {
+      "correct": 0,
+      "displaced": 0,
+      "extra": 0,
+      "missed": 0,
+      "observations": 322560,
+      "unverified": 0
+    },
+    "rewritten": {
+      "correct": 0,
+      "displaced": 282240,
+      "extra": 0,
+      "missed": 282240,
+      "observations": 322560,
+      "unverified": 0
+    },
+    "travels": {
+      "correct": 0,
+      "displaced": 0,
+      "extra": 0,
+      "missed": 0,
+      "observations": 322560,
+      "unverified": 0
+    }
+  },
+  "size": 8
+}

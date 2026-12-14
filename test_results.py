@@ -16,6 +16,24 @@ def read(name):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_marker_controls(self):
+        data = read("marker-results")
+        size = data["size"]
+        self.assertEqual(size, 8)
+        self.assertEqual(data["orders"], factorial(size))
+        total = size * factorial(size)
+        moved = total - size * factorial(size - 1)
+        expected = {"travels", "renamed", "left-behind", "rewritten", "identical", "removed"}
+        self.assertEqual(set(data["scores"]), expected)
+        for case, row in data["scores"].items():
+            with self.subTest(case=case):
+                self.assertEqual(row, dict(
+                    observations=total, extra=0,
+                    displaced=moved if case in {"left-behind", "rewritten", "identical"} else 0,
+                    correct=moved if case == "left-behind" else 0,
+                    missed=moved if case in {"rewritten", "identical"} else 0,
+                    unverified=total if case == "removed" else 0))
+
     def test_git_paths(self):
         data = read("git-paths")
         for path, digest in data["sha256"].items():
