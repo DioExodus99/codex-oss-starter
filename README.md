@@ -37,7 +37,7 @@ From this checkout, create a sample report with five findings in four temporary 
 python . dashboard --demo --output sample.html
 ~~~
 
-Open `sample.html` in your browser. Filter by **missing anchor**, search for **README**, then expand the remaining row to see a repair suggestion. Reset restores the full list. The report works without a server. Search and filters require JavaScript. Rows still expand with JavaScript disabled.
+Open `sample.html` in your browser. Filter by **missing anchor**, search for **README**, then expand the remaining row to see a repair suggestion. For longer reports, browse 25 findings per page. Search and filters cover all pages. Reset returns to the first page and keeps expanded rows open. When the map is included, use **Jump to page connections** to skip the results. The report works without a server. Search and filters require JavaScript. Rows still expand with JavaScript disabled.
 
 To check your own folder, use either the source checkout or a newly built portable archive.
 

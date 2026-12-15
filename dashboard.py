@@ -47,6 +47,9 @@ code{display:block;margin:6px 0 0 20px;color:#455c76;white-space:pre-wrap;font-w
 .preview code{margin:0;padding:9px;border-radius:6px;background:#feecea;color:#803529;user-select:all}
 .preview dd:last-child code{background:#dbf5ed;color:#145947}
 details p{margin:0;padding:16px 24px;background:#edf7f5;border-radius:0 0 12px 12px}
+#results-nav:not([hidden]){display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+#results-nav button{padding:6px 12px}
+#results-nav button:disabled{background:#63717d;cursor:default}
 #status,footer{color:#4b6177;font-size:14px}footer{margin-top:28px}
 @media(max-width:600px){.tag{display:block;width:fit-content;margin:4px 0}summary{list-style:none}code{margin-left:0}}
 #map{margin:32px 0;border-top:1px solid #cfd8df}.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
@@ -77,22 +80,39 @@ $body
 
 SCRIPT = """
 <script>
-const rows = [...document.querySelectorAll('details')];
-const summaries = rows.map(row => row.querySelector('summary').textContent.toLowerCase());
+const results = document.getElementById('results');
+const rows = Array.from(results.children, element => ({
+  element, reason: element.dataset.reason,
+  summary: element.querySelector('summary').textContent.toLowerCase()
+}));
 const search = document.querySelector('input'), category = document.querySelector('select');
-function filterRows() {
-  const query = search.value.trim().toLowerCase();
-  let shown = 0;
-  rows.forEach((row, index) => {
-    const hide = (category.value !== '' && row.dataset.reason !== category.value) ||
-      !summaries[index].includes(query);
-    if (row.hidden !== hide) row.hidden = hide;
-    if (!hide) shown++;
-  });
-  document.querySelector('#status').textContent = shown ?
-    shown + ' of ' + rows.length + ' findings. Expand a row for repair guidance.' :
+const nav = document.getElementById('results-nav');
+const previous = document.getElementById('previous-results');
+const more = document.getElementById('next-results');
+const pageSize = 25;
+let filtered = rows, start = 0;
+function showResults(offset) {
+  start = offset;
+  const end = Math.min(start + pageSize, filtered.length);
+  const batch = filtered.slice(start, end);
+  results.replaceChildren(...batch.map(row => row.element));
+  previous.disabled = !start;
+  more.disabled = end === filtered.length;
+  nav.hidden = filtered.length <= pageSize;
+  document.getElementById('range').textContent = (start + 1) + '–' + end + ' of ' + filtered.length;
+  document.getElementById('status').textContent = filtered.length ?
+    filtered.length + ' of ' + rows.length + ' findings. Expand a row for repair guidance.' :
     'No matches. Clear the filters to see all findings.';
 }
+function filterRows() {
+  const query = search.value.trim().toLowerCase();
+  const reason = category.value;
+  filtered = !reason && !query ? rows : rows.filter(row =>
+    (!reason || row.reason === reason) && row.summary.includes(query));
+  showResults(0);
+}
+previous.onclick = () => showResults(start - pageSize);
+more.onclick = () => showResults(start + pageSize);
 search.addEventListener('input', filterRows);
 category.addEventListener('change', filterRows);
 document.querySelector('button').addEventListener('click', () => {
@@ -296,7 +316,12 @@ def render(count, findings, demo=False, network=None, previews=None):
 <select aria-label="Filter by issue"><option value="">All issue types</option>{options}</select>
 <button type="button">Reset</button></form>
 <p id="status" role="status">Expand a row for repair guidance.</p>
-""" + "\n".join(finding_row(item, previews) for item in findings) + SCRIPT
+<nav id="results-nav" aria-label="Findings pages" hidden>
+<button type="button" id="previous-results">Previous</button>
+<span role="status" id="range"></span>
+<button type="button" id="next-results">Next</button></nav>
+<div id="results">
+""" + "\n".join(finding_row(item, previews) for item in findings) + "</div>" + SCRIPT
     elif count:
         body = "<h2>No local link or anchor problems found</h2>"
     else:
@@ -304,6 +329,8 @@ def render(count, findings, demo=False, network=None, previews=None):
     if network:
         # Keep filenames out of executable JS and prevent closing the JSON element.
         data = json.dumps(network, ensure_ascii=True).replace("<", "\\u003c")
+        if findings:
+            body = '<p><a href="#map">Jump to page connections ↓</a></p>' + body
         body += MAP.replace("DATA", data)
     return Template(PAGE).substitute(mode="Synthetic demo" if demo else "Local scan",
                                      files=count, issues=len(findings), body=body,

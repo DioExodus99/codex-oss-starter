@@ -11,7 +11,19 @@ const visible = () => document.querySelectorAll("details:not([hidden])").length;
 function expect(condition, label) {
   if (!condition) throw new Error(label);
 }
-expect(visible() === 5, "initial");
+const moreResults = document.getElementById("next-results");
+const prevResults = document.getElementById("previous-results");
+expect(visible() === 25 && prevResults.disabled, "initial page");
+moreResults.click();
+expect(document.getElementById("range").textContent === "26–50 of 1001", "second page");
+prevResults.click();
+for (let i = 0; i < 40; i++) moreResults.click();
+expect(visible() === 1 && moreResults.disabled, "last finding");
+search.value = "unique-final-link";
+search.dispatchEvent(new Event("input"));
+expect(visible() === 1 && document.querySelector("summary").textContent.includes("unique-final-link"), "search all pages");
+search.value = "";
+
 category.value = 'missing anchor';
 category.dispatchEvent(new Event('change'));
 expect(visible() === 2, "category");
@@ -28,7 +40,8 @@ search.value = 'unmatched';
 search.dispatchEvent(new Event('input'));
 expect(!visible() && document.querySelector('#status').textContent.includes("No matches"), "empty");
 document.querySelector("button").click();
-expect(visible() === 5, "reset");
+expect(visible() === 25 && prevResults.disabled, "reset");
+expect(document.querySelector('details[open] .preview'), 'preserve expansion');
 const pagePicker = document.querySelector('#page');
 expect(pagePicker.value === 'guide.md', "most incoming pages");
 expect(document.querySelectorAll('#incoming button').length === 2, "incoming sources");
@@ -76,6 +89,12 @@ with TemporaryDirectory() as tmp:
     page = Path(tmp) / "demo.html"
     subprocess.run([sys.executable, ".", "dashboard", "--demo", "--output", page], check=True)
     html = page.read_text(encoding="utf-8").replace("</body>", PROBE + "</body>")
+    # Extend the synthetic demo in the disposable browser fixture only.
+    extra = ''.join(f'<details data-reason="missing"><summary>issue-{i}</summary></details>'
+                    for i in range(995))
+    extra += '<details data-reason="missing"><summary>unique-final-link</summary></details>'
+    boundary = html.index('</div>', html.index('<div id="results">'))
+    html = html[:boundary] + extra + html[boundary:]
     # Stress the map without changing the sample findings or the shipped report.
     start = html.index('id="network">') + len('id="network">')
     end = html.index('</script>', start)
