@@ -1,4 +1,5 @@
 """Offline report generation, escaping and CLI compatibility."""
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -6,9 +7,9 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from build_tool import bundle
-from check_links import Finding
-from dashboard import render, scan_report
-import json
+from check_links import Finding, anchor_counts
+from dashboard import render, scan_report, suggested_id
+from unittest.mock import patch
 
 
 class DashboardTests(unittest.TestCase):
@@ -35,6 +36,48 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(page.count("<details "), 5)
         self.assertIn("ambiguous anchor", page)
         self.assertNotIn(str(self.root), page)
+
+    def test_preview_keeps_encoded_path_and_query_without_editing(self):
+        page = self.root / "index.md"
+        target = self.root / "my guide.md"
+        page.write_text("[A](my%20guide.md?v=2&lang=en#instal)")
+        target.write_text("## Install")
+        original = (page.read_bytes(), target.read_bytes())
+        self.run_report(1, ".", "--map", "--preview", archive=True)
+        report = self.out.read_text(encoding="utf-8")
+        self.assertIn("my%20guide.md?v=2&amp;lang=en#install</code>", report)
+        self.assertIn("my%20guide.md?v=2&amp;lang=en#instal</code>", report)
+        self.assertEqual(original, (page.read_bytes(), target.read_bytes()))
+        self.out.unlink()
+        self.run_report(1, ".")
+        self.assertNotIn("Suggested destination", self.out.read_text(encoding="utf-8"))
+
+    def test_only_clear_unique_ids(self):
+        self.assertIsNone(suggested_id("setup", {"setup-a": 1, "setup-b": 1}))
+        self.assertIsNone(suggested_id("instal", {"install": 2}))
+        self.assertIsNone(suggested_id("abc", {"help": 1}))
+        self.assertIsNone(suggested_id("id", {"ids": 1}))
+        self.assertEqual(suggested_id("install", {"quick-install": 1}), "quick-install")
+
+    def test_repeated_fragment_uses_one_match_and_no_new_file_reads(self):
+        page = self.root / "guide.md"
+        page.write_text("## Café guide\n\n[one](#caf-guide)\n[two](#caf-guide)", encoding="utf-8")
+        previews = {}
+        with patch("dashboard.suggested_id", wraps=suggested_id) as match, patch(
+                "check_links.anchor_counts", wraps=anchor_counts) as counts:
+            _, issues, _ = scan_report(self.root, False, previews)
+        self.assertEqual(match.call_count, 1)
+        self.assertEqual(counts.call_count, 1)
+        self.assertEqual(len(issues), 2)
+        self.assertEqual([previews[item] for item in issues], ["#caf%C3%A9-guide"] * 2)
+
+    def test_no_repair_for_ambiguous_or_missing_file(self):
+        (self.root / "index.md").write_text(
+            '## Config\n\n<a id="config"></a>\n\n[x](#config) [y](gone.md#instal)')
+        previews = {}
+        _, issues, _ = scan_report(self.root, True, previews)
+        self.assertEqual([item.reason for item in issues], ["ambiguous anchor", "missing"])
+        self.assertEqual(previews, {})
 
     def test_map_includes_unlinked_pages_and_missing_destinations(self):
         (self.root / "orphan.md").touch()

@@ -48,6 +48,18 @@ python docs.pyz dashboard ../my-project --output portable-review.html
 
 Choose a new HTML filename each time. Only the requested report is written. The dashboard checks local paths and Markdown anchors in one snapshot. Use the two-version reviewer to detect a working link that changed meaning. Review the report before sharing because it includes source paths and link targets. The example returns 0. For a real scan, 0 means clean, 1 means findings or no Markdown files, and 2 means an argument or output error. A report is still created for exit 1.
 
+### Preview a heading repair
+
+In the demo report, expand the missing anchor in `README.md`. The current link ends in `guide.md#install`. The preview shows `guide.md#quick-install` because that ID exists once on the same page and has a similar spelling.
+
+~~~sh
+python . dashboard ../my-project --preview --map --output repairs.html
+~~~
+
+For your own scan, add `--preview` to include suggested destinations. You can omit `--map`. The preview preserves the path and query and replaces only the fragment. It skips missing files, duplicate IDs, weak matches and close ties. Repeated references to the same broken ID share a single lookup. No project files are edited and the original finding still counts.
+
+Check the suggested section before copying the destination. Spelling cannot establish the writer's intent. If the section moved to another page, use the two-version reviewer instead. Regenerate your report from a current checkout or newly built archive to see previews.
+
 ### Which pages depend on a guide?
 
 In the dashboard demo, scroll to **Page connections**. The map starts on `guide.md` because two pages link to it. Select `api.md` under **Links to** to see where that guide sends readers. Follow `examples.md` to inspect a missing destination. Select an incoming page to work back toward the source.

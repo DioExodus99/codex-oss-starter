@@ -622,16 +622,22 @@ class Finding(NamedTuple):
         return f"{self.source}:{self.line}: {self.reason}: {self.target}"
 
 
-def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None, on_document=None):
+def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
+         on_document=None, on_missing_anchor=None):
     """Return a deterministic file count and structured findings."""
     root = root.resolve()
     count = 0
     findings = []
     cache = {} if anchors else None
 
+    destination = None
+
     def record(dest, fragment):
         # Called synchronously for the current link, before existence checks.
-        on_reference(location, number, target, dest, fragment)
+        nonlocal destination
+        destination = (dest, fragment)
+        if on_reference:
+            on_reference(location, number, target, dest, fragment)
 
     def unreadable(error):
         folder = Path(error.filename) if error.filename else root
@@ -652,9 +658,14 @@ def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None, 
                 with source.open(encoding="utf-8-sig") as lines:
                     for number, target in targets(lines):
                         error = problem(root, source, target, cache, tracked=tracked,
-                                        on_destination=record if on_reference else None)
+                                        on_destination=record if on_reference or on_missing_anchor else None)
                         if error:
-                            findings.append(Finding(location, number, error, target))
+                            item = Finding(location, number, error, target)
+                            findings.append(item)
+                            if error == "missing anchor" and on_missing_anchor:
+                                # Use the same destination and IDs the checker just validated.
+                                dest, fragment = destination
+                                on_missing_anchor(item, dest, fragment, cache[dest])
                         elif on_link is not None:
                             on_link(source, number, target)
             except UnicodeError:

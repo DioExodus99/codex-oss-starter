@@ -19,6 +19,15 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(count, 1)
         return [s.replace("\\", "/") for s in errors]
 
+    def test_missing_anchor_callback_uses_the_matching_document(self):
+        from check_links import scan
+        (self.root / "first.md").write_text("## Install")
+        self.page.write_text("## Run\n\n[x](../first.md#instal) [ok](#run) [bad](#runx)")
+        seen = []
+        scan(self.root, anchors=True, on_missing_anchor=lambda item, path, fragment, counts:
+             seen.append((path.name, fragment, sorted(counts))))
+        self.assertEqual(seen, [("first.md", "instal", ["install"]), ("guide.md", "runx", ["run"])])
+
     def test_reference_observer_gets_local_destinations_only(self):
         from check_links import scan
         self.page.write_text("[start][id] [outside](../../guide.md)\n\n[id]: ../index.md#go")

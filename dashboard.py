@@ -2,7 +2,9 @@
 import argparse
 import json
 from collections import Counter
+from difflib import get_close_matches, SequenceMatcher
 from html import escape
+from urllib.parse import quote
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -39,6 +41,11 @@ details{background:white;border:1px solid #dce2e9;border-radius:12px;margin-bott
 summary{cursor:pointer;padding:16px;font-weight:600}summary::marker{color:#087968}
 .tag{display:inline-block;background:#fff0db;color:#813806;padding:3px 10px;border-radius:7px;font-size:14px;margin-right:12px}
 code{display:block;margin:6px 0 0 20px;color:#455c76;white-space:pre-wrap;font-weight:400}
+.preview{margin:0;padding:16px 24px;background:#f7f9fc}
+.preview dt{font-size:13px;font-weight:600;color:#465b75}
+.preview dd{margin:4px 0 12px}
+.preview code{margin:0;padding:9px;border-radius:6px;background:#feecea;color:#803529;user-select:all}
+.preview dd:last-child code{background:#dbf5ed;color:#145947}
 details p{margin:0;padding:16px 24px;background:#edf7f5;border-radius:0 0 12px 12px}
 #status,footer{color:#4b6177;font-size:14px}footer{margin-top:28px}
 @media(max-width:600px){.tag{display:block;width:fit-content;margin:4px 0}summary{list-style:none}code{margin-left:0}}
@@ -215,9 +222,35 @@ MAP = """
 </script>"""
 
 
-def scan_report(root, include_map):
+def suggested_id(fragment, counts):
+    """Conservative spelling hint. A matching ID does not prove the reader's intent."""
+    if not 3 <= len(fragment) <= 128:
+        return None
+    candidates = (key for key in counts if 0 < len(key) <= 128)
+    best = get_close_matches(fragment, candidates, n=2, cutoff=0.60)
+    if not best or counts[best[0]] != 1:
+        return None
+    scores = [SequenceMatcher(None, key, fragment).ratio() for key in best]
+    if scores[0] < 0.70 or (len(scores) == 2 and scores[0] - scores[1] < 0.10):
+        return None
+    return best[0]
+
+
+def scan_report(root, include_map, previews=None):
+    matches = {}
+
+    def preview(item, dest, fragment, counts):
+        key = (dest, fragment)
+        if key not in matches:
+            matches[key] = suggested_id(fragment, counts)
+        replacement = matches[key]
+        if replacement:
+            # Preserve the original encoded path and query, including same-page links.
+            previews[item] = item.target.partition("#")[0] + "#" + quote(replacement, safe="")
+
+    observe = preview if previews is not None else None
     if not include_map:
-        return (*scan(root, anchors=True), None)
+        return (*scan(root, anchors=True, on_missing_anchor=observe), None)
     root = root.resolve()
     pages, links = [], []
 
@@ -227,20 +260,30 @@ def scan_report(root, include_map):
             if path != source:
                 links.append((source, path, line))
 
-    count, findings = scan(root, anchors=True, on_reference=record, on_document=pages.append)
+    count, findings = scan(root, anchors=True, on_reference=record, on_document=pages.append,
+                           on_missing_anchor=observe)
     return count, findings, {"pages": pages, "links": links} if pages else None
 
 
-def finding_row(item):
+def finding_row(item, previews):
     reason = escape(item.reason)
     location = escape(item.source) + (f" · line {item.line}" if item.line else "")
     target = f"<code>{escape(item.target)}</code>" if item.target else ""
     hint = HINTS.get(item.reason, "Check access to this source and rescan the folder.")
+    diff = ""
+    if previews is not None and item.reason == "missing anchor":
+        candidate = previews.get(item)
+        if candidate:
+            diff = (f'<dl class="preview"><dt>Current destination</dt><dd><code>{escape(item.target)}</code></dd>'
+                    f'<dt>Suggested destination</dt><dd><code>{escape(candidate)}</code></dd></dl>')
+            hint = "This ID occurs once on the page. Verify the section text before replacing the destination."
+        else:
+            hint = "No clear replacement. Check the rendered heading or investigate a move with diagnose."
     return (f'<details data-reason="{reason}"><summary><span class="tag">{reason}</span> '
-            f'{location}{target}</summary><p>{hint}</p></details>')
+            f'{location}{target}</summary>{diff}<p>{hint}</p></details>')
 
 
-def render(count, findings, demo=False, network=None):
+def render(count, findings, demo=False, network=None, previews=None):
     from string import Template
 
     if findings:
@@ -253,7 +296,7 @@ def render(count, findings, demo=False, network=None):
 <select aria-label="Filter by issue"><option value="">All issue types</option>{options}</select>
 <button type="button">Reset</button></form>
 <p id="status" role="status">Expand a row for repair guidance.</p>
-""" + "\n".join(map(finding_row, findings)) + SCRIPT
+""" + "\n".join(finding_row(item, previews) for item in findings) + SCRIPT
     elif count:
         body = "<h2>No local link or anchor problems found</h2>"
     else:
@@ -267,7 +310,7 @@ def render(count, findings, demo=False, network=None):
                                      sources=len({item.source for item in findings}))
 
 
-def sample():
+def sample(previews=None):
     with TemporaryDirectory() as directory:
         root = Path(directory)
         for name, content in {
@@ -277,13 +320,14 @@ def sample():
             "changes.md": "[Start](guide.md#first-steps)",
         }.items():
             (root / name).write_text(content, encoding="utf-8")
-        return scan_report(root, True)
+        return scan_report(root, True, previews)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", nargs="?", type=Path)
     parser.add_argument("--demo", action="store_true", help="scan temporary sample documents")
+    parser.add_argument("--preview", action="store_true", help="preview likely heading fixes without editing")
     parser.add_argument("--map", action="store_true", help="include local Markdown page connections")
     parser.add_argument("--output", type=Path, required=True, help="a new .html file")
     args = parser.parse_args()
@@ -293,8 +337,12 @@ def main():
         parser.error("provide either a folder or --demo")
     if not args.demo and not args.folder.is_dir():
         parser.error("expected a directory")
-    count, findings, network = sample() if args.demo else scan_report(args.folder, args.map)
-    page = render(count, findings, args.demo, network)
+    previews = {} if args.preview or args.demo else None
+    if args.demo:
+        count, findings, network = sample(previews)
+    else:
+        count, findings, network = scan_report(args.folder, args.map, previews)
+    page = render(count, findings, args.demo, network, previews)
     try:
         with args.output.open("x", encoding="utf-8") as handle:
             handle.write(page)
