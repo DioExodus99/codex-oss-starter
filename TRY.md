@@ -4,6 +4,26 @@ Try one folder with one Python file. The checker runs offline, reads Markdown an
 
 You can also [see an example on GitHub](#try-a-section-move-without-installing-anything) or [build the full reviewer](#run-the-portable-reviewer).
 
+## Find links before changing a heading
+
+[Save the Backlinks version of check_links.py](https://raw.githubusercontent.com/DioExodus99/codex-oss-starter/2d0b47d1f2864191607621a41e2c5cf47b80a7cb/check_links.py) in a new folder. This standalone version includes the basic checks below. Use Python 3.10 or later. Replace the folder and headings with your own.
+
+**Windows PowerShell**
+
+~~~powershell
+py check_links.py "C:\projects\my-project" --backlinks "README.md#install" --backlinks "README.md#first-installation"
+~~~
+
+**macOS or Linux**
+
+~~~sh
+python3 check_links.py "$HOME/projects/my-project" --backlinks "README.md#install" --backlinks "README.md#first-installation"
+~~~
+
+Each match shows a source file, line number and link destination. To [block retired links in CI](README.md#check-a-migration-before-merging), watch only addresses you intend to remove.
+
+[Inspect this version](https://github.com/DioExodus99/codex-oss-starter/blob/2d0b47d1f2864191607621a41e2c5cf47b80a7cb/check_links.py). Its SHA-256 digest is `3d3d5e272fb2f10aea5e9d59aedb1c8861cd77847ac1dc7338d155f852c45a4a`.
+
 ## Try it on your project
 
 1. [Inspect check_links.py on GitHub](https://github.com/DioExodus99/codex-oss-starter/blob/7937c4a24a85e3027fb9fd2dee1a0eb00fd9ef9f/check_links.py) or [save the source file](https://raw.githubusercontent.com/DioExodus99/codex-oss-starter/7937c4a24a85e3027fb9fd2dee1a0eb00fd9ef9f/check_links.py). Keep the name `check_links.py`.
@@ -74,4 +94,4 @@ Try `python3 docs.pyz review examples/before examples/after --bookmarks examples
 
 [Share feedback on GitHub](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md). One example is enough. What did you expect, what happened and would you keep the check enabled? A false warning or a missed problem is especially useful. Please use made-up filenames if the project is private. GitHub issues are public.
 
-For reproducibility, this guide pins the download to commit `7937c4a24a85`. The SHA-256 digest of the single-file download is `9f922e5bb13d85b477bdad02d34754a5bf4b95f0ab13ce6a6268aaad2d7f81f3`.
+The original single-file and portable downloads below the Backlinks example are pinned to commit `7937c4a24a85`. The SHA-256 digest of the original single-file download is `9f922e5bb13d85b477bdad02d34754a5bf4b95f0ab13ce6a6268aaad2d7f81f3`.
