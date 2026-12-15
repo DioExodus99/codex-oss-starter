@@ -45,9 +45,25 @@ Backlinks: 3.
 Markdown files: 2. Problems: 0.
 ~~~
 
-Use a path relative to the scanned folder. Omit the fragment to find links to the whole file, including its sections. The checker compares decoded local paths and exact fragment IDs. It lists each occurrence even after the target disappears. JSON adds a `backlinks` array with `source`, `line` and the original `target`. Matches are informational. Normal scan warnings and exit codes still apply across the entire folder. Add `--anchors` to catch stale headings after editing.
+Use a path relative to the scanned folder. Omit the fragment to find links to the whole file, including its sections. The checker compares decoded local paths and exact fragment IDs. It lists each occurrence even after the target disappears. JSON adds a `backlinks` array with `source`, `line` and the original `target`. Matches are informational by default. Normal scan warnings and exit codes still apply across the entire folder. Add `--anchors` to catch stale headings after editing.
 
 Try it here with `python check_links.py . --backlinks "README.md#contribute"`. This searches links in scanned documents only. It cannot see bookmarks saved in browsers.
+
+### Check a migration before merging
+
+Repeat `--backlinks` to search several destinations in one scan. Each link occurrence appears once, even when both the file and its section match.
+
+~~~sh
+python check_links.py . --backlinks "guide.md#setup" --backlinks "guide.md#first-installation"
+~~~
+
+If the old Setup heading now describes the client, a server link can still pass `--anchors`. Once your team decides to retire that address, use this check in CI.
+
+~~~sh
+python check_links.py . --anchors --backlinks "guide.md#setup" --fail-on-backlinks --fail-empty --format json
+~~~
+
+A match now exits with 1 and sets `backlink_failure` to `true`, even when `problems` is zero. Only use this rule when **all** links to the watched destination should go. The checker cannot tell which links intentionally point at the client. With no matches, normal scan results still determine the exit code. The flag requires at least one `--backlinks` argument.
 
 ## Try it
 

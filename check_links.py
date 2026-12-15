@@ -684,8 +684,10 @@ def main():
                         help="write a human-readable summary or a JSON report")
     parser.add_argument("--fail-empty", action="store_true",
                         help="return status 1 if no Markdown files were found")
-    parser.add_argument("--backlinks", metavar="PATH[#ANCHOR]",
-                        help="also list links to this root-relative file or section")
+    parser.add_argument("--backlinks", action="append", metavar="PATH[#ANCHOR]",
+                        help="list links to a root-relative file or section (repeatable)")
+    parser.add_argument("--fail-on-backlinks", action="store_true",
+                        help="return status 1 when any --backlinks destination is referenced")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--anchors-only", action="store_true",
                        help="report broken Markdown fragments and read errors, counting omitted path warnings")
@@ -694,21 +696,24 @@ def main():
     args = parser.parse_args()
     if not args.folder.is_dir():
         parser.error("expected a directory")
-    query = None
+    if args.fail_on_backlinks and not args.backlinks:
+        parser.error("--fail-on-backlinks requires --backlinks")
+    queries = set()
     backlinks = []
-    if args.backlinks is not None:
+    if args.backlinks:
         try:
-            query = backlink_query(args.folder.resolve(), args.backlinks)
+            root = args.folder.resolve()
+            queries = {backlink_query(root, value) for value in args.backlinks}
         except (OSError, ValueError, RuntimeError) as exc:
             parser.error(f"invalid backlink destination: {exc}")
 
     def collect(source, line, target, dest, fragment):
-        path, anchor = query
-        if dest == path and (not anchor or fragment == anchor):
+        # A whole-file query also covers every section. Emit each occurrence once.
+        if (dest, "") in queries or (dest, fragment) in queries:
             backlinks.append(dict(source=source, line=line, target=target))
 
     count, findings = scan(args.folder, anchors=args.anchors or args.anchors_only,
-                           on_reference=collect if query else None)
+                           on_reference=collect if queries else None)
     omitted = 0
     if args.anchors_only:
         total = len(findings)
@@ -717,16 +722,19 @@ def main():
         omitted = total - len(findings)
     if not count and args.fail_empty:
         findings.append(Finding(".", None, "no Markdown files", None))
+    backlink_failure = args.fail_on_backlinks and bool(backlinks)
     if args.format == "json":
         report = {"schema_version": 1, "files": count, "problems": len(findings),
                   "findings": [item._asdict() for item in findings]}
         if args.anchors_only:
             report["omitted_path_warnings"] = omitted
-        if query:
+        if queries:
             report["backlinks"] = backlinks
+        if args.fail_on_backlinks:
+            report["backlink_failure"] = backlink_failure
         print(json.dumps(report))
     else:
-        if query:
+        if queries:
             for link in backlinks:
                 print_output(f"{link['source']}:{link['line']}: {link['target']}")
             print(f"Backlinks: {len(backlinks)}.")
@@ -735,7 +743,9 @@ def main():
         if args.anchors_only:
             print(f"Anchors only. Path warnings omitted: {omitted}.")
         print(f"Markdown files: {count}. Problems: {len(findings)}.")
-    return int(bool(findings))
+        if backlink_failure:
+            print("Matched a watched destination (--fail-on-backlinks).", file=sys.stderr)
+    return int(bool(findings) or backlink_failure)
 
 
 if __name__ == "__main__":

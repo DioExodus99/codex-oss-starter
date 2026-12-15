@@ -56,6 +56,27 @@ class CommandTests(unittest.TestCase):
         for invalid in ("#intro", "../escape", "https://example.org/doc.md", "doc.md?q=1"):
             self.assertEqual(self.invoke("--backlinks", invalid).returncode, 2)
 
+    def test_multiple_backlinks_union_preserves_occurrences(self):
+        (self.root / "guide.md").write_text(
+            "## Install\n## Run\n[a](#install) [b](#run) [c](#install)")
+        args = ("--backlinks", "guide.md#install", "--backlinks", "guide.md#run")
+        matches = self.report(0, *args)["backlinks"]
+        self.assertEqual([item["target"] for item in matches], ["#install", "#run", "#install"])
+        self.assertEqual(self.report(0, *args, "--backlinks", "./guide.md")["backlinks"], matches)
+        self.assertEqual(self.invoke("--backlinks", "../outside", *args).returncode, 2)
+
+    def test_retired_link_can_still_resolve(self):
+        page = self.root / "guide.md"
+        page.write_text("## Setup\n## Server\n[Server](#setup)")
+        args = ("--backlinks", "guide.md#setup", "--anchors", "--fail-on-backlinks")
+        report = self.report(1, *args)
+        self.assertEqual(report["problems"], 0)
+        self.assertTrue(report["backlink_failure"])
+        self.assertIn("Matched a watched destination", self.invoke(*args).stderr)
+        page.write_text("## Setup\n## Server\n[Server](#server)")
+        self.assertFalse(self.report(0, *args)["backlink_failure"])
+        self.assertEqual(self.invoke("--fail-on-backlinks").returncode, 2)
+
     def test_compatibility(self):
         (self.root / "doc.md").write_text("[lost](lost.md)")
         run = self.invoke()
