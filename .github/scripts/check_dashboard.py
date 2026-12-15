@@ -9,10 +9,7 @@ from tempfile import TemporaryDirectory
 
 PROBE = """
 <script>
-window.onerror = message => {
-  document.body.dataset.failed = String(message);
-  return true;
-};
+(() => {
 const visible = () => document.querySelectorAll("details:not([hidden])").length;
 function expect(condition, label) {
   if (!condition) throw new Error(label);
@@ -107,15 +104,12 @@ expect(pagePicker.value === 'hub.md', 'search navigation joins history');
 expect(document.documentElement.scrollWidth <= innerWidth, "overflow");
 expect(performance.getEntriesByType("resource").length === 0, "external resources");
 document.body.dataset.passed = "yes";
+})();
 </script>
 """
 
 SWAP_PROBE = """
 <script nonce="test-only">
-window.onerror = message => {
-  document.body.dataset.failed = String(message);
-  return true;
-};
 const stages = ['original', 'swapped', 'repaired', 'original'];
 const cards = document.querySelectorAll('article');
 const cardHeight = cards[0].offsetHeight;
@@ -133,6 +127,15 @@ document.body.dataset.passed = 'yes';
 
 
 def check_in_chrome(page, name):
+    # Catch script errors even if the test itself fails to parse.
+    handler = """<script nonce="test-only">
+    window.onerror = message => {
+      document.body.dataset.failed = String(message);
+      return true;
+    };
+    </script>"""
+    html = page.read_text(encoding="utf-8").replace("<body>", "<body>" + handler, 1)
+    page.write_text(html, encoding="utf-8")
     for width in (375, 1280):
         result = subprocess.run(["google-chrome", "--headless", "--disable-gpu",
                                  "--no-first-run", "--disable-background-networking",
