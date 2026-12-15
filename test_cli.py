@@ -77,6 +77,34 @@ class CommandTests(unittest.TestCase):
         self.assertFalse(self.report(0, *args)["backlink_failure"])
         self.assertEqual(self.invoke("--fail-on-backlinks").returncode, 2)
 
+    def test_links_into_folder_excludes_internal_navigation_and_similar_names(self):
+        folder = self.root / "phase notes"
+        (folder / "data").mkdir(parents=True)
+        (folder / "data" / "a.txt").touch()
+        (folder / "index.md").write_text("## One\n[local](data/a.txt) [same](#one)")
+        (self.root / "phase notes-old").mkdir()
+        (self.root / "README.md").write_text(
+            "[first](phase%20notes/index.md#one) [second](/phase%20notes/data/a.txt)\n"
+            "[index](phase%20notes/) [old](phase%20notes-old/) [remote](https://example.org/)")
+        args = ("--links-into", "phase notes/", "--anchors")
+        matches = self.report(0, *args)["backlinks"]
+        self.assertEqual([m["target"] for m in matches],
+                         ["phase%20notes/index.md#one", "/phase%20notes/data/a.txt", "phase%20notes/"])
+        self.assertEqual(self.report(0, *args, "--backlinks", "phase notes/index.md#other",
+                                     "--links-into", "phase notes")["backlinks"], matches)
+        self.assertTrue(self.report(1, *args, "--fail-on-backlinks")["backlink_failure"])
+        self.assertIn("Backlinks: 3.", self.invoke(*args).stdout)
+
+    def test_links_into_missing_and_nested_folders(self):
+        (self.root / "docs").mkdir()
+        (self.root / "docs/index.md").write_text("[data](data/book.csv) [old](../gone/a.md)")
+        report = self.report(1, "--links-into", "docs", "--links-into", "docs/data",
+                             "--links-into", "gone", "--backlinks", "gone/a.md")
+        self.assertEqual([m["target"] for m in report["backlinks"]], ["data/book.csv", "../gone/a.md"])
+        self.assertEqual(report["problems"], 2)
+        for value in ("../outside", "docs#id", "docs/index.md", ".", "https://example.org/"):
+            self.assertEqual(self.invoke("--links-into", value).returncode, 2)
+
     def test_compatibility(self):
         (self.root / "doc.md").write_text("[lost](lost.md)")
         run = self.invoke()
@@ -154,6 +182,7 @@ class CommandTests(unittest.TestCase):
             (self.root / "sub").symlink_to(self.root, target_is_directory=True)
         except OSError:
             self.skipTest("symlinks unavailable")
+        self.assertEqual(self.invoke("--links-into", "sub").returncode, 2)
         (self.root / "read.md").write_text("[linked](sub/real.md#missing)")
         self.assertEqual(self.report(1, "--anchors")["findings"][0]["reason"], "symlink path")
         report = self.report(0, "--anchors-only")

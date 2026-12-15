@@ -63,7 +63,25 @@ If the old Setup heading now describes the client, a server link can still pass 
 python check_links.py . --anchors --backlinks "guide.md#setup" --fail-on-backlinks --fail-empty --format json
 ~~~
 
-A match now exits with 1 and sets `backlink_failure` to `true`, even when `problems` is zero. Only use this rule when **all** links to the watched destination should go. The checker cannot tell which links intentionally point at the client. With no matches, normal scan results still determine the exit code. The flag requires at least one `--backlinks` argument.
+A match now exits with 1 and sets `backlink_failure` to `true`, even when `problems` is zero. Only use this rule when **all** links to the watched destination should go. The checker cannot tell which links intentionally point at the client. With no matches, normal scan results still determine the exit code. The flag requires `--backlinks` or `--links-into`.
+
+### Which pages link into a folder I want to move?
+
+Run this from a current source checkout to try it on the bundled examples.
+
+~~~sh
+python check_links.py . --links-into examples/after
+~~~
+
+For a project with a directory of numbered reports, find links from outside the directory before moving it. For example, a project README might link to `phases/README.md`, which in turn links to twenty reports inside `phases`. Only the link from the project README appears. Links directly to the folder, nested files and non-Markdown assets count too.
+
+~~~sh
+python check_links.py ../my-project --links-into phases --links-into results --format json
+~~~
+
+Use paths relative to the scan root. An exact `--backlinks phases` search only matches the folder itself. Each `--links-into` search includes descendants and excludes sources inside that folder. Combine searches in one scan. Each matching occurrence appears once in `backlinks`. A missing folder is allowed so you can check for references left after a move. Add `--fail-on-backlinks` to block those references in CI.
+
+This lists links coming in. Check outgoing relative links and anchors separately with `--anchors` after a move. Use the current checkout for this feature. The earlier pinned single-file downloads predate it.
 
 ## Try it
 

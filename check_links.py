@@ -686,8 +686,10 @@ def main():
                         help="return status 1 if no Markdown files were found")
     parser.add_argument("--backlinks", action="append", metavar="PATH[#ANCHOR]",
                         help="list links to a root-relative file or section (repeatable)")
+    parser.add_argument("--links-into", action="append", metavar="FOLDER",
+                        help="list links from outside a root-relative folder into it (repeatable)")
     parser.add_argument("--fail-on-backlinks", action="store_true",
-                        help="return status 1 when any --backlinks destination is referenced")
+                        help="return status 1 when --backlinks or --links-into finds matches")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--anchors-only", action="store_true",
                        help="report broken Markdown fragments and read errors, counting omitted path warnings")
@@ -696,24 +698,32 @@ def main():
     args = parser.parse_args()
     if not args.folder.is_dir():
         parser.error("expected a directory")
-    if args.fail_on_backlinks and not args.backlinks:
-        parser.error("--fail-on-backlinks requires --backlinks")
-    queries = set()
+    watching = args.backlinks or args.links_into
+    if args.fail_on_backlinks and not watching:
+        parser.error("--fail-on-backlinks requires --backlinks or --links-into")
+    folders = set()
     backlinks = []
-    if args.backlinks:
+    if watching:
         try:
             root = args.folder.resolve()
-            queries = {backlink_query(root, value) for value in args.backlinks}
+            queries = {backlink_query(root, value) for value in args.backlinks or ()}
+            for value in args.links_into or ():
+                folder, anchor = backlink_query(root, value)
+                if anchor or folder == root or (folder.exists() and not folder.is_dir()):
+                    raise ValueError(f"expected a subfolder without a fragment: {value}")
+                folders.add(folder)
         except (OSError, ValueError, RuntimeError) as exc:
             parser.error(f"invalid backlink destination: {exc}")
 
     def collect(source, line, target, dest, fragment):
         # A whole-file query also covers every section. Emit each occurrence once.
-        if (dest, "") in queries or (dest, fragment) in queries:
+        exact = (dest, "") in queries or (dest, fragment) in queries
+        if exact or any(dest.is_relative_to(folder) and not (root / source).is_relative_to(folder)
+                        for folder in folders):
             backlinks.append(dict(source=source, line=line, target=target))
 
     count, findings = scan(args.folder, anchors=args.anchors or args.anchors_only,
-                           on_reference=collect if queries else None)
+                           on_reference=collect if watching else None)
     omitted = 0
     if args.anchors_only:
         total = len(findings)
@@ -728,13 +738,13 @@ def main():
                   "findings": [item._asdict() for item in findings]}
         if args.anchors_only:
             report["omitted_path_warnings"] = omitted
-        if queries:
+        if watching:
             report["backlinks"] = backlinks
         if args.fail_on_backlinks:
             report["backlink_failure"] = backlink_failure
         print(json.dumps(report))
     else:
-        if queries:
+        if watching:
             for link in backlinks:
                 print_output(f"{link['source']}:{link['line']}: {link['target']}")
             print(f"Backlinks: {len(backlinks)}.")
