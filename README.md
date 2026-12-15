@@ -37,7 +37,7 @@ From this checkout, create a sample report with five findings in four temporary 
 python . dashboard --demo --output sample.html
 ~~~
 
-Open `sample.html` in your browser. Filter by **missing anchor**, search for **README**, then expand the remaining row to see a repair suggestion. For longer reports, browse 25 findings per page. Search and filters cover all pages. Reset returns to the first page and keeps expanded rows open. When the map is included, use **Jump to page connections** to skip the results. The report works without a server. Search and filters require JavaScript. Rows still expand with JavaScript disabled.
+Open `sample.html` in your browser and follow its three-step walkthrough. Search for **README**, expand the result to compare the current and suggested destinations, then explore the sample page connections. When a report has several broken headings, **Suggested repairs only** hides findings without a clear, unique spelling match. For longer reports, browse 25 findings per page. Search and filters cover all pages. Reset returns to the first page and keeps expanded rows open. When the map is included, use **Jump to page connections** to skip the results. The report works without a server. Search and filters require JavaScript. Rows still expand with JavaScript disabled.
 
 To check your own folder, use either the source checkout or a newly built portable archive.
 
@@ -68,7 +68,7 @@ In the dashboard demo, scroll to **Page connections**. The map starts on `guide.
 python . dashboard ../my-project --map --output connections.html
 ~~~
 
-Use the arrows below each list to browse up to 20 connected pages at a time. The two lists scroll independently. Follow a link, then choose **Back** inside the map to return to the same page of results and scroll position. Navigation history lasts until you reload the report. Regenerate older reports to get these controls.
+Type part of a path in **Find or select a page** and press Enter to open the first match, or choose from at most 20 matching paths. This bounded chooser stays responsive without adding one browser control for every page in a large project. Use the arrows below each link list to browse up to 20 connected pages at a time. The two lists scroll independently. Follow a link, then choose **Back** inside the map to return to the same page of results and scroll position. Navigation history lasts until you reload the report. Regenerate older reports to get these controls.
 
 Choose any scanned Markdown page, including one with no links. The map groups direct links by page and lists the source line numbers. Several links on one line share a line number. A missing or excluded destination is marked **Unscanned**. A connection can still have a broken heading, so check the findings before changing files.
 

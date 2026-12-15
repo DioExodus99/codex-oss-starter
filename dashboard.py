@@ -36,6 +36,7 @@ h1{font-size:clamp(26px,5vw,40px);letter-spacing:-.04em;margin:12px 0 24px;line-
 strong{display:block;color:white;font-size:28px}h2{font-size:20px;margin:24px 0 10px}
 html{scrollbar-gutter:stable}form{display:flex;gap:10px;flex-wrap:wrap}input,select,button{border:1px solid #b7c4cf;border-radius:9px;background:white;
 padding:11px 14px;font:inherit;color:inherit;min-width:0;max-width:100%}input{flex:1 1 260px}button{background:#096454;color:white;cursor:pointer}
+.check{display:flex;align-items:center;gap:8px;padding:0 8px}.check input{flex:none;width:18px;height:18px;margin:0}
 :focus-visible{outline:3px solid #2885ce;outline-offset:2px}
 details{background:white;border:1px solid #dce2e9;border-radius:12px;margin-bottom:10px;overflow-wrap:anywhere}
 summary{cursor:pointer;padding:16px;font-weight:600}summary::marker{color:#087968}
@@ -59,7 +60,10 @@ overflow-wrap:anywhere;margin-bottom:8px;font-weight:600}
 .flow button:hover{border-color:#096454;background:#e4f8f3}
 .flow small{display:block;font-weight:400;color:#476076;margin-top:4px}
 .focus{padding:18px;background:#124e4b;color:white;border-radius:14px}
-#page{width:100%;color:#172940}#impact{margin:12px 0 0;font-size:15px}
+#page{width:100%;color:#172940}#page-matches{max-height:220px;overflow:auto;margin:8px 0;padding:4px;
+background:#e8eef3;border-radius:10px}#page-matches button{margin-bottom:4px}#page-matches button:last-child{margin-bottom:0}
+#impact{margin:12px 0 0;font-size:15px}.quickstart{padding:16px 22px;background:#e4f8f3;border-radius:12px}
+.quickstart h2{margin-top:0}.quickstart ol{margin-bottom:0}
 .links{height:clamp(240px,38vh,420px);overflow:auto;scrollbar-gutter:stable;padding:5px;
 border-radius:12px;background:#e8eef3;overflow-anchor:none}
 .flow .pager{display:flex;align-items:center;justify-content:space-between;margin:6px 0;font-size:13px}
@@ -83,9 +87,11 @@ SCRIPT = """
 const results = document.getElementById('results');
 const rows = Array.from(results.children, element => ({
   element, reason: element.dataset.reason,
+  preview: element.dataset.preview === 'true',
   summary: element.querySelector('summary').textContent.toLowerCase()
 }));
 const search = document.querySelector('input'), category = document.querySelector('select');
+const repairable = document.getElementById('repairable');
 const nav = document.getElementById('results-nav');
 const previous = document.getElementById('previous-results');
 const more = document.getElementById('next-results');
@@ -107,16 +113,19 @@ function showResults(offset) {
 function filterRows() {
   const query = search.value.trim().toLowerCase();
   const reason = category.value;
-  filtered = !reason && !query ? rows : rows.filter(row =>
-    (!reason || row.reason === reason) && row.summary.includes(query));
+  filtered = !reason && !query && !repairable?.checked ? rows : rows.filter(row =>
+    (!reason || row.reason === reason) && row.summary.includes(query) &&
+    (!repairable?.checked || row.preview));
   showResults(0);
 }
 previous.onclick = () => showResults(start - pageSize);
 more.onclick = () => showResults(start + pageSize);
 search.addEventListener('input', filterRows);
 category.addEventListener('change', filterRows);
+repairable?.addEventListener('change', filterRows);
 document.querySelector('button').addEventListener('click', () => {
   search.value = category.value = '';
+  if (repairable) repairable.checked = false;
   filterRows();
   search.focus();
 });
@@ -135,8 +144,11 @@ MAP = """
 <button type="button" aria-label="Previous incoming links">‹</button>
 <span role="status"></span>
 <button type="button" aria-label="Next incoming links">›</button></div></div>
-<div class="focus"><label for="page">Selected page</label>
-<select id="page"></select><p id="impact" role="status"></p>
+<div class="focus"><label for="page">Find or select a page</label>
+<input id="page" type="search" autocomplete="off" spellcheck="false"
+aria-controls="page-matches" aria-expanded="false" placeholder="Type a filename">
+<div id="page-matches" role="listbox" aria-label="Matching pages" hidden></div>
+<p id="impact" role="status"></p>
 <button type="button" id="back" disabled>← Back</button></div>
 <div><h3>Links to</h3><div id="outgoing" class="links" role="group" aria-label="Links to"></div>
 <div class="pager" id="outgoing-pager">
@@ -167,17 +179,59 @@ MAP = """
     add(node(to).incoming, from, line);
   }
   const picker = byId('page');
-  const options = document.createDocumentFragment();
+  const matches = byId('page-matches');
+  const names = [...nodes.keys()].sort();
   let first = pages[0];
-  for (const name of [...nodes.keys()].sort()) {
-    options.append(new Option(name, name));
+  for (const name of names) {
     if (scanned.has(name) && node(name).incoming.size > node(first).incoming.size) first = name;
   }
-  picker.append(options);
   const limit = 20;
+  const matchLimit = 20;
   const entries = new WeakMap();
   const trail = [];
   let current;
+  let pageResults = [];
+  function closeMatches() {
+    pageResults = [];
+    matches.replaceChildren();
+    matches.hidden = true;
+    picker.setAttribute('aria-expanded', 'false');
+  }
+  function findPages(query) {
+    const value = query.toLowerCase();
+    const found = [];
+    for (const name of names) {
+      if (name.toLowerCase().startsWith(value)) found.push(name);
+      if (found.length === matchLimit) return found;
+    }
+    for (const name of names) {
+      const lower = name.toLowerCase();
+      if (!lower.startsWith(value) && lower.includes(value)) found.push(name);
+      if (found.length === matchLimit) break;
+    }
+    return found;
+  }
+  function searchPages() {
+    const query = picker.value.trim();
+    if (!query || (current && query === current.name)) return closeMatches();
+    pageResults = findPages(query);
+    const fragment = document.createDocumentFragment();
+    if (!pageResults.length) fragment.append('No matching pages');
+    for (const name of pageResults) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('role', 'option');
+      button.textContent = name;
+      button.onclick = () => {
+        visit(name);
+        picker.focus({preventScroll:true});
+      };
+      fragment.append(button);
+    }
+    matches.replaceChildren(fragment);
+    matches.hidden = false;
+    picker.setAttribute('aria-expanded', 'true');
+  }
   function column(id, group, offset, scroll) {
     const panel = byId(id);
     const pager = byId(id + '-pager');
@@ -225,6 +279,7 @@ MAP = """
     current = state;
     const name = state.name;
     picker.value = name;
+    closeMatches();
     byId('back').disabled = !trail.length;
     const {incoming, outgoing} = node(name);
     byId('impact').textContent = (scanned.has(name) ? '' : 'Unscanned · ') +
@@ -232,7 +287,20 @@ MAP = """
     column('incoming', incoming, state.incoming, state.left);
     column('outgoing', outgoing, state.outgoing, state.right);
   }
-  picker.onchange = () => visit(picker.value);
+  picker.oninput = searchPages;
+  picker.onfocus = () => picker.select();
+  picker.onkeydown = event => {
+    if (event.key === 'Escape') {
+      picker.value = current.name;
+      closeMatches();
+    } else if (event.key === 'Enter') {
+      const exact = nodes.has(picker.value) ? picker.value : pageResults[0];
+      if (exact) {
+        event.preventDefault();
+        visit(exact);
+      }
+    }
+  };
   byId('back').onclick = () => {
     if (trail.length) show(trail.pop());
     picker.focus({preventScroll:true});
@@ -299,7 +367,8 @@ def finding_row(item, previews):
             hint = "This ID occurs once on the page. Verify the section text before replacing the destination."
         else:
             hint = "No clear replacement. Check the rendered heading or investigate a move with diagnose."
-    return (f'<details data-reason="{reason}"><summary><span class="tag">{reason}</span> '
+    return (f'<details data-reason="{reason}" data-preview="{str(bool(diff)).lower()}">'
+            f'<summary><span class="tag">{reason}</span> '
             f'{location}{target}</summary>{diff}<p>{hint}</p></details>')
 
 
@@ -310,11 +379,13 @@ def render(count, findings, demo=False, network=None, previews=None):
         kinds = Counter(item.reason for item in findings)
         options = "".join(f'<option value="{escape(k)}">{escape(k)} ({n})</option>'
                           for k, n in sorted(kinds.items()))
+        repair_filter = ('<label class="check"><input type="checkbox" id="repairable">'
+                         'Suggested repairs only</label>' if previews and any(previews.values()) else '')
         body = f"""<h2>Explore findings</h2>
 <form onsubmit="return false">
 <input type="search" aria-label="Search findings" placeholder="Search files or targets">
 <select aria-label="Filter by issue"><option value="">All issue types</option>{options}</select>
-<button type="button">Reset</button></form>
+{repair_filter}<button type="button">Reset</button></form>
 <p id="status" role="status">Expand a row for repair guidance.</p>
 <nav id="results-nav" aria-label="Findings pages" hidden>
 <button type="button" id="previous-results">Previous</button>
@@ -332,6 +403,12 @@ def render(count, findings, demo=False, network=None, previews=None):
         if findings:
             body = '<p><a href="#map">Jump to page connections ↓</a></p>' + body
         body += MAP.replace("DATA", data)
+    if demo:
+        body = ("<section class=\"quickstart\"><h2>Try this offline demo</h2><ol>"
+                "<li>Search for <b>README</b>.</li>"
+                "<li>Expand the result to compare its current and suggested destinations.</li>"
+                "<li>Clear the search, then use Page connections to follow links between sample pages.</li>"
+                "</ol></section>" + body)
     return Template(PAGE).substitute(mode="Synthetic demo" if demo else "Local scan",
                                      files=count, issues=len(findings), body=body,
                                      sources=len({item.source for item in findings}))

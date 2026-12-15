@@ -35,6 +35,8 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("Synthetic demo", page)
         self.assertEqual(page.count("<details "), 5)
         self.assertIn("ambiguous anchor", page)
+        self.assertIn("Try this offline demo", page)
+        self.assertIn('id="repairable"', page)
         self.assertNotIn(str(self.root), page)
 
     def test_preview_keeps_encoded_path_and_query_without_editing(self):
@@ -78,6 +80,7 @@ class DashboardTests(unittest.TestCase):
         _, issues, _ = scan_report(self.root, True, previews)
         self.assertEqual([item.reason for item in issues], ["ambiguous anchor", "missing"])
         self.assertEqual(previews, {})
+        self.assertNotIn('id="repairable"', render(1, issues, previews=previews))
 
     def test_map_includes_unlinked_pages_and_missing_destinations(self):
         (self.root / "orphan.md").touch()

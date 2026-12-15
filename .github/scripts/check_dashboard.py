@@ -27,6 +27,12 @@ search.value = "";
 category.value = 'missing anchor';
 category.dispatchEvent(new Event('change'));
 expect(visible() === 2, "category");
+const repairable = document.getElementById('repairable');
+repairable.checked = true;
+repairable.dispatchEvent(new Event('change'));
+expect(visible() === 1, "suggested repairs only");
+repairable.checked = false;
+repairable.dispatchEvent(new Event('change'));
 search.value = 'readme';
 search.dispatchEvent(new Event('input'));
 expect(visible() === 1, "search");
@@ -44,6 +50,7 @@ expect(visible() === 25 && prevResults.disabled, "reset");
 expect(document.querySelector('details[open] .preview'), 'preserve expansion');
 const pagePicker = document.querySelector('#page');
 expect(pagePicker.value === 'guide.md', "most incoming pages");
+expect(document.querySelectorAll('#page-matches button').length === 0, 'bounded page chooser starts empty');
 expect(document.querySelectorAll('#incoming button').length === 2, "incoming sources");
 document.querySelector('#outgoing button').click();
 expect(pagePicker.value === 'api.md', "outgoing navigation");
@@ -52,11 +59,14 @@ document.querySelector('#outgoing button').click();
 expect(document.querySelector('#impact').textContent.includes('Unscanned'), "missing page");
 document.querySelector('#incoming button').click();
 expect(pagePicker.value === 'api.md', "incoming navigation");
-pagePicker.value = 'README.md';
-pagePicker.dispatchEvent(new Event('change'));
+pagePicker.value = 'README';
+pagePicker.dispatchEvent(new Event('input'));
+expect(document.querySelector('#page-matches button').textContent === 'README.md', 'page search');
+pagePicker.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter'}));
 expect(document.querySelector('#incoming').textContent === 'No direct links', "leaf");
 pagePicker.value = 'hub.md';
-pagePicker.dispatchEvent(new Event('change'));
+pagePicker.dispatchEvent(new Event('input'));
+pagePicker.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter'}));
 const outgoing = document.querySelector('#outgoing');
 const nextPage = document.querySelector('#outgoing-pager button:last-child');
 const height = document.querySelector('.flow').offsetHeight;
@@ -79,6 +89,15 @@ for (let i = 0; i < 49; i++) nextPage.click();
 expect(outgoing.children.length === 1 && nextPage.disabled, 'partial final page');
 document.querySelector('#outgoing-pager button').click();
 expect(outgoing.children.length === 20, 'previous page');
+pagePicker.value = 'archive/page-09';
+pagePicker.dispatchEvent(new Event('input'));
+expect(document.querySelectorAll('#page-matches button').length === 20, 'bounded large-project matches');
+pagePicker.value = 'archive/page-09999.md';
+pagePicker.dispatchEvent(new Event('input'));
+pagePicker.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter'}));
+expect(pagePicker.value === 'archive/page-09999.md', 'open exact page search');
+document.querySelector('#back').click();
+expect(pagePicker.value === 'hub.md', 'search navigation joins history');
 expect(document.documentElement.scrollWidth <= innerWidth, "overflow");
 expect(performance.getEntriesByType("resource").length === 0, "external resources");
 document.body.dataset.passed = "yes";
@@ -104,6 +123,8 @@ with TemporaryDirectory() as tmp:
         leaf = f"leaf-{i}.md"
         graph["pages"].append(leaf)
         graph["links"].append(["hub.md", leaf, i + 1])
+    for i in range(10000):
+        graph["pages"].append(f"archive/page-{i:05}.md")
     html = html[:start] + json.dumps(graph) + html[end:]
     page.write_text(html, encoding="utf-8")
     for width in (375, 1280):
