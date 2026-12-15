@@ -191,6 +191,8 @@ aria-describedby="page-help" placeholder="Type a filename">
   }
   const picker = byId('page');
   const matches = byId('page-matches');
+  const help = byId('page-help');
+  const defaultHelp = help.textContent;
   const names = [...nodes.keys()].sort();
   let first = pages[0];
   for (const name of names) {
@@ -210,6 +212,7 @@ aria-describedby="page-help" placeholder="Type a filename">
     matches.replaceChildren();
     matches.hidden = true;
     picker.setAttribute('aria-expanded', 'false');
+    help.textContent = defaultHelp;
   }
   function findPages(query) {
     const value = query.toLowerCase();
@@ -218,12 +221,15 @@ aria-describedby="page-help" placeholder="Type a filename">
       const lower = name.toLowerCase();
       if (lower.startsWith(value)) {
         prefixes.push(name);
-        if (prefixes.length === matchLimit) return prefixes;
-      } else if (others.length < matchLimit && lower.includes(value)) {
+        if (prefixes.length > matchLimit) {
+          return {pages:prefixes.slice(0, matchLimit), truncated:true};
+        }
+      } else if (others.length <= matchLimit && lower.includes(value)) {
         others.push(name);
       }
     }
-    return prefixes.concat(others.slice(0, matchLimit - prefixes.length));
+    const found = prefixes.concat(others);
+    return {pages:found.slice(0, matchLimit), truncated:found.length > matchLimit};
   }
   function cancelSearch() {
     picker.value = current.name;
@@ -245,7 +251,9 @@ aria-describedby="page-help" placeholder="Type a filename">
     closeMatches();
     const query = nodes.has(picker.value) ? picker.value : picker.value.trim();
     if (!query || picker.value === current.name) return;
-    pageResults = findPages(query);
+    const found = findPages(query);
+    pageResults = found.pages;
+    if (found.truncated) help.textContent = 'Showing first 20 matches · keep typing to narrow';
     const fragment = document.createDocumentFragment();
     if (!pageResults.length) fragment.append('No matching pages');
     for (const [index, name] of pageResults.entries()) {

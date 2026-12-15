@@ -70,7 +70,7 @@ In the dashboard demo, scroll to **Page connections**. The map starts on `guide.
 python . dashboard ../my-project --map --output connections.html
 ~~~
 
-Type part of a path in **Find or select a page**. Use ↑ and ↓ to choose from up to 20 matches, Enter to open a page, or Esc to restore the current path. Without an arrow selection, Enter opens the exact path if present, otherwise the first match. In the demo, type `api`, press ↓ and Enter, then choose **Back** to return to the guide. Selecting the current page closes the search without adding a history entry.
+Type part of a path in **Find or select a page**. Use ↑ and ↓ to choose from up to 20 matches, Enter to open a page, or Esc to restore the current path. When more pages match, the control says it is showing the first 20; keep typing to narrow the list. Without an arrow selection, Enter opens the exact path if present, otherwise the first match. In the demo, type `api`, press ↓ and Enter, then choose **Back** to return to the guide. Selecting the current page closes the search without adding a history entry.
 
 Use the arrows below each link list to browse up to 20 connected pages at a time. The two lists scroll independently. Follow a link, then choose **Back** inside the map to return to the same page of results and scroll position. Navigation history lasts until you reload the report. Regenerate older reports to get these controls.
 

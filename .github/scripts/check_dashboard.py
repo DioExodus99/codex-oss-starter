@@ -112,6 +112,8 @@ document.querySelector('#outgoing-pager button').click();
 expect(outgoing.children.length === 20, 'previous page');
 typePath('archive/page-09');
 expect(list.children.length === 20, 'bounded large-project matches');
+expect(document.getElementById('page-help').textContent.includes('first 20 matches'),
+       'large-project search explains match limit');
 const viewTop = window.scrollY;
 press('ArrowUp');
 expect(list.lastChild.getAttribute('aria-selected') === 'true' && list.scrollTop > 0 &&
@@ -128,6 +130,8 @@ expect(pagePicker.value === 'archive/page-09001.md' && list.hidden, 'open keyboa
 document.getElementById('back').click();
 expect(pagePicker.value === 'hub.md', 'return from keyboard selection');
 typePath('archive/page-09999.md');
+expect(!document.getElementById('page-help').textContent.includes('first 20 matches'),
+       'narrow search restores keyboard help');
 press('Enter');
 expect(pagePicker.value === 'archive/page-09999.md', 'open exact page search');
 document.querySelector('#back').click();

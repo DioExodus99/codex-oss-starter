@@ -37,6 +37,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("ambiguous anchor", page)
         self.assertIn("Try this offline demo", page)
         self.assertIn('id="repairable"', page)
+        self.assertIn("Showing first 20 matches", page)
         self.assertNotIn(str(self.root), page)
 
     def test_preview_keeps_encoded_path_and_query_without_editing(self):
