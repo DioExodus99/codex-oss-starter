@@ -8,6 +8,7 @@ A link can still work after a change and send readers to the wrong instructions.
 
 | What you want to check | Command |
 | --- | --- |
+| Find links before renaming a heading | [List backlinks](#find-links-before-renaming-a-heading) |
 | Try a read-only review with Codex | [Prompts and expected findings](CODEX_REVIEW.md) |
 | Check bookmarks readers saved outside your project | [Try a fixed list of addresses](#check-readers-saved-bookmarks) |
 | Add a summary to a GitHub Actions run | [Example pull request workflow](#review-a-pull-request-in-ci) |
@@ -24,6 +25,29 @@ A link can still work after a change and send readers to the wrong instructions.
 | Inspect section moves in one guide | `python compare_sections.py old.md new.md` |
 
 [Read the findings](research/RESULTS.md) or [inspect the 22 public README comparisons](research/READMES.md). This independent project includes [instructions for Codex](AGENTS.md) and a [pull request template](.github/pull_request_template.md).
+
+## Find links before renaming a heading
+
+Before changing **Install** to **Quick Install**, find the pages that still send readers to the old heading. From this checkout, point the checker at your project.
+
+~~~sh
+python check_links.py ../my-project --backlinks "README.md#install"
+python check_links.py ../my-project --backlinks "README.md#install" --anchors --format json
+~~~
+
+For a README with an install badge and a text link, plus a security guide that links back to it, the first command might show
+
+~~~text
+README.md:1: #install
+README.md:2: #install
+SECURITY.md:1: README.md#install
+Backlinks: 3.
+Markdown files: 2. Problems: 0.
+~~~
+
+Use a path relative to the scanned folder. Omit the fragment to find links to the whole file, including its sections. The checker compares decoded local paths and exact fragment IDs. It lists each occurrence even after the target disappears. JSON adds a `backlinks` array with `source`, `line` and the original `target`. Matches are informational. Normal scan warnings and exit codes still apply across the entire folder. Add `--anchors` to catch stale headings after editing.
+
+Try it here with `python check_links.py . --backlinks "README.md#contribute"`. This searches links in scanned documents only. It cannot see bookmarks saved in browsers.
 
 ## Try it
 

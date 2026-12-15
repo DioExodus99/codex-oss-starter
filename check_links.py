@@ -556,12 +556,23 @@ def local_path(root, base, path):
     return dest, None
 
 
-def problem(root, source, target, sections_cache=None, *, tracked=None):
+def backlink_query(root, target):
+    """Interpret a requested destination relative to the scan root."""
+    url = urlsplit(target)
+    if url.scheme or url.netloc or not url.path or url.query:
+        raise ValueError("expected a local path with an optional #fragment")
+    dest, reason = local_path(root, root, unquote(url.path).lstrip("/"))
+    if reason:
+        raise ValueError(reason)
+    return dest, unquote(url.fragment)
+
+
+def problem(root, source, target, sections_cache=None, *, tracked=None, on_destination=None):
     try:
         url = urlsplit(target)
         if url.scheme or url.netloc:
             return None
-        fragment = unquote(url.fragment) if sections_cache is not None else ""
+        fragment = unquote(url.fragment) if sections_cache is not None or on_destination else ""
         if not url.path and not fragment:
             return None
         path = unquote(url.path)
@@ -571,13 +582,16 @@ def problem(root, source, target, sections_cache=None, *, tracked=None):
             dest, reason = local_path(root, base, path.lstrip("/"))
             if reason:
                 return reason
+        if on_destination:
+            # Keep references visible after the file or heading has disappeared.
+            on_destination(dest, fragment)
         if not dest.exists():
             # Git reviews materialize only Markdown. Other tracked files and
             # directories can be checked against their exact repository paths.
             if tracked is not None and tracked(dest.relative_to(root).as_posix()):
                 return None
             return "missing"
-        if (fragment and dest.suffix.lower() == ".md" and dest.is_file()
+        if (sections_cache is not None and fragment and dest.suffix.lower() == ".md" and dest.is_file()
                 and IGNORE.isdisjoint(dest.relative_to(root).parts)):
             if dest not in sections_cache:
                 try:
@@ -608,12 +622,16 @@ class Finding(NamedTuple):
         return f"{self.source}:{self.line}: {self.reason}: {self.target}"
 
 
-def scan(root, *, anchors=False, on_link=None, tracked=None):
+def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None):
     """Return a deterministic file count and structured findings."""
     root = root.resolve()
     count = 0
     findings = []
     cache = {} if anchors else None
+
+    def record(dest, fragment):
+        # Called synchronously for the current link, before existence checks.
+        on_reference(location, number, target, dest, fragment)
 
     def unreadable(error):
         folder = Path(error.filename) if error.filename else root
@@ -631,7 +649,8 @@ def scan(root, *, anchors=False, on_link=None, tracked=None):
             try:
                 with source.open(encoding="utf-8-sig") as lines:
                     for number, target in targets(lines):
-                        error = problem(root, source, target, cache, tracked=tracked)
+                        error = problem(root, source, target, cache, tracked=tracked,
+                                        on_destination=record if on_reference else None)
                         if error:
                             findings.append(Finding(location, number, error, target))
                         elif on_link is not None:
@@ -665,6 +684,8 @@ def main():
                         help="write a human-readable summary or a JSON report")
     parser.add_argument("--fail-empty", action="store_true",
                         help="return status 1 if no Markdown files were found")
+    parser.add_argument("--backlinks", metavar="PATH[#ANCHOR]",
+                        help="also list links to this root-relative file or section")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--anchors-only", action="store_true",
                        help="report broken Markdown fragments and read errors, counting omitted path warnings")
@@ -673,7 +694,21 @@ def main():
     args = parser.parse_args()
     if not args.folder.is_dir():
         parser.error("expected a directory")
-    count, findings = scan(args.folder, anchors=args.anchors or args.anchors_only)
+    query = None
+    backlinks = []
+    if args.backlinks is not None:
+        try:
+            query = backlink_query(args.folder.resolve(), args.backlinks)
+        except (OSError, ValueError, RuntimeError) as exc:
+            parser.error(f"invalid backlink destination: {exc}")
+
+    def collect(source, line, target, dest, fragment):
+        path, anchor = query
+        if dest == path and (not anchor or fragment == anchor):
+            backlinks.append(dict(source=source, line=line, target=target))
+
+    count, findings = scan(args.folder, anchors=args.anchors or args.anchors_only,
+                           on_reference=collect if query else None)
     omitted = 0
     if args.anchors_only:
         total = len(findings)
@@ -687,8 +722,14 @@ def main():
                   "findings": [item._asdict() for item in findings]}
         if args.anchors_only:
             report["omitted_path_warnings"] = omitted
+        if query:
+            report["backlinks"] = backlinks
         print(json.dumps(report))
     else:
+        if query:
+            for link in backlinks:
+                print_output(f"{link['source']}:{link['line']}: {link['target']}")
+            print(f"Backlinks: {len(backlinks)}.")
         for item in findings:
             print(item.message(), file=sys.stderr)
         if args.anchors_only:

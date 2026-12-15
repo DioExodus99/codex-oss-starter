@@ -27,6 +27,35 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(result["problems"], len(result["findings"]))
         return result
 
+    def test_backlinks_before_and_after_rename(self):
+        page = self.root / "README.md"
+        links = "[![badge](https://example.org/b.svg)](#install)\n[Install](#install)\n"
+        page.write_text(links + "## Install")
+        (self.root / "SECURITY.md").write_text("[setup](/README.md#%69nstall)")
+        args = ("--backlinks", "README.md#install")
+        result = self.invoke(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [
+            "README.md:1: #install", "README.md:2: #install",
+            "SECURITY.md:1: /README.md#%69nstall", "Backlinks: 3.",
+            "Markdown files: 2. Problems: 0."])
+        page.write_text(links.replace("#install", "#quick-install") + "## Quick Install")
+        self.assertEqual(self.report(0, *args)["problems"], 0)
+        report = self.report(1, *args, "--anchors")
+        self.assertEqual(report["backlinks"], [
+            dict(source="SECURITY.md", line=1, target="/README.md#%69nstall")])
+        self.assertEqual(report["findings"][0]["reason"], "missing anchor")
+
+    def test_backlinks_to_deleted_file_and_invalid_queries(self):
+        (self.root / "guide.md").write_text(
+            "[a](old%20doc.md) [b](old%20doc.md#intro) [web](https://example.org/old%20doc.md)")
+        report = self.report(1, "--backlinks", "old doc.md")
+        self.assertEqual(len(report["backlinks"]), 2)
+        self.assertEqual(report["problems"], 2)
+        self.assertEqual(self.report(1, "--backlinks", "other.md")["backlinks"], [])
+        for invalid in ("#intro", "../escape", "https://example.org/doc.md", "doc.md?q=1"):
+            self.assertEqual(self.invoke("--backlinks", invalid).returncode, 2)
+
     def test_compatibility(self):
         (self.root / "doc.md").write_text("[lost](lost.md)")
         run = self.invoke()

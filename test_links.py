@@ -19,6 +19,14 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(count, 1)
         return [s.replace("\\", "/") for s in errors]
 
+    def test_reference_observer_gets_local_destinations_only(self):
+        from check_links import scan
+        self.page.write_text("[start][id] [outside](../../guide.md)\n\n[id]: ../index.md#go")
+        seen = []
+        scan(self.root, on_reference=lambda *args: seen.append(args))
+        self.assertEqual(seen, [("docs/guide.md", 1, "../index.md#go",
+                                 self.root.resolve() / "index.md", "go")])
+
     def test_virtual_assets_still_obey_the_folder_boundary(self):
         from check_links import scan
         self.page.write_text("[one](../a%20b.png) [two](../../escape) [three](missing.png)")
