@@ -7,6 +7,7 @@ import sys
 def main():
     commands = {
         "check": "check links in one folder",
+        "dashboard": "save an interactive offline HTML report",
         "diagnose": "investigate a finding with the Question Tree",
         "compare": "compare the sections of two Markdown files",
         "review": "review two documentation folders",
@@ -25,6 +26,8 @@ def main():
         from demo import main as run
     elif args.command == "diagnose":
         from diagnose import main as run
+    elif args.command == "dashboard":
+        from dashboard import main as run
     elif args.command == "check":
         from check_links import main as run
     elif args.command == "compare":

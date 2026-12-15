@@ -8,6 +8,7 @@ A link can still work after a change and send readers to the wrong instructions.
 
 | What you want to check | Command |
 | --- | --- |
+| Explore results in a browser | [Create an offline dashboard](#explore-findings-in-a-browser) |
 | Investigate a broken link | [Try the Question Tree](#investigate-a-broken-link) |
 | Find links before renaming a heading | [List backlinks](#find-links-before-renaming-a-heading) |
 | Try a read-only review with Codex | [Prompts and expected findings](CODEX_REVIEW.md) |
@@ -26,6 +27,25 @@ A link can still work after a change and send readers to the wrong instructions.
 | Inspect section moves in one guide | `python compare_sections.py old.md new.md` |
 
 [Read the findings](research/RESULTS.md) or [inspect the 22 public README comparisons](research/READMES.md). This independent project includes [instructions for Codex](AGENTS.md) and a [pull request template](.github/pull_request_template.md).
+
+## Explore findings in a browser
+
+From this checkout, create a sample report with five findings in four temporary documents.
+
+~~~sh
+python . dashboard --demo --output sample.html
+~~~
+
+Open `sample.html` in your browser. Filter by **missing anchor**, search for **README**, then expand the remaining row to see a repair suggestion. Reset restores the full list. The report works without a server. Search and filters require JavaScript. Rows still expand with JavaScript disabled.
+
+To check your own folder, use either the source checkout or a newly built portable archive.
+
+~~~sh
+python . dashboard ../my-project --output review.html
+python docs.pyz dashboard ../my-project --output portable-review.html
+~~~
+
+Choose a new HTML filename each time. Only the requested report is written. The dashboard checks local paths and Markdown anchors in one snapshot. Use the two-version reviewer to detect a working link that changed meaning. Review the report before sharing because it includes source paths and link targets. The example returns 0. For a real scan, 0 means clean, 1 means findings or no Markdown files, and 2 means an argument or output error. A report is still created for exit 1.
 
 ## Investigate a broken link
 
@@ -155,7 +175,7 @@ Copy just `docs.pyz` wherever you need it and run it with Python 3.10 or later. 
 | `python docs.pyz trace` | `trace_section.py` |
 | `python docs.pyz demo` | `demo.py` |
 
-Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --staged` and `python docs.pyz demo --history`. The [earlier download](TRY.md) predates the staged and history demos, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the eight named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
+Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --staged` and `python docs.pyz demo --history`. The [earlier download](TRY.md) predates the staged and history demos, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the nine named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
 
 You can choose a new filename, for example `python build_tool.py "Review docs 東京.pyz"`. If your terminal cannot print a character, the builder escapes it on the checksum line. The actual filename stays as typed. Open it with `python "Review docs 東京.pyz" demo --staged`.
 

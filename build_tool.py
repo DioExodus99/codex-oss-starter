@@ -8,7 +8,7 @@ from zipfile import ZipFile, ZipInfo
 
 
 FILES = ("__main__.py", "check_links.py", "compare_sections.py", "demo.py",
-         "review_docs.py", "review_git.py", "trace_section.py", "diagnose.py", "LICENSE")
+         "review_docs.py", "review_git.py", "trace_section.py", "diagnose.py", "dashboard.py", "LICENSE")
 
 
 def bundle():
