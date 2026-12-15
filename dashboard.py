@@ -32,7 +32,7 @@ main{width:min(960px,92%);margin:4vh auto}header{background:#142941;color:white;
 h1{font-size:clamp(26px,5vw,40px);letter-spacing:-.04em;margin:12px 0 24px;line-height:1.1}
 .stats{display:flex;gap:8%;border-top:1px solid #496077;padding-top:18px;color:#cfdfed;font-size:14px}
 strong{display:block;color:white;font-size:28px}h2{font-size:20px;margin:24px 0 10px}
-form{display:flex;gap:10px;flex-wrap:wrap}input,select,button{border:1px solid #b7c4cf;border-radius:9px;background:white;
+html{scrollbar-gutter:stable}form{display:flex;gap:10px;flex-wrap:wrap}input,select,button{border:1px solid #b7c4cf;border-radius:9px;background:white;
 padding:11px 14px;font:inherit;color:inherit;min-width:0;max-width:100%}input{flex:1 1 260px}button{background:#096454;color:white;cursor:pointer}
 :focus-visible{outline:3px solid #2885ce;outline-offset:2px}
 details{background:white;border:1px solid #dce2e9;border-radius:12px;margin-bottom:10px;overflow-wrap:anywhere}
@@ -50,8 +50,15 @@ overflow-wrap:anywhere;margin-bottom:8px;font-weight:600}
 .flow small{display:block;font-weight:400;color:#476076;margin-top:4px}
 .focus{padding:18px;background:#124e4b;color:white;border-radius:14px}
 #page{width:100%;color:#172940}#impact{margin:12px 0 0;font-size:15px}
+.links{height:clamp(240px,38vh,420px);overflow:auto;scrollbar-gutter:stable;padding:5px;
+border-radius:12px;background:#e8eef3;overflow-anchor:none}
+.flow .pager{display:flex;align-items:center;justify-content:space-between;margin:6px 0;font-size:13px}
+.flow .pager button{width:auto;padding:5px 12px;margin:0}
+.flow button:disabled{opacity:.55;cursor:default}
+.flow .focus button{margin:0;text-align:center;padding:7px}
+#impact{min-height:3.2em}
 .caption{color:#4b6177;font-size:14px}
-@media(max-width:700px){.flow{grid-template-columns:minmax(0,1fr)}.focus{grid-row:1}}
+@media(max-width:700px){.flow{grid-template-columns:minmax(0,1fr)}.focus{grid-row:1}.links{height:200px}}
 </style></head><body><main>
 <header><div class="brand">Codex OSS Starter · $mode</div><h1>Documentation review</h1>
 <div class="stats"><div><strong>$files</strong>Markdown files</div><div><strong>$issues</strong>Findings</div>
@@ -64,15 +71,17 @@ $body
 SCRIPT = """
 <script>
 const rows = [...document.querySelectorAll('details')];
+const summaries = rows.map(row => row.querySelector('summary').textContent.toLowerCase());
 const search = document.querySelector('input'), category = document.querySelector('select');
 function filterRows() {
   const query = search.value.trim().toLowerCase();
   let shown = 0;
-  for (const row of rows) {
-    row.hidden = (category.value && row.dataset.reason !== category.value) ||
-      !row.querySelector('summary').textContent.toLowerCase().includes(query);
-    if (!row.hidden) shown++;
-  }
+  rows.forEach((row, index) => {
+    const hide = (category.value !== '' && row.dataset.reason !== category.value) ||
+      !summaries[index].includes(query);
+    if (row.hidden !== hide) row.hidden = hide;
+    if (!hide) shown++;
+  });
   document.querySelector('#status').textContent = shown ?
     shown + ' of ' + rows.length + ' findings. Expand a row for repair guidance.' :
     'No matches. Clear the filters to see all findings.';
@@ -94,10 +103,19 @@ MAP = """
 <p>Choose a page or follow a connection. Line numbers refer to the page containing the link.</p>
 <noscript>Enable JavaScript to explore the map.</noscript>
 <div class="flow">
-<div><h3>Links from</h3><div id="incoming"></div></div>
+<div><h3>Links from</h3><div id="incoming" class="links" role="group" aria-label="Links from"></div>
+<div class="pager" id="incoming-pager">
+<button type="button" aria-label="Previous incoming links">‹</button>
+<span role="status"></span>
+<button type="button" aria-label="Next incoming links">›</button></div></div>
 <div class="focus"><label for="page">Selected page</label>
-<select id="page"></select><p id="impact" role="status"></p></div>
-<div><h3>Links to</h3><div id="outgoing"></div></div>
+<select id="page"></select><p id="impact" role="status"></p>
+<button type="button" id="back" disabled>← Back</button></div>
+<div><h3>Links to</h3><div id="outgoing" class="links" role="group" aria-label="Links to"></div>
+<div class="pager" id="outgoing-pager">
+<button type="button" aria-label="Previous outgoing links">‹</button>
+<span role="status"></span>
+<button type="button" aria-label="Next outgoing links">›</button></div></div>
 </div>
 <p class="caption">Direct Markdown links only. “Unscanned” can mean a missing or excluded page. Check findings for details.</p>
 </section>
@@ -122,16 +140,35 @@ MAP = """
     add(node(to).incoming, from, line);
   }
   const picker = byId('page');
+  const options = document.createDocumentFragment();
   let first = pages[0];
   for (const name of [...nodes.keys()].sort()) {
-    picker.add(new Option(name, name));
+    options.append(new Option(name, name));
     if (scanned.has(name) && node(name).incoming.size > node(first).incoming.size) first = name;
   }
-  function column(id, group) {
+  picker.append(options);
+  const limit = 20;
+  const entries = new WeakMap();
+  const trail = [];
+  let current;
+  function column(id, group, offset, scroll) {
     const panel = byId(id);
-    panel.replaceChildren();
-    if (!group.size) panel.textContent = 'No direct links';
-    for (const [name, lines] of group) {
+    const pager = byId(id + '-pager');
+    const [prev, counter, next] = pager.children;
+    const end = Math.min(offset + limit, group.size);
+    prev.disabled = offset === 0;
+    next.disabled = end === group.size;
+    counter.textContent = group.size ? (offset + 1) + '–' + end + ' of ' + group.size : '0 links';
+    function turn(start) {
+      current[id] = start;
+      column(id, group, start, 0);
+    }
+    prev.onclick = () => turn(offset - limit);
+    next.onclick = () => turn(offset + limit);
+    const fragment = document.createDocumentFragment();
+    if (!group.size) fragment.append('No direct links');
+    if (!entries.has(group)) entries.set(group, [...group]);
+    for (const [name, lines] of entries.get(group).slice(offset, end)) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = name;
@@ -139,20 +176,41 @@ MAP = """
       info.textContent = (scanned.has(name) ? '' : 'Unscanned · ') +
         (lines.size === 1 ? 'Line ' : 'Lines ') + [...lines].join(', ');
       button.append(info);
-      button.onclick = () => { show(name); picker.focus(); };
-      panel.append(button);
+      button.onclick = () => {
+        visit(name);
+        picker.focus({preventScroll:true});
+      };
+      fragment.append(button);
     }
+    panel.replaceChildren(fragment);
+    panel.scrollTop = scroll;
   }
-  function show(name) {
+  function visit(name) {
+    if (current) {
+      if (current.name === name) return;
+      current.left = byId('incoming').scrollTop;
+      current.right = byId('outgoing').scrollTop;
+      trail.push(current);
+    }
+    show({name, incoming:0, outgoing:0, left:0, right:0});
+  }
+  function show(state) {
+    current = state;
+    const name = state.name;
     picker.value = name;
+    byId('back').disabled = !trail.length;
     const {incoming, outgoing} = node(name);
     byId('impact').textContent = (scanned.has(name) ? '' : 'Unscanned · ') +
       incoming.size + (incoming.size === 1 ? ' page links here' : ' pages link here');
-    column('incoming', incoming);
-    column('outgoing', outgoing);
+    column('incoming', incoming, state.incoming, state.left);
+    column('outgoing', outgoing, state.outgoing, state.right);
   }
-  picker.onchange = () => show(picker.value);
-  show(first);
+  picker.onchange = () => visit(picker.value);
+  byId('back').onclick = () => {
+    if (trail.length) show(trail.pop());
+    picker.focus({preventScroll:true});
+  };
+  visit(first);
 })();
 </script>"""
 

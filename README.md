@@ -56,6 +56,8 @@ In the dashboard demo, scroll to **Page connections**. The map starts on `guide.
 python . dashboard ../my-project --map --output connections.html
 ~~~
 
+Use the arrows below each list to browse up to 20 connected pages at a time. The two lists scroll independently. Follow a link, then choose **Back** inside the map to return to the same page of results and scroll position. Navigation history lasts until you reload the report. Regenerate older reports to get these controls.
+
 Choose any scanned Markdown page, including one with no links. The map groups direct links by page and lists the source line numbers. Several links on one line share a line number. A missing or excluded destination is marked **Unscanned**. A connection can still have a broken heading, so check the findings before changing files.
 
 The map excludes links within the same page, external URLs and non-Markdown targets. It shows one step at a time and cannot predict which links will break after a move. JavaScript is required for map navigation. Real scans include the map only with `--map` because it reveals paths even for clean documents. This feature requires the current checkout or a freshly built archive.

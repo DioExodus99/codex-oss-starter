@@ -1,4 +1,5 @@
 """Run the generated report in the Chrome installation on the Ubuntu CI runner."""
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -37,6 +38,30 @@ expect(pagePicker.value === 'api.md', "incoming navigation");
 pagePicker.value = 'README.md';
 pagePicker.dispatchEvent(new Event('change'));
 expect(document.querySelector('#incoming').textContent === 'No direct links', "leaf");
+pagePicker.value = 'hub.md';
+pagePicker.dispatchEvent(new Event('change'));
+const outgoing = document.querySelector('#outgoing');
+const nextPage = document.querySelector('#outgoing-pager button:last-child');
+const height = document.querySelector('.flow').offsetHeight;
+expect(outgoing.children.length === 20, 'bounded render');
+nextPage.click();
+expect(outgoing.firstChild.textContent.startsWith('leaf-20.md'), 'second page');
+outgoing.scrollTop = 150;
+const before = outgoing.scrollTop;
+expect(before > 0, 'scrollable');
+window.scrollTo(0, document.body.scrollHeight);
+const topBefore = window.scrollY;
+outgoing.children[3].click();
+expect(pagePicker.value === 'leaf-23.md', 'follow large list');
+expect(document.querySelector('.flow').offsetHeight === height, 'stable height');
+expect(window.scrollY === topBefore, 'no viewport jump');
+document.querySelector('#back').click();
+expect(pagePicker.value === 'hub.md' && outgoing.scrollTop === before, 'restore scroll');
+expect(outgoing.firstChild.textContent.startsWith('leaf-20.md'), 'restore page');
+for (let i = 0; i < 49; i++) nextPage.click();
+expect(outgoing.children.length === 1 && nextPage.disabled, 'partial final page');
+document.querySelector('#outgoing-pager button').click();
+expect(outgoing.children.length === 20, 'previous page');
 expect(document.documentElement.scrollWidth <= innerWidth, "overflow");
 expect(performance.getEntriesByType("resource").length === 0, "external resources");
 document.body.dataset.passed = "yes";
@@ -47,6 +72,16 @@ with TemporaryDirectory() as tmp:
     page = Path(tmp) / "demo.html"
     subprocess.run([sys.executable, ".", "dashboard", "--demo", "--output", page], check=True)
     html = page.read_text(encoding="utf-8").replace("</body>", PROBE + "</body>")
+    # Stress the map without changing the sample findings or the shipped report.
+    start = html.index('id="network">') + len('id="network">')
+    end = html.index('</script>', start)
+    graph = json.loads(html[start:end])
+    graph["pages"].append("hub.md")
+    for i in range(1001):
+        leaf = f"leaf-{i}.md"
+        graph["pages"].append(leaf)
+        graph["links"].append(["hub.md", leaf, i + 1])
+    html = html[:start] + json.dumps(graph) + html[end:]
     page.write_text(html, encoding="utf-8")
     for width in (375, 1280):
         result = subprocess.run(["google-chrome", "--headless", "--disable-gpu",
