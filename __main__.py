@@ -7,6 +7,7 @@ import sys
 def main():
     commands = {
         "check": "check links in one folder",
+        "diagnose": "investigate a finding with the Question Tree",
         "compare": "compare the sections of two Markdown files",
         "review": "review two documentation folders",
         "git": "review Git commits or staged changes",
@@ -22,6 +23,8 @@ def main():
     sys.argv[:2] = [f"{program} {args.command}"]
     if args.command == "demo":
         from demo import main as run
+    elif args.command == "diagnose":
+        from diagnose import main as run
     elif args.command == "check":
         from check_links import main as run
     elif args.command == "compare":

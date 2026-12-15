@@ -32,7 +32,7 @@ class BundleTests(unittest.TestCase):
         with ZipFile(self.archive) as archive:
             self.assertEqual(set(archive.namelist()), {
                 "__main__.py", "check_links.py", "compare_sections.py", "review_docs.py",
-                "review_git.py", "trace_section.py", "demo.py", "LICENSE"})
+                "review_git.py", "trace_section.py", "demo.py", "diagnose.py", "LICENSE"})
             self.assertIsNone(archive.testzip())
 
     def test_default_build_and_digest(self):

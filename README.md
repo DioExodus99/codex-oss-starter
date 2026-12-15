@@ -8,6 +8,7 @@ A link can still work after a change and send readers to the wrong instructions.
 
 | What you want to check | Command |
 | --- | --- |
+| Investigate a broken link | [Try the Question Tree](#investigate-a-broken-link) |
 | Find links before renaming a heading | [List backlinks](#find-links-before-renaming-a-heading) |
 | Try a read-only review with Codex | [Prompts and expected findings](CODEX_REVIEW.md) |
 | Check bookmarks readers saved outside your project | [Try a fixed list of addresses](#check-readers-saved-bookmarks) |
@@ -25,6 +26,25 @@ A link can still work after a change and send readers to the wrong instructions.
 | Inspect section moves in one guide | `python compare_sections.py old.md new.md` |
 
 [Read the findings](research/RESULTS.md) or [inspect the 22 public README comparisons](research/READMES.md). This independent project includes [instructions for Codex](AGENTS.md) and a [pull request template](.github/pull_request_template.md).
+
+## Investigate a broken link
+
+From the current checkout, try a temporary example inspired by [The Question Tree](https://github.com/DioExodus99/the-question-tree). No Git setup or API key is needed.
+
+~~~sh
+python . diagnose --demo
+~~~
+
+Choose **1** to inspect the broken link and **1** again to say the heading changed. The guide finds `#quick-install` on the destination page. Try **1**, then **2** instead to investigate a move to another page. The answer you choose determines the next step.
+
+~~~sh
+python . diagnose ../my-project
+python check_links.py ../my-project --anchors --fail-empty
+~~~
+
+The first command checks local files and anchors, then walks through one finding. Type `q` to stop. Similar IDs are spelling hints from the current file. Check the section text before editing. The guide never changes your documents. Run the second command after your repair. A clean scan returns 0, findings or an empty scan return 1, and invalid arguments return 2. The temporary demo expects a finding and returns 0. A newly built portable archive also supports `python docs.pyz diagnose .`. Earlier pinned downloads predate this command.
+
+[GitHub checks](https://github.com/DioExodus99/codex-oss-starter/actions/workflows/checks.yml) are configured to run the tests, link scans and a same-folder comparison on Ubuntu with Python 3.10 and 3.14 for pushes and pull requests to main.
 
 ## Find links before renaming a heading
 
@@ -135,7 +155,7 @@ Copy just `docs.pyz` wherever you need it and run it with Python 3.10 or later. 
 | `python docs.pyz trace` | `trace_section.py` |
 | `python docs.pyz demo` | `demo.py` |
 
-Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --staged` and `python docs.pyz demo --history`. The [earlier download](TRY.md) predates the staged and history demos, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the seven named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
+Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --staged` and `python docs.pyz demo --history`. The [earlier download](TRY.md) predates the staged and history demos, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the eight named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
 
 You can choose a new filename, for example `python build_tool.py "Review docs 東京.pyz"`. If your terminal cannot print a character, the builder escapes it on the checksum line. The actual filename stays as typed. Open it with `python "Review docs 東京.pyz" demo --staged`.
 
