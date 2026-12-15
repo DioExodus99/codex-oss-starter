@@ -1,12 +1,18 @@
 """Run the generated report in the Chrome installation on the Ubuntu CI runner."""
 import json
+from html import unescape
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
 PROBE = """
 <script>
+window.onerror = message => {
+  document.body.dataset.failed = String(message);
+  return true;
+};
 const visible = () => document.querySelectorAll("details:not([hidden])").length;
 function expect(condition, label) {
   if (!condition) throw new Error(label);
@@ -106,6 +112,10 @@ document.body.dataset.passed = "yes";
 
 SWAP_PROBE = """
 <script nonce="test-only">
+window.onerror = message => {
+  document.body.dataset.failed = String(message);
+  return true;
+};
 const stages = ['original', 'swapped', 'repaired', 'original'];
 const cards = document.querySelectorAll('article');
 const cardHeight = cards[0].offsetHeight;
@@ -130,7 +140,10 @@ def check_in_chrome(page, name):
                                  f"--window-size={width},850", "--dump-dom", page.as_uri()],
                                 capture_output=True, text=True, check=True, timeout=40)
         if '<body data-passed="yes">' not in result.stdout:
-            raise SystemExit(f"{name} check failed at width {width}. {result.stderr[-1200:]}")
+            failure = re.search(r'<body[^>]*data-failed="([^"]*)"', result.stdout)
+            detail = unescape(failure.group(1)) if failure else "probe did not finish"
+            raise SystemExit(
+                f"{name} check failed at width {width}: {detail}. {result.stderr[-1200:]}")
         print(f"{name} controls passed at requested width {width}")
 
 
