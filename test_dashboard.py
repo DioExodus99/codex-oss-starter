@@ -61,6 +61,29 @@ class DashboardTests(unittest.TestCase):
         self.assertIsNone(suggested_id("id", {"ids": 1}))
         self.assertEqual(suggested_id("install", {"quick-install": 1}), "quick-install")
 
+    def test_preview_requires_word_overlap_or_same_typo_boundaries(self):
+        clear = {
+            "instal": "install",
+            "instalation": "installation",
+            "quik-start": "quick-start",
+            "caf-guide": "café-guide",
+            "api-referance": "api-reference",
+            "quick-install": "install",
+        }
+        confusable = {
+            "server": "observer",
+            "config": "conflict",
+            "cache": "catch",
+            "install": "uninstall",
+            "model": "module",
+        }
+        for fragment, candidate in clear.items():
+            with self.subTest(fragment=fragment):
+                self.assertEqual(suggested_id(fragment, {candidate: 1}), candidate)
+        for fragment, candidate in confusable.items():
+            with self.subTest(fragment=fragment):
+                self.assertIsNone(suggested_id(fragment, {candidate: 1}))
+
     def test_repeated_fragment_uses_one_match_and_no_new_file_reads(self):
         page = self.root / "guide.md"
         page.write_text("## Café guide\n\n[one](#caf-guide)\n[two](#caf-guide)", encoding="utf-8")

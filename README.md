@@ -58,7 +58,7 @@ In the demo report, expand the missing anchor in `README.md`. The current link e
 python . dashboard ../my-project --preview --map --output repairs.html
 ~~~
 
-For your own scan, add `--preview` to include suggested destinations. You can omit `--map`. The preview preserves the path and query and replaces only the fragment. It skips missing files, duplicate IDs, weak matches and close ties. Repeated references to the same broken ID share a single lookup. No project files are edited and the original finding still counts.
+For your own scan, add `--preview` to include suggested destinations. You can omit `--map`. The preview preserves the path and query and replaces only the fragment. It skips missing files, duplicate IDs, weak matches and close ties. It also rejects character-similar but structurally different IDs: for example, `#server` does not suggest `#observer`, and `#install` does not suggest `#uninstall`. Clear typos such as `#instal` → `#install` and whole-word additions such as `#install` → `#quick-install` can still appear. Repeated references to the same broken ID share a single lookup. No project files are edited and the original finding still counts.
 
 Check the suggested section before copying the destination. Spelling cannot establish the writer's intent. If the section moved to another page, use the two-version reviewer instead. Regenerate your report from a current checkout or newly built archive to see previews.
 

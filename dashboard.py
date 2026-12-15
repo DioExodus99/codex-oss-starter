@@ -361,7 +361,15 @@ def suggested_id(fragment, counts):
     scores = [SequenceMatcher(None, key, fragment).ratio() for key in best]
     if scores[0] < 0.70 or (len(scores) == 2 and scores[0] - scores[1] < 0.10):
         return None
-    return best[0]
+    candidate = best[0]
+    # A high character score alone confuses different words such as server/observer
+    # and install/uninstall. Accept a whole slug word in common, or a very close
+    # typo whose outer characters still agree. This remains a hint, not a repair.
+    words = lambda value: {part for part in value.replace("_", "-").split("-")
+                           if len(part) >= 3}
+    shared_word = bool(words(fragment) & words(candidate))
+    same_boundaries = (fragment[0] == candidate[0] and fragment[-1] == candidate[-1])
+    return candidate if shared_word or (scores[0] >= 0.90 and same_boundaries) else None
 
 
 def scan_report(root, include_map, previews=None):
