@@ -70,7 +70,9 @@ In the dashboard demo, scroll to **Page connections**. The map starts on `guide.
 python . dashboard ../my-project --map --output connections.html
 ~~~
 
-Type part of a path in **Find or select a page** and press Enter to open the first match, or choose from at most 20 matching paths. This bounded chooser stays responsive without adding one browser control for every page in a large project. Use the arrows below each link list to browse up to 20 connected pages at a time. The two lists scroll independently. Follow a link, then choose **Back** inside the map to return to the same page of results and scroll position. Navigation history lasts until you reload the report. Regenerate older reports to get these controls.
+Type part of a path in **Find or select a page**. Use ↑ and ↓ to choose from up to 20 matches, Enter to open a page, or Esc to restore the current path. Without an arrow selection, Enter opens the exact path if present, otherwise the first match. In the demo, type `api`, press ↓ and Enter, then choose **Back** to return to the guide. Selecting the current page closes the search without adding a history entry.
+
+Use the arrows below each link list to browse up to 20 connected pages at a time. The two lists scroll independently. Follow a link, then choose **Back** inside the map to return to the same page of results and scroll position. Navigation history lasts until you reload the report. Regenerate older reports to get these controls.
 
 Choose any scanned Markdown page, including one with no links. The map groups direct links by page and lists the source line numbers. Several links on one line share a line number. A missing or excluded destination is marked **Unscanned**. A connection can still have a broken heading, so check the findings before changing files.
 

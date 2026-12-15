@@ -60,8 +60,10 @@ overflow-wrap:anywhere;margin-bottom:8px;font-weight:600}
 .flow button:hover{border-color:#096454;background:#e4f8f3}
 .flow small{display:block;font-weight:400;color:#476076;margin-top:4px}
 .focus{padding:18px;background:#124e4b;color:white;border-radius:14px}
-#page{width:100%;color:#172940}#page-matches{max-height:220px;overflow:auto;margin:8px 0;padding:4px;
-background:#e8eef3;border-radius:10px}#page-matches button{margin-bottom:4px}#page-matches button:last-child{margin-bottom:0}
+#page{width:100%;color:#172940}#page-matches{position:relative;max-height:220px;overflow:auto;margin:8px 0;padding:4px;
+background:#e8eef3;color:#173956;border-radius:10px}#page-matches button{margin-bottom:4px}#page-matches button:last-child{margin-bottom:0}
+#page-matches button[aria-selected=true]{color:white;background:#096454;border-color:#096454}
+#page-help{display:block;margin-top:8px;color:#c3ebe3}
 #impact{margin:12px 0 0;font-size:15px}.quickstart{padding:16px 22px;background:#e4f8f3;border-radius:12px}
 .quickstart h2{margin-top:0}.quickstart ol{margin-bottom:0}
 .links{height:clamp(240px,38vh,420px);overflow:auto;scrollbar-gutter:stable;padding:5px;
@@ -145,9 +147,11 @@ MAP = """
 <span role="status"></span>
 <button type="button" aria-label="Next incoming links">›</button></div></div>
 <div class="focus"><label for="page">Find or select a page</label>
-<input id="page" type="search" autocomplete="off" spellcheck="false"
-aria-controls="page-matches" aria-expanded="false" placeholder="Type a filename">
+<input id="page" type="text" role="combobox" autocomplete="off" spellcheck="false"
+aria-controls="page-matches" aria-expanded="false" aria-autocomplete="list"
+aria-describedby="page-help" placeholder="Type a filename">
 <div id="page-matches" role="listbox" aria-label="Matching pages" hidden></div>
+<small id="page-help">↑ ↓ to choose · Enter to open · Esc to cancel</small>
 <p id="impact" role="status"></p>
 <button type="button" id="back" disabled>← Back</button></div>
 <div><h3>Links to</h3><div id="outgoing" class="links" role="group" aria-label="Links to"></div>
@@ -191,7 +195,10 @@ aria-controls="page-matches" aria-expanded="false" placeholder="Type a filename"
   const trail = [];
   let current;
   let pageResults = [];
+  let active = -1;
   function closeMatches() {
+    active = -1;
+    picker.removeAttribute('aria-activedescendant');
     pageResults = [];
     matches.replaceChildren();
     matches.hidden = true;
@@ -199,28 +206,48 @@ aria-controls="page-matches" aria-expanded="false" placeholder="Type a filename"
   }
   function findPages(query) {
     const value = query.toLowerCase();
-    const found = [];
-    for (const name of names) {
-      if (name.toLowerCase().startsWith(value)) found.push(name);
-      if (found.length === matchLimit) return found;
-    }
+    const prefixes = [], others = [];
     for (const name of names) {
       const lower = name.toLowerCase();
-      if (!lower.startsWith(value) && lower.includes(value)) found.push(name);
-      if (found.length === matchLimit) break;
+      if (lower.startsWith(value)) {
+        prefixes.push(name);
+        if (prefixes.length === matchLimit) return prefixes;
+      } else if (others.length < matchLimit && lower.includes(value)) {
+        others.push(name);
+      }
     }
-    return found;
+    return prefixes.concat(others.slice(0, matchLimit - prefixes.length));
+  }
+  function cancelSearch() {
+    picker.value = current.name;
+    closeMatches();
+  }
+  function moveSelection(step) {
+    if (active !== -1) matches.children[active].setAttribute('aria-selected', 'false');
+    if (active === -1 && step < 0) active = pageResults.length;
+    active = Math.max(0, Math.min(active + step, pageResults.length - 1));
+    const option = matches.children[active];
+    option.setAttribute('aria-selected', 'true');
+    picker.setAttribute('aria-activedescendant', option.id);
+    // Scroll just the results, keeping the surrounding report in place.
+    const bottom = option.offsetTop + option.offsetHeight;
+    if (option.offsetTop < matches.scrollTop) matches.scrollTop = option.offsetTop;
+    else if (bottom > matches.scrollTop + matches.clientHeight) matches.scrollTop = bottom - matches.clientHeight;
   }
   function searchPages() {
-    const query = picker.value.trim();
-    if (!query || (current && query === current.name)) return closeMatches();
+    closeMatches();
+    const query = nodes.has(picker.value) ? picker.value : picker.value.trim();
+    if (!query || picker.value === current.name) return;
     pageResults = findPages(query);
     const fragment = document.createDocumentFragment();
     if (!pageResults.length) fragment.append('No matching pages');
-    for (const name of pageResults) {
+    for (const [index, name] of pageResults.entries()) {
       const button = document.createElement('button');
       button.type = 'button';
+      button.id = 'match-' + index;
+      button.tabIndex = -1;
       button.setAttribute('role', 'option');
+      button.setAttribute('aria-selected', 'false');
       button.textContent = name;
       button.onclick = () => {
         visit(name);
@@ -230,6 +257,7 @@ aria-controls="page-matches" aria-expanded="false" placeholder="Type a filename"
     }
     matches.replaceChildren(fragment);
     matches.hidden = false;
+    matches.scrollTop = 0;
     picker.setAttribute('aria-expanded', 'true');
   }
   function column(id, group, offset, scroll) {
@@ -268,7 +296,7 @@ aria-controls="page-matches" aria-expanded="false" placeholder="Type a filename"
   }
   function visit(name) {
     if (current) {
-      if (current.name === name) return;
+      if (current.name === name) return cancelSearch();
       current.left = byId('incoming').scrollTop;
       current.right = byId('outgoing').scrollTop;
       trail.push(current);
@@ -290,17 +318,29 @@ aria-controls="page-matches" aria-expanded="false" placeholder="Type a filename"
   picker.oninput = searchPages;
   picker.onfocus = () => picker.select();
   picker.onkeydown = event => {
+    if (event.isComposing) return;
     if (event.key === 'Escape') {
-      picker.value = current.name;
-      closeMatches();
+      event.preventDefault();
+      cancelSearch();
+    } else if (event.key === 'Tab') {
+      cancelSearch();
+    } else if (pageResults.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault();
+      moveSelection(event.key === 'ArrowDown' ? 1 : -1);
     } else if (event.key === 'Enter') {
-      const exact = nodes.has(picker.value) ? picker.value : pageResults[0];
-      if (exact) {
+      const fallback = nodes.has(picker.value) ? picker.value : pageResults[0];
+      const chosen = active === -1 ? fallback : pageResults[active];
+      if (chosen) {
         event.preventDefault();
-        visit(exact);
+        visit(chosen);
       }
     }
   };
+  document.addEventListener('click', event => {
+    if (event.target !== picker && !matches.contains(event.target) && picker.value !== current.name) {
+      cancelSearch();
+    }
+  });
   byId('back').onclick = () => {
     if (trail.length) show(trail.pop());
     picker.focus({preventScroll:true});
