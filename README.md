@@ -39,7 +39,7 @@ From this checkout, create a sample report with five findings in four temporary 
 python . dashboard --demo --output sample.html
 ~~~
 
-Open `sample.html` in your browser and follow its three-step walkthrough. Search for **README**, expand the result to compare the current and suggested destinations, then explore the sample page connections. When a report has several broken headings, **Suggested repairs only** hides findings without a clear, unique spelling match. For longer reports, browse 25 findings per page. Search and filters cover all pages. Reset returns to the first page and keeps expanded rows open. When the map is included, use **Jump to page connections** to skip the results. The report works without a server. Search and filters require JavaScript. Rows still expand with JavaScript disabled.
+The command prints the report path after it writes the file. Open `sample.html` in your browser and follow its three-step walkthrough. Search for **README**, expand the result to compare the current and suggested destinations, then explore the sample page connections. The demo ends with an exact command for scanning your own project with repair previews and the page map. When a report has several broken headings, **Suggested repairs only** hides findings without a clear, unique spelling match. For longer reports, browse 25 findings per page. Search and filters cover all pages. Reset returns to the first page and keeps expanded rows open. When the map is included, use **Jump to page connections** to skip the results. The report works without a server. Search and filters require JavaScript. Rows still expand with JavaScript disabled.
 
 To check your own folder, use either the source checkout or a newly built portable archive.
 

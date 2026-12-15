@@ -72,7 +72,8 @@ background:#e8eef3;color:#173956;border-radius:10px}#page-matches button{margin-
 #page-matches button[aria-selected=true]{color:white;background:#096454;border-color:#096454}
 #page-help{display:block;margin-top:8px;color:#c3ebe3}
 #impact{margin:12px 0 0;font-size:15px}.quickstart{padding:16px 22px;background:#e4f8f3;border-radius:12px}
-.quickstart h2{margin-top:0}.quickstart ol{margin-bottom:0}
+.quickstart h2{margin-top:0}.quickstart h3{font-size:16px;margin:18px 0 4px}.quickstart ol{margin-bottom:0}
+.quickstart code{margin-left:0;padding:8px;background:white;border-radius:6px}
 .links{height:clamp(240px,38vh,420px);overflow:auto;scrollbar-gutter:stable;padding:5px;
 border-radius:12px;background:#e8eef3;overflow-anchor:none}
 .flow .pager{display:flex;align-items:center;justify-content:space-between;margin:6px 0;font-size:13px}
@@ -478,7 +479,9 @@ def render(count, findings, demo=False, network=None, previews=None):
                 "<li>Search for <b>README</b>.</li>"
                 "<li>Expand the result to compare its current and suggested destinations.</li>"
                 "<li>Clear the search, then use Page connections to follow links between sample pages.</li>"
-                "</ol></section>" + body)
+                "</ol><h3>Next: scan your project</h3>"
+                "<code>python . dashboard ../my-project --preview --map --output repairs.html</code>"
+                "<p>The scan stays offline and does not edit the project.</p></section>" + body)
     return Template(PAGE).substitute(mode="Synthetic demo" if demo else "Local scan",
                                      files=count, issues=len(findings), body=body,
                                      sources=len({item.source for item in findings}))
@@ -522,6 +525,7 @@ def main():
             handle.write(page)
     except OSError as exc:
         parser.error(str(exc))
+    print(f"Offline report: {json.dumps(str(args.output), ensure_ascii=True)}.")
     print(f"Markdown files: {count}. Findings: {len(findings)}.")
     return 0 if args.demo else int(not count or bool(findings))
 

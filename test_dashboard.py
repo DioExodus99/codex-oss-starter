@@ -28,14 +28,21 @@ class DashboardTests(unittest.TestCase):
                                  "--output", self.out], cwd=self.root, capture_output=True,
                                 text=True, timeout=15)
         self.assertEqual(result.returncode, status, result.stderr)
+        return result
 
     def test_demo_from_archive(self):
-        self.run_report(0, "--demo", archive=True)
+        result = self.run_report(0, "--demo", archive=True)
         page = self.out.read_text(encoding="utf-8")
+        self.assertEqual(result.stdout.splitlines(), [
+            f'Offline report: "{self.out}".',
+            "Markdown files: 4. Findings: 5.",
+        ])
         self.assertIn("Synthetic demo", page)
         self.assertEqual(page.count("<details "), 5)
         self.assertIn("ambiguous anchor", page)
         self.assertIn("Try this offline demo", page)
+        self.assertIn("Next: scan your project", page)
+        self.assertIn("dashboard ../my-project --preview --map --output repairs.html", page)
         self.assertIn('id="repairable"', page)
         self.assertIn("Showing first 20 matches", page)
         self.assertNotIn(str(self.root), page)
