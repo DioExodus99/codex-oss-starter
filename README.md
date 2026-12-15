@@ -8,6 +8,7 @@ A link can still work after a change and send readers to the wrong instructions.
 
 | What you want to check | Command |
 | --- | --- |
+| See which pages link to a guide | [Explore page connections](#which-pages-depend-on-a-guide) |
 | Explore results in a browser | [Create an offline dashboard](#explore-findings-in-a-browser) |
 | Investigate a broken link | [Try the Question Tree](#investigate-a-broken-link) |
 | Find links before renaming a heading | [List backlinks](#find-links-before-renaming-a-heading) |
@@ -46,6 +47,18 @@ python docs.pyz dashboard ../my-project --output portable-review.html
 ~~~
 
 Choose a new HTML filename each time. Only the requested report is written. The dashboard checks local paths and Markdown anchors in one snapshot. Use the two-version reviewer to detect a working link that changed meaning. Review the report before sharing because it includes source paths and link targets. The example returns 0. For a real scan, 0 means clean, 1 means findings or no Markdown files, and 2 means an argument or output error. A report is still created for exit 1.
+
+### Which pages depend on a guide?
+
+In the dashboard demo, scroll to **Page connections**. The map starts on `guide.md` because two pages link to it. Select `api.md` under **Links to** to see where that guide sends readers. Follow `examples.md` to inspect a missing destination. Select an incoming page to work back toward the source.
+
+~~~sh
+python . dashboard ../my-project --map --output connections.html
+~~~
+
+Choose any scanned Markdown page, including one with no links. The map groups direct links by page and lists the source line numbers. Several links on one line share a line number. A missing or excluded destination is marked **Unscanned**. A connection can still have a broken heading, so check the findings before changing files.
+
+The map excludes links within the same page, external URLs and non-Markdown targets. It shows one step at a time and cannot predict which links will break after a move. JavaScript is required for map navigation. Real scans include the map only with `--map` because it reveals paths even for clean documents. This feature requires the current checkout or a freshly built archive.
 
 ## Investigate a broken link
 

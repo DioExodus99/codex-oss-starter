@@ -1,5 +1,6 @@
 """Create a self-contained, offline HTML report of Markdown link findings."""
 import argparse
+import json
 from collections import Counter
 from html import escape
 from pathlib import Path
@@ -41,6 +42,16 @@ code{display:block;margin:6px 0 0 20px;color:#455c76;white-space:pre-wrap;font-w
 details p{margin:0;padding:16px 24px;background:#edf7f5;border-radius:0 0 12px 12px}
 #status,footer{color:#4b6177;font-size:14px}footer{margin-top:28px}
 @media(max-width:600px){.tag{display:block;width:fit-content;margin:4px 0}summary{list-style:none}code{margin-left:0}}
+#map{margin:32px 0;border-top:1px solid #cfd8df}.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.flow h3,.focus label{display:block;font-size:14px;font-weight:700;margin:0 0 10px}
+.flow button{width:100%;text-align:left;background:white;color:#173956;border:1px solid #c2d5de;
+overflow-wrap:anywhere;margin-bottom:8px;font-weight:600}
+.flow button:hover{border-color:#096454;background:#e4f8f3}
+.flow small{display:block;font-weight:400;color:#476076;margin-top:4px}
+.focus{padding:18px;background:#124e4b;color:white;border-radius:14px}
+#page{width:100%;color:#172940}#impact{margin:12px 0 0;font-size:15px}
+.caption{color:#4b6177;font-size:14px}
+@media(max-width:700px){.flow{grid-template-columns:minmax(0,1fr)}.focus{grid-row:1}}
 </style></head><body><main>
 <header><div class="brand">Codex OSS Starter · $mode</div><h1>Documentation review</h1>
 <div class="stats"><div><strong>$files</strong>Markdown files</div><div><strong>$issues</strong>Findings</div>
@@ -77,6 +88,91 @@ filterRows();
 </script>"""
 
 
+MAP = """
+<section id="map" aria-labelledby="map-title">
+<h2 id="map-title">Page connections</h2>
+<p>Choose a page or follow a connection. Line numbers refer to the page containing the link.</p>
+<noscript>Enable JavaScript to explore the map.</noscript>
+<div class="flow">
+<div><h3>Links from</h3><div id="incoming"></div></div>
+<div class="focus"><label for="page">Selected page</label>
+<select id="page"></select><p id="impact" role="status"></p></div>
+<div><h3>Links to</h3><div id="outgoing"></div></div>
+</div>
+<p class="caption">Direct Markdown links only. “Unscanned” can mean a missing or excluded page. Check findings for details.</p>
+</section>
+<script type="application/json" id="network">DATA</script>
+<script>
+(() => {
+  const byId = id => document.getElementById(id);
+  const {pages, links} = JSON.parse(byId('network').textContent);
+  const scanned = new Set(pages);
+  const nodes = new Map();
+  function node(name) {
+    if (!nodes.has(name)) nodes.set(name, {incoming:new Map(), outgoing:new Map()});
+    return nodes.get(name);
+  }
+  function add(group, name, line) {
+    if (!group.has(name)) group.set(name, new Set());
+    group.get(name).add(line);
+  }
+  pages.forEach(node);
+  for (const [from,to,line] of links) {
+    add(node(from).outgoing, to, line);
+    add(node(to).incoming, from, line);
+  }
+  const picker = byId('page');
+  let first = pages[0];
+  for (const name of [...nodes.keys()].sort()) {
+    picker.add(new Option(name, name));
+    if (scanned.has(name) && node(name).incoming.size > node(first).incoming.size) first = name;
+  }
+  function column(id, group) {
+    const panel = byId(id);
+    panel.replaceChildren();
+    if (!group.size) panel.textContent = 'No direct links';
+    for (const [name, lines] of group) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name;
+      const info = document.createElement('small');
+      info.textContent = (scanned.has(name) ? '' : 'Unscanned · ') +
+        (lines.size === 1 ? 'Line ' : 'Lines ') + [...lines].join(', ');
+      button.append(info);
+      button.onclick = () => { show(name); picker.focus(); };
+      panel.append(button);
+    }
+  }
+  function show(name) {
+    picker.value = name;
+    const {incoming, outgoing} = node(name);
+    byId('impact').textContent = (scanned.has(name) ? '' : 'Unscanned · ') +
+      incoming.size + (incoming.size === 1 ? ' page links here' : ' pages link here');
+    column('incoming', incoming);
+    column('outgoing', outgoing);
+  }
+  picker.onchange = () => show(picker.value);
+  show(first);
+})();
+</script>"""
+
+
+def scan_report(root, include_map):
+    if not include_map:
+        return (*scan(root, anchors=True), None)
+    root = root.resolve()
+    pages, links = [], []
+
+    def record(source, line, target, dest, fragment):
+        if dest.suffix.lower() == ".md":
+            path = dest.relative_to(root).as_posix()
+            if path != source:
+                links.append((source, path, line))
+
+    count, findings = scan(root, anchors=True, on_reference=record, on_document=pages.append)
+    return count, findings, {"pages": pages, "links": links} if pages else None
+
+
 def finding_row(item):
     reason = escape(item.reason)
     location = escape(item.source) + (f" · line {item.line}" if item.line else "")
@@ -86,7 +182,7 @@ def finding_row(item):
             f'{location}{target}</summary><p>{hint}</p></details>')
 
 
-def render(count, findings, demo=False):
+def render(count, findings, demo=False, network=None):
     from string import Template
 
     if findings:
@@ -104,6 +200,10 @@ def render(count, findings, demo=False):
         body = "<h2>No local link or anchor problems found</h2>"
     else:
         body = "<h2>No Markdown files found</h2><p>Check the folder and scan again.</p>"
+    if network:
+        # Keep filenames out of executable JS and prevent closing the JSON element.
+        data = json.dumps(network, ensure_ascii=True).replace("<", "\\u003c")
+        body += MAP.replace("DATA", data)
     return Template(PAGE).substitute(mode="Synthetic demo" if demo else "Local scan",
                                      files=count, issues=len(findings), body=body,
                                      sources=len({item.source for item in findings}))
@@ -119,13 +219,14 @@ def sample():
             "changes.md": "[Start](guide.md#first-steps)",
         }.items():
             (root / name).write_text(content, encoding="utf-8")
-        return scan(root, anchors=True)
+        return scan_report(root, True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", nargs="?", type=Path)
     parser.add_argument("--demo", action="store_true", help="scan temporary sample documents")
+    parser.add_argument("--map", action="store_true", help="include local Markdown page connections")
     parser.add_argument("--output", type=Path, required=True, help="a new .html file")
     args = parser.parse_args()
     if args.output.suffix.lower() != ".html":
@@ -134,8 +235,8 @@ def main():
         parser.error("provide either a folder or --demo")
     if not args.demo and not args.folder.is_dir():
         parser.error("expected a directory")
-    count, findings = sample() if args.demo else scan(args.folder, anchors=True)
-    page = render(count, findings, args.demo)
+    count, findings, network = sample() if args.demo else scan_report(args.folder, args.map)
+    page = render(count, findings, args.demo, network)
     try:
         with args.output.open("x", encoding="utf-8") as handle:
             handle.write(page)

@@ -7,7 +7,8 @@ import unittest
 
 from build_tool import bundle
 from check_links import Finding
-from dashboard import render
+from dashboard import render, scan_report
+import json
 
 
 class DashboardTests(unittest.TestCase):
@@ -34,6 +35,34 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(page.count("<details "), 5)
         self.assertIn("ambiguous anchor", page)
         self.assertNotIn(str(self.root), page)
+
+    def test_map_includes_unlinked_pages_and_missing_destinations(self):
+        (self.root / "orphan.md").touch()
+        (self.root / "doc.md").write_text(
+            "# Home\n[me](#home) [outside](../out.md) [remote](https://example.org/doc.md)\n"
+            "[one](lost%20file.md#x) [two](lost%20file.md#y) [image](image.svg)")
+        count, issues, network = scan_report(self.root, True)
+        self.assertEqual(count, 2)
+        self.assertEqual(len(issues), 4)
+        self.assertEqual(network["pages"], ["doc.md", "orphan.md"])
+        self.assertEqual(network["links"], [("doc.md", "lost file.md", 3)] * 2)
+        self.assertIsNone(scan_report(self.root, False)[2])
+
+    def test_map_is_opt_in_on_clean_project(self):
+        (self.root / "private-name.md").touch()
+        self.run_report(0, ".")
+        self.assertNotIn("private-name.md", self.out.read_text(encoding="utf-8"))
+        self.out.unlink()
+        self.run_report(0, ".", "--map", archive=True)
+        self.assertIn("private-name.md", self.out.read_text(encoding="utf-8"))
+
+    def test_page_names_remain_inert(self):
+        name = "</script><img src=x> $mode 🐍.md"
+        network = {"pages": [name], "links": []}
+        page = render(1, [], network=network)
+        self.assertNotIn("<img", page)
+        payload = page.split('id="network">')[1].split("</script>")[0]
+        self.assertEqual(json.loads(payload), network)
 
     def test_empty_and_clean_differ(self):
         self.run_report(1, ".")

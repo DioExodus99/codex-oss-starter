@@ -622,7 +622,7 @@ class Finding(NamedTuple):
         return f"{self.source}:{self.line}: {self.reason}: {self.target}"
 
 
-def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None):
+def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None, on_document=None):
     """Return a deterministic file count and structured findings."""
     root = root.resolve()
     count = 0
@@ -646,6 +646,8 @@ def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None):
                 continue
             count += 1
             location = source.relative_to(root).as_posix()
+            if on_document is not None:
+                on_document(location)
             try:
                 with source.open(encoding="utf-8-sig") as lines:
                     for number, target in targets(lines):
