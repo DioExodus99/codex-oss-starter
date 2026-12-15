@@ -96,6 +96,12 @@ class ParserTests(unittest.TestCase):
         from check_links import targets
         return list(targets(doc.splitlines()))
 
+    def test_anchor_counts_keep_generated_heading_context(self):
+        from check_links import anchor_counts
+        counts = anchor_counts(["# Home\n", "\n", "## Quick install\n"])
+        section = counts.heading_sections["quick-install"]
+        self.assertEqual((section.title, section.line), ("Quick install", 3))
+
     def test_gap(self):
         self.assertEqual(self.extract("[a]`x`(gone.md)"), [])
         self.assertEqual(self.extract("[a](gone.md)`x`"), [(1, "gone.md")])

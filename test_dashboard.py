@@ -49,6 +49,7 @@ class DashboardTests(unittest.TestCase):
         report = self.out.read_text(encoding="utf-8")
         self.assertIn("my%20guide.md?v=2&amp;lang=en#install</code>", report)
         self.assertIn("my%20guide.md?v=2&amp;lang=en#instal</code>", report)
+        self.assertIn("Matching heading</dt><dd><code>Install · line 1</code>", report)
         self.assertEqual(original, (page.read_bytes(), target.read_bytes()))
         self.out.unlink()
         self.run_report(1, ".")
@@ -94,7 +95,10 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(match.call_count, 1)
         self.assertEqual(counts.call_count, 1)
         self.assertEqual(len(issues), 2)
-        self.assertEqual([previews[item] for item in issues], ["#caf%C3%A9-guide"] * 2)
+        self.assertEqual([previews[item].destination for item in issues],
+                         ["#caf%C3%A9-guide"] * 2)
+        self.assertEqual([previews[item].heading for item in issues], ["Café guide"] * 2)
+        self.assertEqual([previews[item].line for item in issues], [1] * 2)
 
     def test_no_repair_for_ambiguous_or_missing_file(self):
         (self.root / "index.md").write_text(

@@ -52,13 +52,13 @@ Choose a new HTML filename each time. Only the requested report is written. The 
 
 ### Preview a heading repair
 
-In the demo report, expand the missing anchor in `README.md`. The current link ends in `guide.md#install`. The preview shows `guide.md#quick-install` because that ID exists once on the same page and has a similar spelling.
+In the demo report, expand the missing anchor in `README.md`. The current link ends in `guide.md#install`. The preview shows the matching heading, **Quick install · line 1**, and suggests `guide.md#quick-install` because that ID exists once on the same page and has a similar spelling.
 
 ~~~sh
 python . dashboard ../my-project --preview --map --output repairs.html
 ~~~
 
-For your own scan, add `--preview` to include suggested destinations. You can omit `--map`. The preview preserves the path and query and replaces only the fragment. It skips missing files, duplicate IDs, weak matches and close ties. It also rejects character-similar but structurally different IDs: for example, `#server` does not suggest `#observer`, and `#install` does not suggest `#uninstall`. Clear typos such as `#instal` → `#install` and whole-word additions such as `#install` → `#quick-install` can still appear. Repeated references to the same broken ID share a single lookup. No project files are edited and the original finding still counts.
+For your own scan, add `--preview` to include suggested destinations. You can omit `--map`. For generated heading IDs, the preview includes the heading text and source line so you can check the proposed fragment in context. Custom HTML anchors have no heading context to display. The preview preserves the path and query and replaces only the fragment. It skips missing files, duplicate IDs, weak matches and close ties. It also rejects character-similar but structurally different IDs: for example, `#server` does not suggest `#observer`, and `#install` does not suggest `#uninstall`. Clear typos such as `#instal` → `#install` and whole-word additions such as `#install` → `#quick-install` can still appear. Repeated references to the same broken ID share a single lookup. No project files are edited and the original finding still counts.
 
 Check the suggested section before copying the destination. Spelling cannot establish the writer's intent. If the section moved to another page, use the two-version reviewer instead. Regenerate your report from a current checkout or newly built archive to see previews.
 

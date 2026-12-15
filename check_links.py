@@ -475,6 +475,10 @@ class Section(NamedTuple):
     end_line: int
 
 
+class AnchorCounts(Counter):
+    """Anchor frequencies plus the headings that produced generated IDs."""
+
+
 def slug(title):
     """Approximate GitHub's common heading IDs, without making network calls."""
     text = TAG.sub("", title)
@@ -521,7 +525,9 @@ def anchor_counts(source, headings=None):
     """Count distinct locations per anchor, including explicit HTML markers."""
     if headings is None:
         headings = sections(source)
-    anchors = Counter(item.anchor for item in headings)
+    headings = list(headings)
+    anchors = AnchorCounts(item.anchor for item in headings)
+    anchors.heading_sections = {item.anchor: item for item in headings}
     for group, rows in groupby(content(source, {}), key=lambda row: row[2]):
         text = "\n".join(line for _, line, _ in rows)
         if "<" in text:

@@ -4,6 +4,7 @@ import json
 from collections import Counter
 from difflib import get_close_matches, SequenceMatcher
 from html import escape
+from typing import NamedTuple
 from urllib.parse import quote
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,6 +21,12 @@ HINTS = {
     "invalid path": "Check the path syntax and percent encoding.",
     "invalid UTF-8": "Verify the file encoding before saving a UTF-8 copy.",
 }
+
+
+class RepairPreview(NamedTuple):
+    destination: str
+    heading: str | None
+    line: int | None
 
 
 PAGE = """<!doctype html>
@@ -382,7 +389,12 @@ def scan_report(root, include_map, previews=None):
         replacement = matches[key]
         if replacement:
             # Preserve the original encoded path and query, including same-page links.
-            previews[item] = item.target.partition("#")[0] + "#" + quote(replacement, safe="")
+            section = getattr(counts, "heading_sections", {}).get(replacement)
+            previews[item] = RepairPreview(
+                item.target.partition("#")[0] + "#" + quote(replacement, safe=""),
+                section.title if section else None,
+                section.line if section else None,
+            )
 
     observe = preview if previews is not None else None
     if not include_map:
@@ -411,8 +423,10 @@ def finding_row(item, previews):
         candidate = previews.get(item)
         if candidate:
             diff = (f'<dl class="preview"><dt>Current destination</dt><dd><code>{escape(item.target)}</code></dd>'
-                    f'<dt>Suggested destination</dt><dd><code>{escape(candidate)}</code></dd></dl>')
-            hint = "This ID occurs once on the page. Verify the section text before replacing the destination."
+                    + (f'<dt>Matching heading</dt><dd><code>{escape(candidate.heading)} · '
+                       f'line {candidate.line}</code></dd>' if candidate.heading else '')
+                    + f'<dt>Suggested destination</dt><dd><code>{escape(candidate.destination)}</code></dd></dl>')
+            hint = "This heading ID occurs once on the page. Verify its text before replacing the destination."
         else:
             hint = "No clear replacement. Check the rendered heading or investigate a move with diagnose."
     return (f'<details data-reason="{reason}" data-preview="{str(bool(diff)).lower()}">'
