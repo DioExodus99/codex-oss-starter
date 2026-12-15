@@ -104,6 +104,36 @@ document.body.dataset.passed = "yes";
 </script>
 """
 
+SWAP_PROBE = """
+<script nonce="test-only">
+const stages = ['original', 'swapped', 'repaired', 'original'];
+const cards = document.querySelectorAll('article');
+const cardHeight = cards[0].offsetHeight;
+for (const [i, id] of stages.entries()) {
+  if (i) document.querySelectorAll('label')[i % 3].click();
+  const shown = Array.from(cards).filter(card => getComputedStyle(card).visibility === 'visible');
+  const selected = document.querySelector('input:checked');
+  if (shown.length !== 1 || shown[0].id !== id || selected.getAttribute('aria-controls') !== id ||
+      shown[0].offsetHeight !== cardHeight || document.documentElement.scrollWidth > innerWidth ||
+      performance.getEntriesByType('resource').length) throw new Error(id);
+}
+document.body.dataset.passed = 'yes';
+</script>
+"""
+
+
+def check_in_chrome(page, name):
+    for width in (375, 1280):
+        result = subprocess.run(["google-chrome", "--headless", "--disable-gpu",
+                                 "--no-first-run", "--disable-background-networking",
+                                 f"--user-data-dir={page.parent}/{page.stem}-{width}",
+                                 f"--window-size={width},850", "--dump-dom", page.as_uri()],
+                                capture_output=True, text=True, check=True, timeout=40)
+        if '<body data-passed="yes">' not in result.stdout:
+            raise SystemExit(f"{name} check failed at width {width}. {result.stderr[-1200:]}")
+        print(f"{name} controls passed at requested width {width}")
+
+
 with TemporaryDirectory() as tmp:
     page = Path(tmp) / "demo.html"
     subprocess.run([sys.executable, ".", "dashboard", "--demo", "--output", page], check=True)
@@ -127,12 +157,11 @@ with TemporaryDirectory() as tmp:
         graph["pages"].append(f"archive/page-{i:05}.md")
     html = html[:start] + json.dumps(graph) + html[end:]
     page.write_text(html, encoding="utf-8")
-    for width in (375, 1280):
-        result = subprocess.run(["google-chrome", "--headless", "--disable-gpu",
-                                 "--no-first-run", "--disable-background-networking",
-                                 f"--user-data-dir={tmp}/profile-{width}",
-                                 f"--window-size={width},850", "--dump-dom", page.as_uri()],
-                                capture_output=True, text=True, check=True, timeout=40)
-        if '<body data-passed="yes">' not in result.stdout:
-            raise SystemExit(f"Dashboard check failed at width {width}. {result.stderr[-1200:]}")
-        print(f"Dashboard controls passed at requested width {width}")
+    check_in_chrome(page, "Dashboard")
+
+    # Allow only the test probe in this disposable copy. The shipped example has no script.
+    page = Path(tmp) / "swap.html"
+    html = Path("examples/setup-swap.html").read_text(encoding="utf-8")
+    html = html.replace("default-src 'none';", "default-src 'none'; script-src 'nonce-test-only';")
+    page.write_text(html.replace("</body>", SWAP_PROBE + "</body>"), encoding="utf-8")
+    check_in_chrome(page, "Setup swap")

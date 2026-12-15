@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>A working link, the wrong instructions · Codex OSS Starter</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #f4f6f8; color: #142941; font: 16px/1.5 system-ui, sans-serif }
+main { margin: clamp(18px, 6vh, 70px) auto; width: min(92%, 880px) }
+header b, .file { font-size: .8rem; text-transform: uppercase; letter-spacing: .09em; color: #096454 }
+h1 { font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1.1; letter-spacing: -.04em; margin: 12px 0 }
+p { margin: 8px 0 20px }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0 }
+legend { padding: 0; margin-bottom: 10px; font-weight: 600 }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
+input { position: absolute; opacity: 0; width: 1px; height: 1px }
+label { background: white; border: 1px solid #aabac9; border-radius: 10px; padding: 12px 4px;
+  text-align: center; font-weight: 600; cursor: pointer; overflow-wrap: anywhere }
+label:hover { border-color: #096454; background: #e4f8f3 }
+input:checked + label { color: white; background: #142941; border-color: #142941 }
+input:focus-visible + label, a:focus-visible { outline: 3px solid #2176ce; outline-offset: 2px }
+article { grid-area: 2 / 1 / 3 / -1; display: grid; grid-template-columns: 1fr 1fr; visibility: hidden;
+  padding: clamp(16px, 3vw, 28px); background: white; border: 1px solid #d1dce5; border-radius: 14px;
+  gap: 20px; overflow-wrap: anywhere }
+#before:checked ~ .before, #swap:checked ~ .swap, #fix:checked ~ .fix { visibility: visible }
+article code { display: block; margin: 12px 0; padding: 12px; color: #fff; background: #142941;
+  border-radius: 8px; font-size: .95rem }
+h2 { font-size: 1.25rem; margin: 20px 0 0 }
+article p { margin: 4px 0 0 }
+.section { padding: 12px 16px; border-radius: 8px; margin-top: 12px; background: #f1f4f8 }
+.section b { display: block }
+.landing { background: #d8f6ed; color: #124e4b; box-shadow: inset 4px 0 #087968 }
+.swap .landing { background: #fff0db; color: #783605; box-shadow: inset 4px 0 #b05210 }
+.landing b::after { content: " · You land here"; font-weight: 500 }
+footer { color: #475e74; font-size: .9rem; margin-top: 20px }
+a { color: #096454; text-underline-offset: 3px }
+@media (max-width: 640px) {
+  article { grid-template-columns: minmax(0, 1fr); gap: 14px }
+  h2 { margin-top: 12px }
+  label { font-size: .9rem }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <b>Codex OSS Starter · Offline demo</b>
+  <h1>A working link, the wrong instructions</h1>
+  <p>Two sections share the heading “Setup”. Watch where a reader lands when the author swaps their order.</p>
+</header>
+<fieldset>
+  <legend>Follow “Start the server” in three steps</legend>
+  <div class="steps">
+    <input type="radio" name="stage" id="before" aria-controls="original" checked>
+    <label for="before">1. Original</label>
+    <input type="radio" name="stage" id="swap" aria-controls="swapped">
+    <label for="swap">2. Swap</label>
+    <input type="radio" name="stage" id="fix" aria-controls="repaired">
+    <label for="fix">3. Repair</label>
+
+    <article id="original" class="before" aria-labelledby="first">
+      <div>
+        <b class="file">index.md</b>
+        <code>[Start the server](guide.md#setup)</code>
+        <h2 id="first">The link opens server setup</h2>
+        <p>The first Setup heading gets the name <b>#setup</b>. The second gets <b>#setup-1</b>.</p>
+      </div>
+      <div>
+        <b class="file">guide.md</b>
+        <div class="section landing"><b>Setup</b>Start the server.</div>
+        <div class="section"><b>Setup</b>Connect the client.</div>
+      </div>
+    </article>
+    <article id="swapped" class="swap" aria-labelledby="second">
+      <div>
+        <b class="file">index.md</b>
+        <code>[Start the server](guide.md#setup)</code>
+        <h2 id="second">The same link opens client setup</h2>
+        <p>The address still exists. Comparing the two guides flags a possible change of destination.</p>
+      </div>
+      <div>
+        <b class="file">guide.md</b>
+        <div class="section landing"><b>Setup</b>Connect the client.</div>
+        <div class="section"><b>Setup</b>Launch the updated server.</div>
+      </div>
+    </article>
+    <article id="repaired" class="fix" aria-labelledby="third">
+      <div>
+        <b class="file">index.md</b>
+        <code>[Start the server](guide.md#server)</code>
+        <h2 id="third">Back to the server</h2>
+        <p>The guide already has a unique <b>#server</b> marker that moved with the instructions. Linking to it clears the warning.</p>
+      </div>
+      <div>
+        <b class="file">guide.md</b>
+        <div class="section"><b>Setup</b>Connect the client.</div>
+        <div class="section landing"><b>Setup</b>Launch the updated server.</div>
+      </div>
+    </article>
+  </div>
+</fieldset>
+<footer>
+  This illustration uses sample documents. Run <code>python demo.py</code> from the
+  <a href="https://github.com/DioExodus99/codex-oss-starter">project on GitHub</a>
+  to check both versions and verify the repair with Python 3.10 or newer.
+</footer>
+</main>
+</body>
+</html>

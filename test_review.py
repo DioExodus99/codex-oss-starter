@@ -33,6 +33,22 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(demonstrate(), ("[Start the server](guide.md#setup)",
                                          "[Start the server](guide.md#server)"))
 
+    def test_offline_illustration_matches_the_reviewed_example(self):
+        from demo import demonstrate
+        original, repaired = demonstrate()
+        path = Path(__file__).resolve().parent / "examples" / "setup-swap.html"
+        html = path.read_text(encoding="utf-8")
+        self.assertNotIn("<script", html.lower())
+        self.assertIn("default-src 'none'", html)
+        panels = html.split("<article ")[1:]
+        self.assertEqual(len(panels), 3)
+        for panel, link, landing in zip(panels, (original, original, repaired),
+                                        ("Start the server.", "Connect the client.",
+                                         "Launch the updated server.")):
+            self.assertIn(f"<code>{link}</code>", panel)
+            self.assertEqual(panel.count('class="section landing"'), 1)
+            self.assertIn(f'class="section landing"><b>Setup</b>{landing}</div>', panel)
+
     def test_existing_error_moves_lines(self):
         self.pages("[x](gone)", "# Note\n\n[x](gone)")
         r = self.result()

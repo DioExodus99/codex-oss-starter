@@ -4,7 +4,9 @@ A link can still work after a change and send readers to the wrong instructions.
 
 **[Try the free single-file checker](TRY.md)** · [Build the portable toolkit](#carry-the-reviewer-as-one-file) · [Download the ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/refs/heads/main.zip) · [Share a result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md)
 
-**[Would you want this warning on a pull request?](https://github.com/DioExodus99/codex-oss-starter/issues/1)** Two sections are called “Setup”. Swap their order and the same link can take readers from server instructions to client instructions. Try the [two-click example](#why-did-this-link-get-flagged) right here on GitHub.
+**See the wrong turn in 30 seconds.** Try the [two-click example on GitHub](#why-did-this-link-get-flagged) or open [setup-swap.html](examples/setup-swap.html) from the extracted ZIP. Select **Swap**, then **Repair** to see how the same working link can land on client instructions and how a named anchor fixes it. The offline illustration needs no Python or JavaScript.
+
+To run the actual comparison, use `python demo.py` in the project folder with Python 3.10 or newer. It checks the warning and verifies the repair in temporary files. [Would this warning help on your pull requests?](https://github.com/DioExodus99/codex-oss-starter/issues/1)
 
 | What you want to check | Command |
 | --- | --- |
