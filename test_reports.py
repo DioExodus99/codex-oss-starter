@@ -22,6 +22,21 @@ class ReportTests(unittest.TestCase):
         return subprocess.run([sys.executable, str(Path(__file__).with_name("review_docs.py")),
                                self.before, self.after, *args], text=True, capture_output=True)
 
+    def test_duplicate_address_reports_the_correct_link_in_each_format(self):
+        (self.before / "guide.md").write_text("# Go\nA\n# Go\nB")
+        (self.after / "guide.md").write_text("# Go\nB\n# Go\nA")
+        (self.before / "index.md").write_text("[A](guide.md#go) [B](guide.md#go-1)")
+        (self.after / "index.md").write_text("[A](guide.md#go) [B](guide.md#go)")
+        path = self.before.parent / "row.html"
+        result = self.cli("--html", path, "--explain")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("index.md:1 (link 1): check guide.md#go", result.stdout)
+        self.assertIn("index.md · line 1 · link 1", path.read_text(encoding="utf-8"))
+        self.assertIn("index.md:1 (link 1)", self.cli("--format", "markdown").stdout)
+        warning, = json.loads(self.cli("--format", "json").stdout)["possible_retargets"]
+        self.assertEqual(warning["link_position"], 1)
+        self.assertEqual(warning["suggested_anchor"], "go-1")
+
     def test_clean_summary(self):
         result = self.cli("--format", "markdown")
         self.assertEqual(result.returncode, 0, result.stderr)

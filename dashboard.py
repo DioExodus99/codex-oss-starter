@@ -459,9 +459,11 @@ def scan_report(root, include_map, previews=None):
     return count, findings, {"pages": pages, "links": links} if pages else None
 
 
-def detail(source, line, reason, target, hint, extra="", *, repair=False):
+def detail(source, line, reason, target, hint, extra="", *, repair=False, position=None):
     label = escape(reason)
     location = escape(display_path(source)) + (f" · line {line}" if line else "")
+    if position is not None:
+        location += f" · link {position:d}"
     address = f"<code>{escape(target)}</code>" if target else ""
     return (f'<details data-reason="{label}" data-preview="{str(repair).lower()}">'
             f'<summary><span class="tag">{label}</span> '
@@ -572,7 +574,8 @@ def change_row(item):
             hint = "The original section text matches the suggested location. Verify the reader’s intent."
     else:
         hint += " Run again with --explain to see the heading lines."
-    return detail(item["source"], item["line"], MOVE, item["target"], hint, extra)
+    return detail(item["source"], item["line"], MOVE, item["target"], hint, extra,
+                  position=item.get("link_position"))
 
 
 def render_review(result):

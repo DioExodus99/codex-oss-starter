@@ -4,6 +4,7 @@ from bisect import bisect_right
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
+import re
 import sys
 from urllib.parse import unquote, urlsplit
 
@@ -118,14 +119,44 @@ def scoped_contexts(lines, repeated):
     starts = [h.line for h in headings]
     counts = Counter(slug(h.title) for h in headings)
     for doc, context, locations in repeated:
-        for anchor, line in locations:
+        for anchor, line, target in locations:
             position = bisect_right(starts, line) - 1
             if position < 0:
                 continue
             h = headings[position]
             name = slug(h.title)
             if line > h.end_line and name and counts[name] == 1:
-                yield doc, (context, h.title), (anchor, line)
+                yield doc, (context, h.title), (anchor, line, target)
+
+
+ROW_LINK = re.compile(r"\[([\w .:/-]+)\]\(([^()\s]+)\)")
+
+
+def inline_row(text, refs, line):
+    """Recover reading order only for simple, fully verified links to one page."""
+    if text.count("[") != len(refs) or any(c in text for c in "\\!<>`"):
+        return None
+    doc = refs[0][0]
+    if any(page != doc for page, _, _ in refs):
+        return None
+    # The scan groups links by anchor, so the input order may differ from the row.
+    anchors = {target: anchor for _, anchor, target in refs}
+    labels = set()
+    parts, ordered = [], []
+    start = 0
+    for match in ROW_LINK.finditer(text):
+        label = " ".join(match[1].casefold().split())
+        target = match[2]
+        if not label or label in labels or target not in anchors:
+            return None
+        labels.add(label)
+        parts.append(text[start:match.start(2)])
+        start = match.end(2)
+        ordered.append((anchors[target], line, target))
+    if Counter(target for _, _, target in ordered) != Counter(target for _, _, target in refs):
+        return None
+    parts.append(text[start:])
+    return doc, tuple(parts), ordered
 
 
 def source_contexts(root, links, candidates):
@@ -137,45 +168,59 @@ def source_contexts(root, links, candidates):
     contexts = {}
     for source, refs in by_source.items():
         lines = read_document(root, source).split("\n")
-        counts = Counter(line for _, _, line, _ in refs)
-        groups = defaultdict(list)
+        by_line = defaultdict(list)
         for doc, anchor, line, target in refs:
-            if counts[line] != 1 or line > len(lines):
+            by_line[line].append((doc, anchor, target))
+        groups = defaultdict(list)
+        for line, row in by_line.items():
+            if line > len(lines):
                 continue
             text = lines[line - 1]
+            if len(row) > 1:
+                parsed = inline_row(text, row, line)
+                if parsed:
+                    doc, parts, ordered = parsed
+                    key = source, doc, parts
+                    contexts[key] = None if key in contexts else ordered
+                continue
+            doc, anchor, target = row[0]
             # Retain the whole line for a reference whose definition is elsewhere.
             if text.count(target) == 1:
                 context = tuple(text.split(target, 1))
             else:
                 context = (text,)
-            groups[doc, context].append((anchor, line))
+            groups[doc, context].append((anchor, line, target))
         repeats = []
         for (doc, context), locations in groups.items():
             if len(locations) == 1:
-                contexts[source, doc, (context, None)] = locations[0]
+                contexts[source, doc, (context, None)] = locations
             else:
                 repeats.append((doc, context, locations))
         if repeats:
             for doc, context, location in scoped_contexts(lines, repeats):
                 key = source, doc, context
-                contexts[key] = None if key in contexts else location
+                contexts[key] = None if key in contexts else [location]
     return contexts
 
 
-def repaired_links(before, after, old_links, links, moves, candidates):
-    """Exclude only changes that follow a move supported by both snapshots."""
+def matched_links(before, after, old_links, links, moves, candidates):
+    """Keep a decision per occurrence, even if two links now have the same URL."""
     old = source_contexts(before, old_links, candidates)
     new = source_contexts(after, links, candidates)
-    repaired = set()
+    decisions = defaultdict(list)
     for key, current in new.items():
         previous = old.get(key)
         if not previous or not current:
             continue
         source, doc, _ = key
-        move = moves[doc].get(previous[0])
-        if move and move.new_anchor == current[0]:
-            repaired.add((source, doc, current[1]))
-    return repaired
+        for i, (prior, present) in enumerate(zip(previous, current, strict=True), 1):
+            old_anchor, _, _ = prior
+            anchor, line, target = present
+            move = moves[doc].get(old_anchor)
+            repaired = move is not None and move.new_anchor == anchor
+            if repaired or len(current) > 1:
+                decisions[source, doc, line, target].append((repaired, i if len(current) > 1 else None))
+    return {key: iter(items) for key, items in decisions.items()}
 
 
 def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
@@ -222,17 +267,24 @@ def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
                         match="marker_conflict")
         if fragment in moves[document]:
             candidates.add((source, document))
-    repaired = repaired_links(before, after, old_links, links, moves, candidates)
+    matched = matched_links(before, after, old_links, links, moves, candidates)
     for source, document, fragment in shared:
         move = moves[document].get(fragment)
         if move:
             for line, target in links[source, document, fragment]:
-                if (source, document, line) not in repaired:
-                    warning = dict(source=source, line=line, target=target, document=document,
-                                   suggested_anchor=move.stable_anchor or move.new_anchor)
-                    if explain:
-                        warning["evidence"] = evidence[document, fragment]
-                    warnings.append(warning)
+                decisions = matched.get((source, document, line, target))
+                position = None
+                if decisions is not None:
+                    repaired, position = next(decisions)
+                    if repaired:
+                        continue
+                warning = dict(source=source, line=line, target=target, document=document,
+                               suggested_anchor=move.stable_anchor or move.new_anchor)
+                if position is not None:
+                    warning["link_position"] = position
+                if explain:
+                    warning["evidence"] = evidence[document, fragment]
+                warnings.append(warning)
     result = dict(schema_version=1, before_files=old_count, after_files=new_count,
                   previous_problems=len(previous), current_problems=len(current),
                   no_longer_reported=cleared, introduced=introduced,
@@ -296,6 +348,8 @@ def finding_line(item):
     location = item["source"]
     if item["line"] is not None:
         location += f":{item['line']}"
+    if "link_position" in item:
+        location += f" (link {item['link_position']})"
     if "suggested_anchor" in item:
         message = f"{location}: check {item['target']} (review #{item['suggested_anchor']})"
         if "evidence" in item:

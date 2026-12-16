@@ -615,7 +615,19 @@ The reviewer still checks file paths and anchors in both snapshots when a guide 
 
 The command also looks for section moves at anchors that occur in links from the same source file in both versions. It skips moves at unreferenced anchors. It can suggest a replacement for review, but cannot establish the author's intent. Both snapshots must contain Markdown. By default, exit status is 1 for new problems or possible retargets, 0 for neither and 2 for invalid input. Use the regular checker to see all open problems, including old ones.
 
-A page can still contain both `#setup` and `#setup-1` after its author has repaired both links. To recognize a fix, the reviewer matches a unique source line in each version, ignoring the literal destination when it appears once. For example, `[Server](guide.md#setup)` becoming `[Server](guide.md#setup-1)` follows a move if the server instructions also moved to `#setup-1`. A reference use can match by its unchanged source line. When identical lines such as `[Read](guide.md#setup)` occur under distinct headings like Server and Client, the reviewer can use the unchanged heading titles to recognize a repair. Each normalized heading must be unique in its document. Repeated labels under one heading, multiple links on one line and changed surrounding prose can still lead to extra warnings. See [the repeated-label comparison](research/HEADING_REPAIRS.md). See the [repair experiment](research/REPAIRS.md).
+A page can still contain both `#setup` and `#setup-1` after its author has repaired both links. To recognize a fix, the reviewer matches a unique source line in each version, ignoring the literal destination when it appears once. For example, `[Server](guide.md#setup)` becoming `[Server](guide.md#setup-1)` follows a move if the server instructions also moved to `#setup-1`. A reference use can match by its unchanged source line. When identical lines such as `[Read](guide.md#setup)` occur under distinct headings like Server and Client, the reviewer can use the unchanged heading titles to recognize a repair. Each normalized heading must be unique in its document. Repeated labels under one heading and changed surrounding prose can still lead to extra warnings. See [the repeated-label comparison](research/HEADING_REPAIRS.md). See the [repair experiment](research/REPAIRS.md).
+
+### Which link on the line needs fixing?
+
+Suppose two Setup sections swap places in `guide.md`. The original navigation row was `[Server](guide.md#setup) | [Client](guide.md#setup-1)`. You fix the server link, leaving both links pointed at the second heading.
+
+~~~md
+[Server](guide.md#setup-1) | [Client](guide.md#setup-1)
+~~~
+
+Run `python review_docs.py before/ after/ --explain`. If the row is on line 1 of `index.md`, the warning says `index.md:1 (link 2)` and suggests `#setup`. Update only the client link. The HTML report also shows the link number. In JSON, `link_position` counts from 1 on that line.
+
+The reviewer matches a row that occurs once per version with the same labels, order and surrounding text. It requires simple inline links with distinct labels, all pointing to verified sections of one document. Each repair must follow a detected move. Repeated labels, mixed destinations and complex formatting can still leave extra warnings without a link number.
 
 ### Compare your edits with a Git commit
 

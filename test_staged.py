@@ -21,6 +21,20 @@ class StagedTests(unittest.TestCase):
         self.write(name, text)
         self.run_git("add", "--", name)
 
+    def test_staged_navigation_row_keeps_only_the_stale_link(self):
+        row = "[Server](guide.md#setup{}) | [Client](guide.md#setup{})"
+        self.write("index.md", row.format("", "-1"))
+        self.save()
+        self.stage("guide.md", "# Setup\nClient\n# Setup\nServer")
+        self.stage("index.md", row.format("-1", "-1"))
+        self.write("index.md", row.format("-1", ""))
+        result = self.cli("--staged", "--format", "json", "--explain")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        warning, = json.loads(result.stdout)["possible_retargets"]
+        self.assertEqual(warning["suggested_anchor"], "setup")
+        self.run_git("add", "index.md")
+        self.assertEqual(self.cli("--staged").returncode, 0)
+
     def test_staged_move_and_unstaged_repair(self):
         self.stage("guide.md", "# Setup\nClient\n# Setup\nServer")
         self.write("index.md", "[Server](guide.md#setup-1)")

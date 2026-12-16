@@ -304,11 +304,46 @@ class ReviewTests(unittest.TestCase):
                    "[Read](guide.md#go-1)\n[Read](guide.md#go)")
         self.assertEqual(len(self.result()["possible_retargets"]), 2)
 
-    def test_two_links_one_line_keep_warning(self):
+    def test_repaired_inline_row_follows_both_moves(self):
         self.docs()
         self.pages("[A](guide.md#go) [B](guide.md#go-1)",
                    "[A](guide.md#go-1) [B](guide.md#go)")
+        self.assertEqual(self.result()["possible_retargets"], [])
+
+    def test_table_only_suppresses_the_repaired_occurrence(self):
+        self.docs()
+        before = "| [Server](guide.md#go) | [Client](guide.md#go-1) |"
+        for fixed in ("guide.md#go-1", "./guide.md#%67o-1"):
+            with self.subTest(fixed=fixed):
+                self.pages(before, "Intro\n| [Server](" + fixed + ") | [Client](guide.md#go-1) |")
+                warning, = self.result()["possible_retargets"]
+                self.assertEqual(warning["link_position"], 2)
+                self.assertEqual((warning["line"], warning["target"], warning["suggested_anchor"]),
+                                 (2, "guide.md#go-1", "go"))
+
+    def test_ambiguous_or_changed_inline_rows_keep_warnings(self):
+        self.docs()
+        row = "[A]({0}) [B]({1})"
+        first, second = "guide.md#go", "guide.md#go-1"
+        for pattern in ("[Read]({0}) [read]({1})", "[Read]({0}) [Read]({1})",
+                        row + " [other](other.md)", row + "\n" + row, row + " `x`"):
+            with self.subTest(pattern=pattern):
+                self.pages(pattern.format(first, second), pattern.format(second, first))
+                warnings = self.result()["possible_retargets"]
+                self.assertEqual(len(warnings), pattern.count("{"))
+                self.assertTrue(all("link_position" not in w for w in warnings))
+        self.pages(row.format(first, second), "New context " + row.format(second, first))
         self.assertEqual(len(self.result()["possible_retargets"]), 2)
+
+    def test_three_links_one_stale_after_rotation(self):
+        (self.before / "guide.md").write_text("# Go\nA\n# Go\nB\n# Go\nC")
+        (self.after / "guide.md").write_text("# Go\nB\n# Go\nC\n# Go\nA")
+        self.pages("[A](guide.md#go) [B](guide.md#go-1) [C](guide.md#go-2)",
+                   "[A](guide.md#go-2) [B](guide.md#go) [C](guide.md#go-2)")
+        warning, = self.result()["possible_retargets"]
+        self.assertEqual(warning["link_position"], 3)
+        self.assertEqual((warning["target"], warning["suggested_anchor"]),
+                         ("guide.md#go-2", "go-1"))
 
     def test_html_link_repairs(self):
         self.docs()
