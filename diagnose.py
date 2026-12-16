@@ -1,7 +1,8 @@
 """Investigate a documentation finding with a read-only Question Tree."""
 import argparse
-from difflib import get_close_matches
+from difflib import get_close_matches, SequenceMatcher
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
@@ -24,9 +25,40 @@ def choose(question, options):
         print("Choose a listed number or q.")
 
 
+def compatible_slug(fragment, candidate, score):
+    """Keep numbers and word order intact, even when the overall score is high."""
+    # A version or duplicate-heading suffix can distinguish two real destinations.
+    if re.findall(r"\d+", fragment) != re.findall(r"\d+", candidate):
+        return False
+    left = re.findall(r"[^_-]+", fragment)
+    right = re.findall(r"[^_-]+", candidate)
+    if not left or not right:
+        return False
+    if len(left) == len(right) == 1:
+        return score >= 0.90 and fragment[0] == candidate[0] and fragment[-1] == candidate[-1]
+    if not any(len(word) >= 3 for word in set(left).intersection(right)):
+        return False
+    # Strip matching context on both sides. A long shared prefix such as
+    # "server-api" should not outweigh a change from "start" to "stop".
+    while left and right and left[-1] == right[-1]:
+        left.pop()
+        right.pop()
+    start = 0
+    while start < min(len(left), len(right)) and left[start] == right[start]:
+        start += 1
+    left, right = left[start:], right[start:]
+    if not left or not right:
+        return len(left) + len(right) <= 1
+    return (len(left) == len(right) == 1 and left[0][0] == right[0][0]
+            and SequenceMatcher(None, left[0], right[0]).ratio() >= 0.80)
+
+
 def alternatives(root, item):
-    """Show only unique IDs from the affected Markdown file."""
+    """Return compatible unique IDs and, for generated headings, their lines."""
     url = urlsplit(item.target)
+    fragment = unquote(url.fragment)
+    if not 3 <= len(fragment) <= 128:
+        return []
     path = unquote(url.path)
     source, reason = local_path(root, root, item.source)
     if reason:
@@ -37,8 +69,21 @@ def alternatives(root, item):
         return []
     with dest.open(encoding="utf-8-sig") as handle:
         counts = anchor_counts(list(handle))
-    unique = sorted(key for key, count in counts.items() if key and count == 1)
-    return get_close_matches(unquote(url.fragment), unique, n=3, cutoff=0.45)
+    # Filter version and duplicate-heading numbers before ranking, so other
+    # versions cannot crowd a useful spelling match out of the shortlist.
+    numbers = re.findall(r"\d+", fragment)
+    unique = (key for key, count in counts.items() if count == 1 and 0 < len(key) <= 128
+              and re.findall(r"\d+", key) == numbers)
+    matches = []
+    for name in get_close_matches(fragment, unique, n=3, cutoff=0.70):
+        score = SequenceMatcher(None, name, fragment).ratio()
+        # The interactive guide can also show a word completion (start → starting).
+        completion = (len(fragment) >= 5 and fragment.isalpha() and name.isalpha()
+                      and name.startswith(fragment))
+        if completion or compatible_slug(fragment, name, score):
+            heading = counts.heading_sections.get(name)
+            matches.append((name, heading.line if heading else None))
+    return matches
 
 
 def investigate(root, item):
@@ -58,8 +103,9 @@ def investigate(root, item):
             matches = []
         if matches:
             print("Similar unique IDs on the destination page (verify the section text first)")
-            for name in matches:
-                print_output(f"  #{name}")
+            for name, line in matches:
+                location = f" (line {line})" if line else ""
+                print_output(f"  #{name}{location}")
         else:
             print("No similar unique ID found. Check the rendered heading or restore a stable ID.")
     elif item.reason == "missing":

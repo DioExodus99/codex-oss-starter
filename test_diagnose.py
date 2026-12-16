@@ -55,3 +55,41 @@ class DiagnosticTests(unittest.TestCase):
     def test_ambiguous_ids_are_not_suggestions(self):
         self.page.write_text('[a](#star)\n\n## Start\n\n<a id="start"></a>')
         self.assertIn("No similar unique", self.run_guide("1\n1\n").stdout)
+
+    def test_guide_rejects_version_number_and_action_changes(self):
+        from check_links import scan
+        from diagnose import alternatives
+        for fragment, heading in [
+            ("api-v%32", "API v1"), ("setup-2", "Setup 1"), ("setup-1", "Setup"),
+            ("disable-cache", "Enable cache"), ("install", "Uninstall"),
+            ("server-api-start", "Server API stop"), ("server", "Observer"),
+            ("python-310", "Python 311"), ("start-server", "Restart server"),
+        ]:
+            with self.subTest(fragment=fragment):
+                self.page.write_text(f"[help](#{fragment})\n\n## {heading}")
+                item, = scan(self.root, anchors=True)[1]
+                self.assertEqual(alternatives(self.root, item), [])
+
+    def test_same_version_typo_points_to_heading_line_in_archive(self):
+        self.page.write_text("[help](api.md#api-v2-instal)")
+        (self.root / "api.md").write_text(
+            "## API v1 instal\n## API v3 instal\n## API v4 instal\n## API v2 install")
+        result = self.run_guide("1\n1\n", archive=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("#api-v2-install (line 4)", result.stdout)
+        for version in (1, 3, 4):
+            self.assertNotIn(f"#api-v{version}", result.stdout)
+
+    def test_custom_id_has_no_invented_heading_line(self):
+        self.page.write_text('[a](#instal)\n\n<a id="install"></a>')
+        result = self.run_guide("1\n1\n")
+        self.assertIn("  #install\n", result.stdout)
+
+    def test_length_limits_only_affect_hints(self):
+        for fragment in ("id", "x" * 129):
+            with self.subTest(length=len(fragment)):
+                self.page.write_text(f"[read](#{fragment})\n\n## {fragment}s")
+                result = self.run_guide("1\n1\n")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("missing anchor", result.stdout)
+                self.assertIn("No similar unique", result.stdout)

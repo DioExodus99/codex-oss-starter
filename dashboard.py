@@ -12,6 +12,7 @@ from string import Template
 from tempfile import TemporaryDirectory
 
 from check_links import Finding, scan
+from diagnose import compatible_slug
 
 
 HINTS = {
@@ -371,34 +372,6 @@ aria-describedby="page-help" placeholder="Type a filename">
   visit(first);
 })();
 </script>"""
-
-
-def compatible_slug(fragment, candidate, score):
-    """Keep numbers and word order intact, even when the overall score is high."""
-    # A version or duplicate-heading suffix can distinguish two real destinations.
-    if re.findall(r"\d+", fragment) != re.findall(r"\d+", candidate):
-        return False
-    left = re.findall(r"[^_-]+", fragment)
-    right = re.findall(r"[^_-]+", candidate)
-    if not left or not right:
-        return False
-    if len(left) == len(right) == 1:
-        return score >= 0.90 and fragment[0] == candidate[0] and fragment[-1] == candidate[-1]
-    if not any(len(word) >= 3 for word in set(left).intersection(right)):
-        return False
-    # Strip matching context on both sides. A long shared prefix such as
-    # "server-api" should not outweigh a change from "start" to "stop".
-    while left and right and left[-1] == right[-1]:
-        left.pop()
-        right.pop()
-    start = 0
-    while start < min(len(left), len(right)) and left[start] == right[start]:
-        start += 1
-    left, right = left[start:], right[start:]
-    if not left or not right:
-        return len(left) + len(right) <= 1
-    return (len(left) == len(right) == 1 and left[0][0] == right[0][0]
-            and SequenceMatcher(None, left[0], right[0]).ratio() >= 0.80)
 
 
 def suggested_id(fragment, counts):

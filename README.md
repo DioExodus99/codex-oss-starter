@@ -113,7 +113,9 @@ From the current checkout, try a temporary example inspired by [The Question Tre
 python . diagnose --demo
 ~~~
 
-Choose **1** to inspect the broken link and **1** again to say the heading changed. The guide finds `#quick-install` on the destination page. Try **1**, then **2** instead to investigate a move to another page. The answer you choose determines the next step.
+Choose **1** to inspect the broken link and **1** again to say the heading changed. The guide shows `#quick-install (line 1)` so you can check the heading in the destination file. Try **1**, then **2** instead to investigate a move to another page.
+
+For a broken `api.md#api-v2-instal` link, the guide can suggest `#api-v2-install` while skipping other versions. It also skips conflicting actions such as `#enable-cache` for `#disable-cache`. You may see up to three spelling hints, including word completions such as `#starting` for `#start`. Only generated headings have line numbers. The guide skips fragments shorter than 3 or longer than 128 characters when looking for hints.
 
 ~~~sh
 python . diagnose ../my-project
