@@ -334,6 +334,36 @@ class ReviewTests(unittest.TestCase):
                    "[A](guide.md#go-1) [B](guide.md#go)")
         self.assertEqual(self.result()["possible_retargets"], [])
 
+    def test_repeated_navigation_rows_follow_reordered_source_headings(self):
+        def row(start, stop):
+            return f"[Start](guide.md#{start}) | [Stop](guide.md#{stop})"
+
+        (self.before / "guide.md").write_text("# Go\nA\n# Go\nB\n# Go\nC\n# Go\nD")
+        (self.after / "guide.md").write_text("# Go\nC\n# Go\nD\n# Go\nA\n# Go\nB")
+        first = row("go", "go-1")
+        second = row("go-2", "go-3")
+        original = f"## Server\n{first}\n## Client\n{second}"
+        self.pages(original, f"## Client\n{first}\n## Server\n{second}")
+        self.assertEqual(self.result()["possible_retargets"], [])
+        stale = row("go-2", "go-1")
+        self.pages(original, f"## Client\n{first}\n## Server\n{stale}")
+        warning, = self.result()["possible_retargets"]
+        self.assertEqual((warning["line"], warning["link_position"], warning["suggested_anchor"]),
+                         (4, 2, "go-3"))
+
+    def test_ambiguous_or_renamed_heading_cannot_clear_repeated_rows(self):
+        self.docs()
+        for old, new in (("## Help\n{}\n{}", "## Help\n{}\n{}"),
+                         ("## A\n{}\n## A!\n{}", "## A\n{}\n## A!\n{}"),
+                         ("## A\n{}\n## B\n{}", "## X\n{}\n## Y\n{}")):
+            with self.subTest(old=old, new=new):
+                first = "[Start](guide.md#go) | [Stop](guide.md#go-1)"
+                second = "[Start](guide.md#go-1) | [Stop](guide.md#go)"
+                self.pages(old.format(first, second), new.format(second, first))
+                warnings = self.result()["possible_retargets"]
+                self.assertEqual(len(warnings), 4)
+                self.assertTrue(all("link_position" not in w for w in warnings))
+
     def test_table_only_suppresses_the_repaired_occurrence(self):
         self.docs()
         before = "| [Server](guide.md#go) | [Client](guide.md#go-1) |"

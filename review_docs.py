@@ -117,16 +117,18 @@ def scoped_contexts(lines, repeated):
     """Disambiguate repeated link lines using an exact, unique enclosing heading."""
     headings = list(sections(lines))
     starts = [h.line for h in headings]
-    counts = Counter(slug(h.title) for h in headings)
-    for doc, context, locations in repeated:
-        for anchor, line, target in locations:
+    names = [slug(h.title) for h in headings]
+    counts = Counter(names)
+    for doc, context, rows in repeated:
+        for row in rows:
+            line = row[0][1]  # All links in this row share the same source line.
             position = bisect_right(starts, line) - 1
             if position < 0:
                 continue
             h = headings[position]
-            name = slug(h.title)
+            name = names[position]
             if line > h.end_line and name and counts[name] == 1:
-                yield doc, (context, h.title), (anchor, line, target)
+                yield doc, (context, h.title), row
 
 
 ROW_LINK = re.compile(r"\[([\w .:/-]+)\]\(([^()\s]+)\)")
@@ -180,8 +182,7 @@ def source_contexts(root, links, candidates):
                 parsed = inline_row(text, row, line)
                 if parsed:
                     doc, parts, ordered = parsed
-                    key = source, doc, parts
-                    contexts[key] = None if key in contexts else ordered
+                    groups[doc, parts].append(ordered)
                 continue
             doc, anchor, target = row[0]
             # Retain the whole line for a reference whose definition is elsewhere.
@@ -189,17 +190,17 @@ def source_contexts(root, links, candidates):
                 context = tuple(text.split(target, 1))
             else:
                 context = (text,)
-            groups[doc, context].append((anchor, line, target))
+            groups[doc, context].append([(anchor, line, target)])
         repeats = []
-        for (doc, context), locations in groups.items():
-            if len(locations) == 1:
-                contexts[source, doc, (context, None)] = locations
+        for (doc, context), rows in groups.items():
+            if len(rows) == 1:
+                contexts[source, doc, (context, None)] = rows[0]
             else:
-                repeats.append((doc, context, locations))
+                repeats.append((doc, context, rows))
         if repeats:
-            for doc, context, location in scoped_contexts(lines, repeats):
+            for doc, context, row in scoped_contexts(lines, repeats):
                 key = source, doc, context
-                contexts[key] = None if key in contexts else [location]
+                contexts[key] = None if key in contexts else row
     return contexts
 
 
