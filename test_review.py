@@ -33,6 +33,19 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(demonstrate(), ("[Start the server](guide.md#setup)",
                                          "[Start the server](guide.md#server)"))
 
+    def test_collect_reuses_verified_paths_without_resolving_links_twice(self):
+        from unittest.mock import patch
+        from check_links import local_path
+        from review_docs import collect
+        self.docs()
+        target = "guide.md?tab=1#%67o"
+        (self.before / "index.md").write_text(f"[a]({target})\n[b]({target})")
+        with patch("check_links.local_path", wraps=local_path) as resolve, patch(
+                "review_docs.local_path", side_effect=AssertionError("duplicate lookup")):
+            count, issues, links = collect(self.before.resolve())
+        self.assertEqual((count, issues, resolve.call_count), (2, [], 2))
+        self.assertEqual(links, {("index.md", "guide.md", "go"): [(1, target), (2, target)]})
+
     def test_offline_illustration_matches_the_reviewed_example(self):
         from demo import demonstrate
         original, repaired = demonstrate()

@@ -567,7 +567,10 @@ With two local snapshots of the same project, run
 
 ~~~sh
 python review_docs.py before/ after/ --format json
+python review_docs.py examples/before examples/after --explain
 ~~~
+
+The second command runs the included section swap. Expect one possible retarget and exit status 1. The reviewer reuses each verified file path and decoded heading ID when comparing sections. For example, two links to `guide.md?tab=1#%73etup` both refer to `setup`. The report keeps each occurrence, its line number and the original link spelling.
 
 [The review command](review_docs.py) checks headings and file paths in both trees. Moving an old warning to a new line does not make it a new problem. Warnings are matched by source file, reason and link target, counting repeated occurrences. If the source file is renamed or the target is spelled differently, it can count as new. A warning can disappear because a link was removed.
 

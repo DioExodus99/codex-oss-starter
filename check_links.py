@@ -573,7 +573,8 @@ def backlink_query(root, target):
     return dest, unquote(url.fragment)
 
 
-def problem(root, source, target, sections_cache=None, *, tracked=None, on_destination=None):
+def problem(root, source, target, sections_cache=None, *, tracked=None, on_destination=None,
+            on_valid_anchor=None):
     try:
         url = urlsplit(target)
         if url.scheme or url.netloc:
@@ -597,22 +598,27 @@ def problem(root, source, target, sections_cache=None, *, tracked=None, on_desti
             if tracked is not None and tracked(dest.relative_to(root).as_posix()):
                 return None
             return "missing"
-        if (sections_cache is not None and fragment and dest.suffix.lower() == ".md" and dest.is_file()
-                and IGNORE.isdisjoint(dest.relative_to(root).parts)):
-            if dest not in sections_cache:
-                try:
-                    with dest.open(encoding="utf-8-sig") as handle:
-                        sections_cache[dest] = anchor_counts(list(handle))
-                except (OSError, UnicodeError):
-                    # The file scanner reports unreadable documents separately.
-                    sections_cache[dest] = None
-            anchors = sections_cache[dest]
-            if anchors is not None and fragment not in anchors:
-                return "missing anchor"
-            if anchors is not None and anchors[fragment] > 1:
-                return "ambiguous anchor"
+        if (sections_cache is None or not fragment or dest.suffix.lower() != ".md"
+                or not dest.is_file() or not IGNORE.isdisjoint(dest.relative_to(root).parts)):
+            return None
+        if dest not in sections_cache:
+            try:
+                with dest.open(encoding="utf-8-sig") as handle:
+                    sections_cache[dest] = anchor_counts(list(handle))
+            except (OSError, UnicodeError):
+                # The file scanner reports unreadable documents separately.
+                sections_cache[dest] = None
+        anchors = sections_cache[dest]
+        if anchors is None:
+            return None
+        if fragment not in anchors:
+            return "missing anchor"
+        if anchors[fragment] > 1:
+            return "ambiguous anchor"
     except (ValueError, OSError, RuntimeError):
         return "invalid path"
+    if on_valid_anchor is not None:
+        on_valid_anchor(dest, fragment)
     return None
 
 
@@ -629,8 +635,12 @@ class Finding(NamedTuple):
 
 
 def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
-         on_document=None, on_missing_anchor=None):
-    """Return a deterministic file count and structured findings."""
+         on_document=None, on_missing_anchor=None, on_valid_anchor=None):
+    """Return a deterministic file count and structured findings.
+
+    With anchors enabled, on_valid_anchor receives only verified, unique local
+    Markdown targets. Use on_reference to also see missing destinations.
+    """
     root = root.resolve()
     count = 0
     findings = []
@@ -644,6 +654,9 @@ def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
         destination = (dest, fragment)
         if on_reference:
             on_reference(location, number, target, dest, fragment)
+
+    def verified(dest, fragment):
+        on_valid_anchor(location, number, target, dest, fragment)
 
     def unreadable(error):
         folder = Path(error.filename) if error.filename else root
@@ -664,7 +677,8 @@ def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
                 with source.open(encoding="utf-8-sig") as lines:
                     for number, target in targets(lines):
                         error = problem(root, source, target, cache, tracked=tracked,
-                                        on_destination=record if on_reference or on_missing_anchor else None)
+                                        on_destination=record if on_reference or on_missing_anchor else None,
+                                        on_valid_anchor=verified if on_valid_anchor else None)
                         if error:
                             item = Finding(location, number, error, target)
                             findings.append(item)

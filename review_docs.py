@@ -50,26 +50,13 @@ def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=Fal
     """Index only links to sections in readable documents inside the scanned tree."""
     links = defaultdict(list)
 
-    def visit(source, number, target):
-        url = urlsplit(target)
-        if url.netloc or url.scheme or not url.fragment:
-            return
-        path = unquote(url.path)
-        parent = root if path.startswith("/") else source.parent
-        dest = source
-        if path:
-            dest, reason = local_path(root, parent, path.lstrip("/"))
-            if reason:
-                return
-        if dest.suffix.lower() != ".md" or not dest.is_file():
-            return
-        relative = dest.relative_to(root)
-        if not IGNORE.isdisjoint(relative.parts):
-            return
-        key = (source.relative_to(root).as_posix(), relative.as_posix(), unquote(url.fragment))
+    def visit(source, number, target, dest, fragment):
+        # The checker has already decoded the address and checked every path
+        # component and the heading. Keep the original spelling for reporting.
+        key = (source, dest.relative_to(root).as_posix(), fragment)
         links[key].append((number, target))
 
-    count, findings = scan(root, anchors=True, on_link=visit, tracked=tracked)
+    count, findings = scan(root, anchors=True, on_valid_anchor=visit, tracked=tracked)
     if not count and not allow_empty:
         side = "base" if baseline else "proposed"
         raise ReviewInputError(f"No Markdown files in the {side} version. Check the selected "
@@ -77,8 +64,13 @@ def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=Fal
     if bookmarks:
         source = root / BOOKMARK_SOURCE
         cache = {}
+
+        def verified_bookmark(dest, fragment):
+            visit(BOOKMARK_SOURCE, number, target, dest, fragment)
+
         for number, target, name in bookmarks:
-            error = problem(root, source, target, cache, tracked=tracked)
+            error = problem(root, source, target, cache, tracked=tracked,
+                            on_valid_anchor=verified_bookmark)
             dest = root / name
             if not error and dest not in cache:
                 error = "expected Markdown file"
@@ -87,8 +79,6 @@ def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=Fal
                                        f"({error or 'unreadable document'})")
             if error:
                 findings.append(Finding(BOOKMARK_SOURCE, number, error, target))
-            else:
-                visit(source, number, target)
     # The scanner reports unreadable Markdown as a file finding. It cannot
     # provide a trustworthy link or section inventory for that file.
     unreadable = {f.source for f in findings if f.line is None}

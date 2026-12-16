@@ -36,6 +36,39 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(seen, [("docs/guide.md", 1, "../index.md#go",
                                  self.root.resolve() / "index.md", "go")])
 
+    def test_verified_anchors_keep_raw_addresses_and_decoded_destinations(self):
+        from check_links import scan
+        dest = self.root / "my guide.MD"
+        dest.write_text("## Café", encoding="utf-8")
+        target = "/my%20guide.MD?lang=fr#caf%C3%A9"
+        self.page.write_text(f"# Here\n[one](#here) [two]({target}) [three]({target})")
+        seen = []
+        references = []
+        _, issues = scan(self.root, anchors=True, on_reference=lambda *a: references.append(a),
+                         on_valid_anchor=lambda *a: seen.append(a))
+        self.assertEqual(issues, [])
+        self.assertEqual(seen, [("docs/guide.md", 2, "#here", self.page.resolve(), "here")] +
+                         [("docs/guide.md", 2, target, dest.resolve(), "café")] * 2)
+        self.assertEqual(seen, references)
+
+    def test_unverified_links_never_enter_the_anchor_inventory(self):
+        from check_links import scan
+        (self.root / "bad.md").write_bytes(b"\xff")
+        (self.root / "image.svg").touch()
+        (self.root / ".venv").mkdir()
+        (self.root / ".venv" / "guide.md").write_text("# Here")
+        self.page.write_text('# Here\n\n<a id="here"></a>\n\n'
+                             '[ambiguous](#here) [lost](#gone) [plain](guide.md) '
+                             '[missing](lost.md#here) [broken](../bad.md#here) '
+                             '[ignored](../.venv/guide.md#here) [image](../image.svg#here) '
+                             '[remote](https://example.org/#here) [outside](../../x#here)')
+        seen = []
+        _, issues = scan(self.root, anchors=True, on_valid_anchor=lambda *a: seen.append(a))
+        self.assertCountEqual([item.reason for item in issues],
+                              ["invalid UTF-8", "ambiguous anchor", "missing anchor",
+                               "missing", "outside root"])
+        self.assertEqual(seen, [])
+
     def test_virtual_assets_still_obey_the_folder_boundary(self):
         from check_links import scan
         self.page.write_text("[one](../a%20b.png) [two](../../escape) [three](missing.png)")
