@@ -155,7 +155,7 @@ def raw_links(text, anchors=None):
     return parser.links
 
 
-def inline(line, definitions, anchors=None):
+def inline(line, definitions, anchors=None, *, code_spans=None):
     """Return destination offsets in reading order for a single paragraph."""
     # Pair equal-length runs. Skipping code in place keeps text on either
     # side separate, so a code span cannot join a label to a destination.
@@ -173,6 +173,10 @@ def inline(line, definitions, anchors=None):
     last_link = -1
     while i < len(line):
         if i in closing:
+            if code_spans is not None:
+                start = TICKS.match(line, i).end()
+                if start < closing[i]:
+                    code_spans.append((i, closing[i], start - i))
             i = closing[i]
             continue
         if line.startswith("<!--", i):
@@ -479,8 +483,31 @@ class AnchorCounts(Counter):
     """Anchor frequencies plus the headings that produced generated IDs."""
 
 
+# Protect literal syntax until the heading's single HTML decoding pass.
+CODE_ESCAPES = str.maketrans({c: f"&#{ord(c)};" for c in "&<>[]()_"})
+
+
+def protect_heading_code(title):
+    spans = []
+    inline(title, {}, code_spans=spans)
+    parts = []
+    offset = 0
+    for start, end, width in spans:
+        parts.append(title[offset:start])
+        code = title[start + width:end - width]
+        if code.startswith(" ") and code.endswith(" ") and code.strip(" "):
+            code = code[1:-1]
+        # Keep the delimiters as boundaries so e.g. <`Type`> cannot form a tag.
+        parts.append("`" + code.translate(CODE_ESCAPES) + "`")
+        offset = end
+    parts.append(title[offset:])
+    return "".join(parts)
+
+
 def slug(title):
     """Approximate GitHub's common heading IDs, without making network calls."""
+    if "`" in title:
+        title = protect_heading_code(title)
     text = TAG.sub("", title)
     text = re.sub(r"!?\[([^\]]+)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"(?<!\w)_{1,2}([^_]+)_{1,2}(?!\w)", r"\1", text)

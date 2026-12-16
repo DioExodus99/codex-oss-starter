@@ -91,6 +91,19 @@ class ReviewTests(unittest.TestCase):
         self.docs()
         self.assertEqual(self.result()["possible_retargets"], [])
 
+    def test_reordered_code_headings_keep_literal_ids(self):
+        link = "[Server](guide.md#__init__)"
+        self.pages(link, link)
+        server = "## `__init__`\nStart the server.\n"
+        client = "## `__init__`\nConnect the client.\n"
+        (self.before / "guide.md").write_text(server + client)
+        (self.after / "guide.md").write_text(client + server)
+        result = review(self.before, self.after, explain=True)
+        self.assertEqual(result["current_problems"], 0)
+        warning, = result["possible_retargets"]
+        self.assertEqual(warning["suggested_anchor"], "__init__-1")
+        self.assertEqual(warning["evidence"]["matched_line"], 3)
+
     def test_explain_three_distinct_lines(self):
         self.pages("[read](guide.md#go)", "[read](guide.md#go)")
         (self.before / "guide.md").write_text("Intro\nMore\n\n# Go\nOriginal")

@@ -120,6 +120,18 @@ class LinkTests(unittest.TestCase):
                                  [f"docs/guide.md:1: symlink path: {target}"])
         self.assertEqual(self.scan("[original](../asset.png)"), [])
 
+    def test_literal_code_in_api_headings(self):
+        from check_links import scan
+        self.page.write_text(
+            "## Using `<Widget>`\n## `__init__`\n## `__init__`\n"
+            "[ok](#using-widget) [first](#__init__) [second](#__init__-1)\n"
+            "[stale](#init) [short](#using-)\n"
+        )
+        self.assertEqual(scan(self.root, anchors=True)[1], [
+            ("docs/guide.md", 5, "missing anchor", "#init"),
+            ("docs/guide.md", 5, "missing anchor", "#using-"),
+        ])
+
     def test_multiple(self):
         self.assertEqual(len(self.scan("[one](x) [two](y)")), 2)
 
@@ -128,6 +140,19 @@ class ParserTests(unittest.TestCase):
     def extract(self, doc):
         from check_links import targets
         return list(targets(doc.splitlines()))
+
+    def test_code_preserves_examples_but_not_surrounding_markup(self):
+        from check_links import sections
+        text = ("## [`__init__`](api.md) and _methods_\n"
+                "## Write `[label](url)` or `&amp;`\n"
+                "## <em>Use</em> `` `<Tag>` `` now\n"
+                "## <`Type`> and &`amp`;\n"
+                "\nCall `__call__`\n---\n"
+                "## \\`<b>bold</b> `unfinished _text_\n")
+        self.assertEqual([s.anchor for s in sections(text.splitlines())], [
+            "__init__-and-methods", "write-labelurl-or-amp", "use-tag-now",
+            "type-and-amp", "call-__call__", "bold-unfinished-text",
+        ])
 
     def test_anchor_counts_keep_generated_heading_context(self):
         from check_links import anchor_counts
