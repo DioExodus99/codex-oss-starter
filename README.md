@@ -83,6 +83,8 @@ python . dashboard ../my-project --preview --map --output repairs.html
 
 For your own scan, add `--preview` to include suggested destinations. You can omit `--map`. For generated heading IDs, the preview includes the heading text and source line so you can check the proposed fragment in context. Custom HTML anchors have no heading context to display. The preview preserves the path and query and replaces only the fragment. It skips missing files, duplicate IDs, weak matches and close ties. It also rejects character-similar but structurally different IDs: for example, `#server` does not suggest `#observer`, and `#install` does not suggest `#uninstall`. Clear typos such as `#instal` → `#install` and whole-word additions such as `#install` → `#quick-install` can still appear. Repeated references to the same broken ID share a single lookup. No project files are edited and the original finding still counts.
 
+The preview keeps numbers intact. If `#api-v2` is missing and the page has only `#api-v1`, the warning stays visible without suggesting a different version. The same applies to numbered duplicate headings such as `#setup-2` and `#setup-1`. A shared word alone is insufficient for a suggestion. For example, `#disable-cache` will not suggest `#enable-cache`, while `#api-v2-instal` can still suggest `#api-v2-install`.
+
 Check the suggested section before copying the destination. Spelling cannot establish the writer's intent. If the section moved to another page, use the two-version reviewer instead. Regenerate your report from a current checkout or newly built archive to see previews.
 
 ### Which pages depend on a guide?

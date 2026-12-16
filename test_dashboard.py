@@ -93,6 +93,33 @@ class DashboardTests(unittest.TestCase):
             with self.subTest(fragment=fragment):
                 self.assertIsNone(suggested_id(fragment, {candidate: 1}))
 
+    def test_preview_preserves_versions_ordinals_and_different_actions(self):
+        misleading = [
+            ("api-v2", "api-v1"), ("setup-2", "setup-1"), ("setup-1", "setup"),
+            ("python-310", "python-311"), ("oauth2-setup", "oauth-setup"),
+            ("disable-cache", "enable-cache"), ("install-app", "uninstall-app"),
+            ("server-api-start", "server-api-stop"), ("update-profile", "delete-profile"),
+            ("start-server", "restart-server"),
+        ]
+        for fragment, candidate in misleading:
+            with self.subTest(fragment=fragment):
+                self.assertIsNone(suggested_id(fragment, {candidate: 1}))
+        for fragment, candidate in [("api-v2-instal", "api-v2-install"),
+                                    ("setup-start", "setup-quick-start"),
+                                    ("user_quik_start", "user-quick-start"),
+                                    ("macos-instal-v3", "macos-install-v3")]:
+            with self.subTest(fragment=fragment):
+                self.assertEqual(suggested_id(fragment, {candidate: 1}), candidate)
+
+    def test_preview_keeps_warning_when_targeting_a_different_version(self):
+        (self.root / "guide.md").write_text("# API v1\n\n[use v2](#api-v%32)")
+        self.run_report(1, ".", "--preview", archive=True)
+        html = self.out.read_text(encoding="utf-8")
+        self.assertIn('data-reason="missing anchor"', html)
+        self.assertIn("#api-v%32", html)
+        self.assertIn("No clear replacement", html)
+        self.assertNotIn("Suggested destination", html)
+
     def test_repeated_fragment_uses_one_match_and_no_new_file_reads(self):
         page = self.root / "guide.md"
         page.write_text("## Café guide\n\n[one](#caf-guide)\n[two](#caf-guide)", encoding="utf-8")

@@ -1,6 +1,7 @@
 """Create a self-contained, offline HTML report of Markdown link findings."""
 import argparse
 import json
+import re
 from collections import Counter
 from difflib import get_close_matches, SequenceMatcher
 from html import escape
@@ -372,6 +373,34 @@ aria-describedby="page-help" placeholder="Type a filename">
 </script>"""
 
 
+def compatible_slug(fragment, candidate, score):
+    """Keep numbers and word order intact, even when the overall score is high."""
+    # A version or duplicate-heading suffix can distinguish two real destinations.
+    if re.findall(r"\d+", fragment) != re.findall(r"\d+", candidate):
+        return False
+    left = re.findall(r"[^_-]+", fragment)
+    right = re.findall(r"[^_-]+", candidate)
+    if not left or not right:
+        return False
+    if len(left) == len(right) == 1:
+        return score >= 0.90 and fragment[0] == candidate[0] and fragment[-1] == candidate[-1]
+    if not any(len(word) >= 3 for word in set(left).intersection(right)):
+        return False
+    # Strip matching context on both sides. A long shared prefix such as
+    # "server-api" should not outweigh a change from "start" to "stop".
+    while left and right and left[-1] == right[-1]:
+        left.pop()
+        right.pop()
+    start = 0
+    while start < min(len(left), len(right)) and left[start] == right[start]:
+        start += 1
+    left, right = left[start:], right[start:]
+    if not left or not right:
+        return len(left) + len(right) <= 1
+    return (len(left) == len(right) == 1 and left[0][0] == right[0][0]
+            and SequenceMatcher(None, left[0], right[0]).ratio() >= 0.80)
+
+
 def suggested_id(fragment, counts):
     """Conservative spelling hint. A matching ID does not prove the reader's intent."""
     if not 3 <= len(fragment) <= 128:
@@ -384,14 +413,7 @@ def suggested_id(fragment, counts):
     if scores[0] < 0.70 or (len(scores) == 2 and scores[0] - scores[1] < 0.10):
         return None
     candidate = best[0]
-    # A high character score alone confuses different words such as server/observer
-    # and install/uninstall. Accept a whole slug word in common, or a very close
-    # typo whose outer characters still agree. This remains a hint, not a repair.
-    words = lambda value: {part for part in value.replace("_", "-").split("-")
-                           if len(part) >= 3}
-    shared_word = bool(words(fragment) & words(candidate))
-    same_boundaries = (fragment[0] == candidate[0] and fragment[-1] == candidate[-1])
-    return candidate if shared_word or (scores[0] >= 0.90 and same_boundaries) else None
+    return candidate if compatible_slug(fragment, candidate, scores[0]) else None
 
 
 def scan_report(root, include_map, previews=None):
