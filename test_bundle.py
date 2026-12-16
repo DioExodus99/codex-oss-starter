@@ -61,6 +61,17 @@ class BundleTests(unittest.TestCase):
         self.assertIn("guide.md#server", result.stdout)
         self.assertEqual(self.invoke("demo", program=ROOT).stdout, result.stdout)
 
+    def test_review_html_from_archive_with_bookmarks(self):
+        examples = ROOT / "examples"
+        report = self.invoke("review", examples / "before", examples / "after",
+                             "--bookmarks", examples / "bookmarks.txt", "--explain",
+                             "--html", "report.html", "--fail-on", "new")
+        self.assertEqual(report.returncode, 0, report.stderr)
+        html = (self.work / "report.html").read_text(encoding="utf-8")
+        self.assertIn("Saved bookmarks checked <b>1</b>", html)
+        self.assertEqual(html.count('data-reason="possible section move"'), 2)
+        self.assertIn("&lt;bookmarks&gt;", html)
+
     @unittest.skipUnless(shutil.which("git"), "Git required")
     def test_history_example_in_folder_and_archive(self):
         before = sorted(self.work.iterdir())

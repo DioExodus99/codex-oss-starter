@@ -7,9 +7,10 @@ from html import escape
 from typing import NamedTuple
 from urllib.parse import quote
 from pathlib import Path
+from string import Template
 from tempfile import TemporaryDirectory
 
-from check_links import scan
+from check_links import Finding, scan
 
 
 HINTS = {
@@ -39,7 +40,8 @@ PAGE = """<!doctype html>
 main{width:min(960px,92%);margin:4vh auto}header{background:#142941;color:white;border-radius:18px;padding:clamp(20px,4vw,40px)}
 .brand{color:#88e5cf;letter-spacing:.14em;text-transform:uppercase;font-size:12px;font-weight:700}
 h1{font-size:clamp(26px,5vw,40px);letter-spacing:-.04em;margin:12px 0 24px;line-height:1.1}
-.stats{display:flex;gap:8%;border-top:1px solid #496077;padding-top:18px;color:#cfdfed;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow-wrap:anywhere;
+border-top:1px solid #496077;padding-top:18px;color:#cfdfed;font-size:14px}
 strong{display:block;color:white;font-size:28px}h2{font-size:20px;margin:24px 0 10px}
 html{scrollbar-gutter:stable}form{display:flex;gap:10px;flex-wrap:wrap}input,select,button{border:1px solid #b7c4cf;border-radius:9px;background:white;
 padding:11px 14px;font:inherit;color:inherit;min-width:0;max-width:100%}input{flex:1 1 260px}button{background:#096454;color:white;cursor:pointer}
@@ -54,6 +56,11 @@ code{display:block;margin:6px 0 0 20px;color:#455c76;white-space:pre-wrap;font-w
 .preview dd{margin:4px 0 12px}
 .preview code{margin:0;padding:9px;border-radius:6px;background:#feecea;color:#803529;user-select:all}
 .preview dd:last-child code{background:#dbf5ed;color:#145947}
+.route{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 24px 16px;
+background:#f7f9fc;margin:0}.route div{padding:10px 14px;border-radius:8px;background:#e4ecf4}
+.route div:nth-child(2){background:#fff0db;color:#783605}.route div:last-child{background:#dbf5ed;color:#145947}
+.route dt{font-size:14px}.route dd{margin:0;font-weight:700}
+@media(max-width:540px){.route{grid-template-columns:1fr}.route div{display:flex;justify-content:space-between;gap:8px}}
 details p{margin:0;padding:16px 24px;background:#edf7f5;border-radius:0 0 12px 12px}
 #results-nav:not([hidden]){display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 #results-nav button{padding:6px 12px}
@@ -85,8 +92,7 @@ border-radius:12px;background:#e8eef3;overflow-anchor:none}
 @media(max-width:700px){.flow{grid-template-columns:minmax(0,1fr)}.focus{grid-row:1}.links{height:200px}}
 </style></head><body><main>
 <header><div class="brand">Codex OSS Starter · $mode</div><h1>Documentation review</h1>
-<div class="stats"><div><strong>$files</strong>Markdown files</div><div><strong>$issues</strong>Findings</div>
-<div><strong>$sources</strong>Affected sources</div></div></header>
+<div class="stats">$stats</div></header>
 $body
 <footer>Offline snapshot · Local links and anchors only. Review paths and targets before sharing this file.</footer>
 </main></body></html>"""
@@ -422,10 +428,16 @@ def scan_report(root, include_map, previews=None):
     return count, findings, {"pages": pages, "links": links} if pages else None
 
 
+def detail(source, line, reason, target, hint, extra="", *, repair=False):
+    label = escape(reason)
+    location = escape(source) + (f" · line {line}" if line else "")
+    address = f"<code>{escape(target)}</code>" if target else ""
+    return (f'<details data-reason="{label}" data-preview="{str(repair).lower()}">'
+            f'<summary><span class="tag">{label}</span> '
+            f'{location}{address}</summary>{extra}<p>{escape(hint)}</p></details>')
+
+
 def finding_row(item, previews):
-    reason = escape(item.reason)
-    location = escape(item.source) + (f" · line {item.line}" if item.line else "")
-    target = f"<code>{escape(item.target)}</code>" if item.target else ""
     hint = HINTS.get(item.reason, "Check access to this source and rescan the folder.")
     diff = ""
     if previews is not None and item.reason == "missing anchor":
@@ -438,21 +450,15 @@ def finding_row(item, previews):
             hint = "This heading ID occurs once on the page. Verify its text before replacing the destination."
         else:
             hint = "No clear replacement. Check the rendered heading or investigate a move with diagnose."
-    return (f'<details data-reason="{reason}" data-preview="{str(bool(diff)).lower()}">'
-            f'<summary><span class="tag">{reason}</span> '
-            f'{location}{target}</summary>{diff}<p>{hint}</p></details>')
+    return detail(item.source, item.line, item.reason, item.target, hint, diff, repair=bool(diff))
 
 
-def render(count, findings, demo=False, network=None, previews=None):
-    from string import Template
-
-    if findings:
-        kinds = Counter(item.reason for item in findings)
-        options = "".join(f'<option value="{escape(k)}">{escape(k)} ({n})</option>'
-                          for k, n in sorted(kinds.items()))
-        repair_filter = ('<label class="check"><input type="checkbox" id="repairable">'
-                         'Suggested repairs only</label>' if previews and any(previews.values()) else '')
-        body = f"""<h2>Explore findings</h2>
+def results_panel(kinds, rows, *, repairs=False):
+    options = "".join(f'<option value="{escape(k)}">{escape(k)} ({n})</option>'
+                      for k, n in sorted(kinds.items()))
+    repair_filter = ('<label class="check"><input type="checkbox" id="repairable">'
+                     'Suggested repairs only</label>' if repairs else '')
+    return f"""<h2>Explore findings</h2>
 <form onsubmit="return false">
 <input type="search" aria-label="Search findings" placeholder="Search files or targets">
 <select aria-label="Filter by issue"><option value="">All issue types</option>{options}</select>
@@ -463,7 +469,19 @@ def render(count, findings, demo=False, network=None, previews=None):
 <span role="status" id="range"></span>
 <button type="button" id="next-results">Next</button></nav>
 <div id="results">
-""" + "\n".join(finding_row(item, previews) for item in findings) + "</div>" + SCRIPT
+""" + "\n".join(rows) + "</div>" + SCRIPT
+
+
+def report_page(mode, stats, body):
+    cards = "".join(f"<div><strong>{value}</strong>{escape(label)}</div>" for label, value in stats)
+    return Template(PAGE).substitute(mode=escape(mode), stats=cards, body=body)
+
+
+def render(count, findings, demo=False, network=None, previews=None):
+    if findings:
+        body = results_panel(Counter(item.reason for item in findings),
+                             (finding_row(item, previews) for item in findings),
+                             repairs=previews and any(previews.values()))
     elif count:
         body = "<h2>No local link or anchor problems found</h2>"
     else:
@@ -482,9 +500,76 @@ def render(count, findings, demo=False, network=None, previews=None):
                 "</ol><h3>Next: scan your project</h3>"
                 "<code>python . dashboard ../my-project --preview --map --output repairs.html</code>"
                 "<p>The scan stays offline and does not edit the project.</p></section>" + body)
-    return Template(PAGE).substitute(mode="Synthetic demo" if demo else "Local scan",
-                                     files=count, issues=len(findings), body=body,
-                                     sources=len({item.source for item in findings}))
+    stats = [("Markdown files", count), ("Findings", len(findings)),
+             ("Affected sources", len({item.source for item in findings}))]
+    return report_page("Synthetic demo" if demo else "Local scan", stats, body)
+
+
+MOVE = "possible section move"
+
+
+def change_row(item):
+    if "suggested_target" in item:
+        proposed = escape(item["suggested_target"])
+        extra = f'<dl class="preview"><dt>Identical file at a new path</dt><dd><code>{proposed}</code></dd></dl>'
+        return detail(item["source"], item["line"], item["reason"], item["target"],
+                      "Check the new location before updating this link.", extra)
+    if "suggested_anchor" not in item:
+        return finding_row(Finding(**item), None)
+
+    document = escape(item["document"])
+    anchor = escape(item["suggested_anchor"])
+    extra = (f'<dl class="preview"><dt>Destination document</dt><dd><code>{document}</code></dd>'
+             f'<dt>Anchor to review</dt><dd><code>#{anchor}</code></dd></dl>')
+    hint = "The link still resolves. Check which section the reader needs."
+    evidence = item.get("evidence")
+    if evidence:
+        steps = (("Before the edit", "before_line"), ("Now opens", "landing_line"),
+                 ("Check instead", "matched_line"))
+        extra += '<dl class="route">' + "".join(
+            f'<div><dt>{label}</dt><dd>Line {evidence[key]}</dd></div>' for label, key in steps
+        ) + '</dl>'
+        match = evidence["match"]
+        if match == "marker_conflict":
+            hint = ("The marker stayed behind when its instructions moved. "
+                    "Check whether to move the marker to keep existing bookmarks working.")
+        elif match == "explicit_anchor":
+            hint = "A unique named anchor moved with the section. Verify the instructions before linking to it."
+        elif match == "unchanged_lines":
+            hint = f"The sections share {evidence['matched_lines']} unchanged lines. Check the edited text."
+        else:
+            hint = "The original section text matches the suggested location. Verify the reader’s intent."
+    else:
+        hint += " Run again with --explain to see the heading lines."
+    return detail(item["source"], item["line"], MOVE, item["target"], hint, extra)
+
+
+def render_review(result):
+    """Present the comparison already made by review_docs or review_git, without a rescan."""
+    problems, moves = result["introduced"], result["possible_retargets"]
+    stats = [("New problems", len(problems)), ("Possible moves", len(moves)),
+             ("No longer reported", result["no_longer_reported"])]
+    mode = "Folder comparison"
+    if "base_commit" in result:
+        old = "Empty tree" if result.get("base_kind") == "empty" else result["base_commit"][:12]
+        new = "Staged changes" if result.get("head_kind") == "index" else result["head_commit"][:12]
+        mode = f"{old} → {new}"
+    body = (f'<p>Markdown files before the change <b>{result["before_files"]}</b> · '
+            f'After <b>{result["after_files"]}</b> · '
+            f'Total problems after the change <b>{result["current_problems"]}</b>')
+    if "bookmark_count" in result:
+        body += f' · Saved bookmarks checked <b>{result["bookmark_count"]}</b>'
+    body += "</p>"
+    if problems or moves:
+        kinds = Counter(item["reason"] for item in problems)
+        if moves:
+            kinds[MOVE] = len(moves)
+        body += results_panel(kinds, (change_row(item) for group in (problems, moves) for item in group))
+    else:
+        body += "<h2>No new problems or possible section moves</h2>"
+    if result["current_problems"] > len(problems):
+        body += "<p>Earlier problems still exist. This comparison lists only new problems and possible moves.</p>"
+    return report_page(mode, stats, body)
 
 
 def sample(previews=None):

@@ -3,6 +3,7 @@ import json
 from html import unescape
 from pathlib import Path
 import re
+from shutil import copytree
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -143,6 +144,33 @@ document.body.dataset.passed = "yes";
 </script>
 """
 
+COMPARISON_PROBE = """
+<script>
+(() => {
+  const select = document.querySelector('select');
+  const input = document.querySelector('input');
+  const rows = () => document.querySelectorAll('details');
+  if (rows().length !== 2) throw new Error('comparison findings');
+  select.value = 'possible section move';
+  select.dispatchEvent(new Event('change'));
+  if (rows().length !== 1) throw new Error('comparison filter');
+  document.querySelector('summary').click();
+  const lines = Array.from(document.querySelectorAll('.route dd'), element => element.textContent);
+  if (lines.join() !== 'Line 1,Line 1,Line 5' || !document.querySelector('.route').offsetHeight)
+    throw new Error('comparison heading evidence');
+  input.value = 'missing.md';
+  input.dispatchEvent(new Event('input'));
+  if (rows().length) throw new Error('comparison intersections');
+  document.querySelector('form button').click();
+  if (rows().length !== 2 || !document.querySelector('details[open] .route'))
+    throw new Error('comparison reset');
+  if (document.documentElement.scrollWidth > innerWidth || performance.getEntriesByType('resource').length)
+    throw new Error('comparison viewport or external resource');
+  document.body.dataset.passed = 'yes';
+})();
+</script>
+"""
+
 SWAP_PROBE = """
 <script nonce="test-only">
 const stages = ['original', 'swapped', 'repaired', 'original'];
@@ -209,6 +237,16 @@ with TemporaryDirectory() as tmp:
     html = html[:start] + json.dumps(graph) + html[end:]
     page.write_text(html, encoding="utf-8")
     check_in_chrome(page, "Dashboard")
+
+    # Exercise both kinds of change without touching the checked-in examples.
+    after = copytree("examples/after", Path(tmp) / "after")
+    (after / "new.md").write_text("[broken](missing.md)", encoding="utf-8")
+    page = Path(tmp) / "changes.html"
+    subprocess.run([sys.executable, ".", "review", "examples/before", after, "--explain",
+                    "--fail-on", "never", "--html", page], check=True)
+    html = page.read_text(encoding="utf-8").replace("</body>", COMPARISON_PROBE + "</body>")
+    page.write_text(html, encoding="utf-8")
+    check_in_chrome(page, "Comparison")
 
     # Allow only the test probe in this disposable copy. The shipped example has no script.
     page = Path(tmp) / "swap.html"

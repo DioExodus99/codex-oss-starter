@@ -37,6 +37,64 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(strict.stdout, advisory.stdout)
         self.assertEqual(json.loads(advisory.stdout)["introduced"][0]["target"], "new.md")
 
+    def test_html_distinguishes_existing_problems_from_a_clean_snapshot(self):
+        path = self.before.parent / "review.html"
+        result = self.cli("--html", path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        page = path.read_text(encoding="utf-8")
+        self.assertIn("No new problems or possible section moves", page)
+        self.assertIn("Earlier problems still exist", page)
+        self.assertIn("Total problems after the change <b>1</b>", page)
+        self.assertNotIn("old.md", page)
+        self.assertNotIn('id="results"', page)
+
+    def test_html_and_json_show_the_same_changes_and_keep_exit_policy(self):
+        path = self.before.parent / "review.html"
+        (self.before / "guide.md").write_text("# Setup\nServer\n# Setup\nClient")
+        (self.after / "guide.md").write_text("# Setup\nClient\n# Setup\nServer")
+        for root in (self.before, self.after):
+            (root / "index.md").write_text("[go](guide.md#setup)")
+        (self.after / "broken.md").write_text("[lost](deleted.md)")
+        plain = self.cli("--format", "json", "--explain")
+        result = self.cli("--html", path, "--format", "json", "--explain", "--fail-on", "never")
+        self.assertEqual((plain.returncode, result.returncode), (1, 0), result.stderr)
+        self.assertEqual(result.stdout, plain.stdout)
+        page = path.read_text(encoding="utf-8")
+        self.assertEqual(page.count("<details "), 2)
+        for expected in ("#setup-1", "guide.md#setup", "deleted.md",
+                         "Check instead</dt><dd>Line 3", "possible section move"):
+            self.assertIn(expected, page)
+        self.assertNotIn(str(self.before), page)
+
+    def test_html_errors_do_not_overwrite_files_or_mask_invalid_input(self):
+        path = self.before.parent / "kept.html"
+        path.write_text("keep me")
+        for dest in (path, self.after / "index.md", self.after / "absent" / "x.html"):
+            result = self.cli("--html", dest, "--fail-on", "never")
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(path.read_text(), "keep me")
+        self.assertEqual((self.after / "index.md").read_text(), "[old](old.md)")
+        (self.after / "index.md").unlink()
+        invalid = self.before.parent / "invalid.html"
+        self.assertEqual(self.cli("--html", invalid).returncode, 2)
+        self.assertFalse(invalid.exists())
+
+    def test_html_escapes_untrusted_paths_and_suggestions(self):
+        from dashboard import render_review
+        name = '</summary><img src=x onerror="alert(1)">$mode'
+        problem = dict(source=name, line=1, reason="missing", target=name, suggested_target=name)
+        move = dict(source="<bookmarks>", line=1, document=name, target=name, suggested_anchor=name)
+        page = render_review(dict(before_files=1, after_files=1, no_longer_reported=0,
+                                  introduced=[problem], possible_retargets=[move],
+                                  current_problems=1, bookmark_count=1))
+        self.assertNotIn("<img", page)
+        self.assertIn("&lt;bookmarks&gt;", page)
+        self.assertIn("&lt;img", page)
+        self.assertIn("default-src 'none'", page)
+        self.assertIn("--explain", page)
+        self.assertEqual(page.count("</script>"), 1)
+
     def test_advisory_still_reports_input_errors(self):
         (self.after / "index.md").unlink()
         self.assertEqual(self.cli("--fail-on", "never").returncode, 2)

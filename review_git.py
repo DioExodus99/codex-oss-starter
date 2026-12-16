@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import quote, unquote, urlsplit
 
 from check_links import IGNORE, local_path, problem
-from review_docs import ReviewInputError, add_report_options, report_result, review
+from review_docs import ReviewInputError, add_report_options, report_result, review, write_html_report
 
 
 def git(repo, *args, data=None):
@@ -272,6 +272,7 @@ def main():
                                 merge_base=args.merge_base, explain=args.explain,
                                 follow_edits=args.follow_edits, bookmarks=args.bookmarks,
                                 find_renames=args.find_renames, check_markers=args.check_markers)
+        write_html_report(result, args.html)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     if args.format == "text":

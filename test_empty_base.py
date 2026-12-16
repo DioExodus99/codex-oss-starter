@@ -59,6 +59,14 @@ class EmptyBaseTests(unittest.TestCase):
         self.write("guide.md", "# Different")
         self.assertEqual(review_commits(self.root, None, staged=True)["current_problems"], 0)
 
+    def test_html_from_empty_base_reports_staged_problems(self):
+        path = self.root.parent / "first.html"
+        result = self.cli("--staged", "--empty-base", "--html", path)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        page = path.read_text(encoding="utf-8")
+        self.assertIn("Empty tree → Staged changes", page)
+        self.assertIn("guide.md#setup", page)
+
     def test_existing_commit_distinguishes_all_from_new(self):
         self.save()
         self.assertEqual(self.cli("--staged").returncode, 0)

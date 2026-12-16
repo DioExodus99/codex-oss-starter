@@ -254,6 +254,7 @@ def main():
         result = review(args.before, args.after, explain=args.explain,
                         follow_edits=args.follow_edits, bookmarks=args.bookmarks,
                         check_markers=args.check_markers)
+        write_html_report(result, args.html)
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
     return report_result(result, args.format, args.fail_on)
@@ -268,8 +269,27 @@ def add_report_options(parser):
     parser.add_argument("--explain", action="store_true",
                         help="show where each link landed before and after and why a move was suggested")
     parser.add_argument("--format", choices=("text", "json", "markdown"), default="text")
+    parser.add_argument("--html", type=Path, metavar="FILE",
+                        help="also save a searchable offline comparison to a new .html file")
     parser.add_argument("--fail-on", choices=("all", "new", "never"), default="all",
                         help="exit 1 for all review warnings, only new problems, or neither")
+
+
+def write_html_report(result, path):
+    if path is None:
+        return
+    if path.suffix.lower() != ".html":
+        raise ReviewInputError("Choose a new .html filename for --html.")
+    from dashboard import render_review
+
+    page = render_review(result)
+    try:
+        with path.open("x", encoding="utf-8") as handle:
+            handle.write(page)
+    except FileExistsError:
+        raise ReviewInputError("The HTML report already exists. Choose a new filename.") from None
+    except OSError:
+        raise ReviewInputError("Cannot write the HTML report. Check the output folder and permissions.") from None
 
 
 def finding_line(item):

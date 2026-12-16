@@ -10,6 +10,7 @@ To run the actual comparison, use `python demo.py` in the project folder with Py
 
 | What you want to check | Command |
 | --- | --- |
+| See where a working link lands after an edit | [Open a comparison in a browser](#compare-two-versions-in-a-browser) |
 | See which pages link to a guide | [Explore page connections](#which-pages-depend-on-a-guide) |
 | Explore results in a browser | [Create an offline dashboard](#explore-findings-in-a-browser) |
 | Investigate a broken link | [Try the Question Tree](#investigate-a-broken-link) |
@@ -30,6 +31,28 @@ To run the actual comparison, use `python demo.py` in the project folder with Py
 | Inspect section moves in one guide | `python compare_sections.py old.md new.md` |
 
 [Read the findings](research/RESULTS.md) or [inspect the 22 public README comparisons](research/READMES.md). This independent project includes [instructions for Codex](AGENTS.md) and a [pull request template](.github/pull_request_template.md).
+
+## Compare two versions in a browser
+
+Try the included example with Python 3.10 or newer. From the extracted project folder, run
+
+~~~sh
+python . review examples/before examples/after --explain --html changes.html
+~~~
+
+Open `changes.html` and expand **possible section move**. The server link still opens line 1 in `guide.md`, which now describes the client. The original server instructions are on line 5. Check the suggested `#setup-1` against the page before editing. The command returns 1 because it found the intended warning.
+
+Run the same review on two folders, a branch or the files you have staged for commit.
+
+~~~sh
+python review_docs.py before/ after/ --explain --html folders.html
+python review_git.py --repo ../my-project --merge-base main HEAD --explain --html branch.html
+python review_git.py --repo ../my-project --staged --find-renames --explain --html staged.html
+~~~
+
+Search by source or target, or filter by issue type. The report lists new problems and possible moves. It counts older problems that still exist without listing them again. Add `--explain` for heading lines and match details. The HTML comes from the same comparison as the terminal output, so you can also use `--format json` or `--format markdown`. The usual `--fail-on` policy still applies.
+
+Use a new `.html` filename each time. An existing or unwritable output returns 2. The report works offline and includes paths and link targets. Review it before sharing. For a single folder with all existing problems, use the [snapshot dashboard](#explore-findings-in-a-browser).
 
 ## Explore findings in a browser
 

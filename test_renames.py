@@ -27,6 +27,19 @@ class RenameTests(unittest.TestCase):
         report = review_commits(self.root, base or self.first, staged=True, find_renames=True)
         return [item.get("suggested_target") for item in report["introduced"]]
 
+    def test_html_shows_staged_rename_without_modifying_index(self):
+        self.move("manual/guide one.md")
+        self.write("manual/guide one.md", "Unstaged change")
+        original = (self.root / ".git/index").read_bytes()
+        path = self.root.parent / "changes.html"
+        result = self.cli("--staged", "--find-renames", "--html", path, "--format", "json")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        html = path.read_text(encoding="utf-8")
+        self.assertIn(self.first[:12] + " → Staged changes", html)
+        self.assertIn("manual/guide%20one.md#setup", html)
+        self.assertEqual(json.loads(result.stdout)["head_kind"], "index")
+        self.assertEqual((self.root / ".git/index").read_bytes(), original)
+
     def test_missing_is_still_a_failure_and_default_report_is_unchanged(self):
         self.move("manual/guide one.md")
         self.write("manual/guide one.md", "Incomplete unstaged changes")
