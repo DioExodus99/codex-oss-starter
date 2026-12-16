@@ -589,15 +589,26 @@ def local_path(root, base, path):
     return dest, None
 
 
+def decode_component(value):
+    """Never replace malformed URL bytes with a different, potentially valid ID."""
+    try:
+        decoded = unquote(value, errors="strict")
+    except UnicodeDecodeError:
+        raise ValueError("expected percent-encoded UTF-8") from None
+    if "\0" in decoded:
+        raise ValueError("NUL is not allowed in a local path or fragment")
+    return decoded
+
+
 def backlink_query(root, target):
     """Interpret a requested destination relative to the scan root."""
     url = urlsplit(target)
     if url.scheme or url.netloc or not url.path or url.query:
         raise ValueError("expected a local path with an optional #fragment")
-    dest, reason = local_path(root, root, unquote(url.path).lstrip("/"))
+    dest, reason = local_path(root, root, decode_component(url.path).lstrip("/"))
     if reason:
         raise ValueError(reason)
-    return dest, unquote(url.fragment)
+    return dest, decode_component(url.fragment)
 
 
 def problem(root, source, target, sections_cache=None, *, tracked=None, on_destination=None,
@@ -606,28 +617,36 @@ def problem(root, source, target, sections_cache=None, *, tracked=None, on_desti
         url = urlsplit(target)
         if url.scheme or url.netloc:
             return None
-        fragment = unquote(url.fragment) if sections_cache is not None or on_destination else ""
-        if not url.path and not fragment:
+        check_fragment = url.fragment and (sections_cache is not None or on_destination is not None)
+        if not url.path and not check_fragment:
             return None
-        path = unquote(url.path)
+        path = decode_component(url.path)
         base = root if path.startswith("/") else source.parent
         dest = source
         if path:
             dest, reason = local_path(root, base, path.lstrip("/"))
             if reason:
                 return reason
+        fragment = ""
+        if check_fragment:
+            try:
+                fragment = decode_component(url.fragment)
+            except ValueError:
+                # The file is still a backlink. Keep path failures ahead of anchor errors.
+                fragment = None
         if on_destination:
-            # Keep references visible after the file or heading has disappeared.
-            on_destination(dest, fragment)
+            on_destination(dest, fragment or "")
         if not dest.exists():
             # Git reviews materialize only Markdown. Other tracked files and
             # directories can be checked against their exact repository paths.
             if tracked is not None and tracked(dest.relative_to(root).as_posix()):
                 return None
             return "missing"
-        if (sections_cache is None or not fragment or dest.suffix.lower() != ".md"
+        if (sections_cache is None or fragment == "" or dest.suffix.lower() != ".md"
                 or not dest.is_file() or not IGNORE.isdisjoint(dest.relative_to(root).parts)):
             return None
+        if fragment is None:
+            return "invalid fragment"
         if dest not in sections_cache:
             try:
                 with dest.open(encoding="utf-8-sig") as handle:

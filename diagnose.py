@@ -121,6 +121,7 @@ def investigate(root, item):
             "outside root": "Check the project root and the number of parent directories in the link.",
             "symlink path": "Use a direct path inside the project. Symlinks are skipped.",
             "invalid path": "Check the link syntax and percent encoding.",
+            "invalid fragment": "Use UTF-8 after # and remove any NUL byte (%00). Check the rendered heading ID.",
             "invalid UTF-8": "Check the encoding and save a UTF-8 copy before retrying.",
         }.get(item.reason, "Check that the document or directory is readable and retry."))
 

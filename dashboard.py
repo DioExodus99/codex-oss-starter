@@ -22,6 +22,7 @@ HINTS = {
     "outside root": "Check the scan root and the number of parent directories in the path.",
     "symlink path": "Use a direct path within the project. The checker skips symbolic links.",
     "invalid path": "Check the path syntax and percent encoding.",
+    "invalid fragment": "Use UTF-8 after # and remove any NUL byte (%00). Check the rendered heading ID.",
     "invalid UTF-8": "Verify the file encoding before saving a UTF-8 copy.",
 }
 

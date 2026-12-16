@@ -56,6 +56,23 @@ class CommandTests(unittest.TestCase):
         for invalid in ("#intro", "../escape", "https://example.org/doc.md", "doc.md?q=1"):
             self.assertEqual(self.invoke("--backlinks", invalid).returncode, 2)
 
+    def test_invalid_encoding_in_backlink_queries(self):
+        for target in ("bad%ff.md", "a%00.md", "a.md#%ff", "a.md#%00"):
+            with self.subTest(target=target):
+                self.assertEqual(self.invoke("--backlinks", target).returncode, 2)
+        self.assertEqual(self.invoke("--links-into", "bad%ff").returncode, 2)
+
+    def test_invalid_fragments_still_have_file_backlinks(self):
+        (self.root / "guide.md").write_text('<a id="\ufffd"></a>', encoding="utf-8")
+        (self.root / "index.md").write_text("[bad](guide.md#%FF) [ok](guide.md#%EF%BF%BD)")
+        whole = self.report(0, "--backlinks", "guide.md")
+        self.assertEqual(len(whole["backlinks"]), 2)
+        section = self.report(1, "--anchors-only", "--backlinks", "guide.md#%EF%BF%BD")
+        self.assertEqual(section["omitted_path_warnings"], 0)
+        self.assertEqual([f["target"] for f in section["backlinks"]], ["guide.md#%EF%BF%BD"])
+        self.assertEqual(section["findings"], [
+            dict(source="index.md", line=1, reason="invalid fragment", target="guide.md#%FF")])
+
     def test_multiple_backlinks_union_preserves_occurrences(self):
         (self.root / "guide.md").write_text(
             "## Install\n## Run\n[a](#install) [b](#run) [c](#install)")

@@ -135,6 +135,14 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual([previews[item].heading for item in issues], ["Café guide"] * 2)
         self.assertEqual([previews[item].line for item in issues], [1] * 2)
 
+    def test_invalid_fragment_gets_encoding_help_without_spelling_preview(self):
+        (self.root / "guide.md").write_text("# Café\n\n[bad](#caf%E9)", encoding="utf-8")
+        self.run_report(1, ".", "--preview")
+        report = self.out.read_text(encoding="utf-8")
+        self.assertIn('data-reason="invalid fragment"', report)
+        self.assertIn("Use UTF-8 after #", report)
+        self.assertNotIn("Suggested destination", report)
+
     def test_no_repair_for_ambiguous_or_missing_file(self):
         (self.root / "index.md").write_text(
             '## Config\n\n<a id="config"></a>\n\n[x](#config) [y](gone.md#instal)')

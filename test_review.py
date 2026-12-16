@@ -68,6 +68,15 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(r["current_problems"], 1)
         self.assertEqual(r["introduced"], [])
 
+    def test_bad_fragment_encoding_is_new_even_if_replacement_symbol_exists(self):
+        self.pages("[read](guide.md#%EF%BF%BD)", "[read](guide.md#%FF)")
+        for folder in (self.before, self.after):
+            (folder / "guide.md").write_text('<a id="\ufffd"></a>', encoding="utf-8")
+        result = self.result()
+        self.assertEqual(result["introduced"], [
+            dict(source="README.md", line=1, reason="invalid fragment", target="guide.md#%FF")])
+        self.assertEqual(result["possible_retargets"], [])
+
     def test_extra_copy(self):
         self.pages("[x](gone)", "[x](gone) [y](gone)")
         self.assertEqual(len(self.result()["introduced"]), 1)

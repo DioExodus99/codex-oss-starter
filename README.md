@@ -545,6 +545,21 @@ Already have a file checker? Run `python check_links.py . --anchors-only --fail-
 
 A link to an absent Markdown page cannot be checked for a section. Run `--anchors` on the complete repository to include file warnings. Choose one mode per run.
 
+### Check percent-encoded links
+
+Save this example as `guide.md` in an empty folder. Run `python check_links.py path/to/folder --anchors` from the tool directory.
+
+~~~md
+# Café
+
+[Correct](#caf%C3%A9)
+[Wrong encoding](#caf%E9)
+~~~
+
+The first link uses UTF-8. The second produces `invalid fragment` on line 4. Copy the rendered heading ID or use the UTF-8 spelling above. Both `--anchors` and `--anchors-only` check fragments on existing Markdown pages. A missing file still gets a path warning first.
+
+Paths and fragments reject invalid UTF-8 byte sequences and NUL (`%00`). An invalid path produces `invalid path` even without anchor checks. A file backlink search still finds a link with a valid path and a malformed fragment. A section search cannot match that fragment. An invalid search address exits with 2.
+
 ## Find links to renamed headings
 
 Run `python check_links.py . --anchors` to check destinations such as [the contribution section](#contribute) or [the audit instructions](research/SPEC.md#reproduce-the-snapshots). Combine it with `--format json` for a structured report. A link to an existing file with an unknown heading produces a `missing anchor` finding.

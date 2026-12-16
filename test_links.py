@@ -51,6 +51,30 @@ class LinkTests(unittest.TestCase):
                          [("docs/guide.md", 2, target, dest.resolve(), "café")] * 2)
         self.assertEqual(seen, references)
 
+    def test_malformed_bytes_never_match_literal_replacement_characters(self):
+        from check_links import scan
+        (self.root / "bad\ufffd.md").write_text("# Here")
+        self.page.write_text('<a id="\ufffd"></a>\n\n'
+                             '[bad](../bad%ff.md#here) [bad](#%ff) [nul](#%00)\n'
+                             '[ok](../bad%EF%BF%BD.md#here) [ok](#%EF%BF%BD)\n'
+                             '[outside](https://example.org/bad%ff.md#%ff)', encoding="utf-8")
+        verified = []
+        _, findings = scan(self.root, anchors=True, on_valid_anchor=lambda *a: verified.append(a[2]))
+        self.assertEqual([(f.reason, f.target) for f in findings], [
+            ("invalid path", "../bad%ff.md#here"), ("invalid fragment", "#%ff"),
+            ("invalid fragment", "#%00")])
+        self.assertEqual(verified, ["../bad%EF%BF%BD.md#here", "#%EF%BF%BD"])
+
+    def test_path_errors_take_priority_over_fragment_encoding(self):
+        from check_links import scan
+        (self.root / "image.svg").touch()
+        (self.root / "100%.md").touch()
+        self.page.write_text("[bad](bad%00.md) [lost](lost.md#%ff) [out](../../out.md#%ff) "
+                             "[asset](../image.svg#%ff) [literal](../100%.md) [ok](../100%25.md)")
+        for mode in (False, True):
+            _, findings = scan(self.root, anchors=mode)
+            self.assertEqual([f.reason for f in findings], ["invalid path", "missing", "outside root"])
+
     def test_unverified_links_never_enter_the_anchor_inventory(self):
         from check_links import scan
         (self.root / "bad.md").write_bytes(b"\xff")
