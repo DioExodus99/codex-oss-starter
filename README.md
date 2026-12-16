@@ -257,6 +257,8 @@ The JSON includes both resolved commit IDs, new problems, possible section moves
 
 The reviewer writes only the scanned Markdown documents to temporary directories. It checks other files against Git's in-memory list of paths. For example, a link to `assets/my%20plot.png` requires the tracked file `assets/my plot.png` with that exact spelling. A link to `assets/` needs at least one tracked regular file below it. No image bytes or empty asset placeholders are needed. The reviewer skips symlinks and submodules and does not download missing history. Both revisions need at least one scanned Markdown file. Large trees still need memory for the two inventories. Use [the folder comparison](#review-a-documentation-change) for uncommitted edits.
 
+Git reviews skip Markdown inside `node_modules`, `.venv`, `__pycache__` and `.git` before decoding filenames. For example, an unsupported name under `tools/.venv/` cannot block a review of `docs/guide.md`. Links to tracked files and directories there still get path checks. A folder named `node_modules-extra` is scanned normally.
+
 ### Check what you are about to commit
 
 **Try it without touching your checkout.** Run `python demo.py --staged` with Git installed, or `python docs.pyz demo --staged` with a bundle built from this checkout. The demo creates and removes a temporary Git repository. It needs no account, global Git identity or remote.
@@ -483,6 +485,7 @@ A setup error leaves the review incomplete, even under `--fail-on never`. The cu
 | --- | --- |
 | Cannot resolve the base or head commit | Check the two full commit IDs and whether the local checkout contains both. Before a first commit, use [the empty base](#before-the-first-commit). |
 | Cannot find a common ancestor | Use `fetch-depth: 0` and check that the branches share history. |
+| A Markdown path is not valid UTF-8 | Inspect quoted filenames with `git -c core.quotePath=true ls-files` for the index or `git -c core.quotePath=true ls-tree -r --name-only HEAD` for a commit. Replace `HEAD` with the revision you are checking. |
 | Bookmark line fails in the base version | Check that line against the merge base. The list needs local UTF-8 paths and fragments, such as `guide.md#setup`. |
 | No Markdown files in the base or proposed version | Check the selected directories or revisions. A file in the editor must be staged to appear in index review. |
 

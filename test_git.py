@@ -141,6 +141,34 @@ class GitReviewTests(unittest.TestCase):
         self.assertEqual(report["introduced"], [])
 
     @unittest.skipIf(sys.platform == "win32", "POSIX byte filenames")
+    def test_ignored_names_do_not_hide_staged_or_committed_findings(self):
+        oid = self.run_git("rev-parse", "HEAD:guide.md").strip()
+        names = [b"node_modules/vendor/raw-\xff.MD", b"tools/.venv/C:guide.md",
+                 b"build/__pycache__/part\\notes.md"]
+        self.write("index.md", "[ignored folder](node_modules/) [bad](missing.md)")
+        self.run_git("add", "index.md")
+        subprocess.run(["git", "-C", self.root, "update-index", "-z", "--index-info"],
+                       input=b"".join(b"100644 " + oid + b"\t" + name + b"\0" for name in names),
+                       check=True)
+        staged = review_commits(self.root, self.first, staged=True, find_renames=True)
+        self.run_git("commit", "-qm", "Tracked dependencies")
+        committed = review_commits(self.root, self.first, find_renames=True)
+        for report in (staged, committed):
+            self.assertEqual(report["after_files"], 2)
+            self.assertEqual([f["target"] for f in report["introduced"]], ["missing.md"])
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX byte filenames")
+    def test_similar_folder_name_does_not_skip_invalid_markdown_path(self):
+        oid = self.run_git("rev-parse", "HEAD:guide.md").strip()
+        subprocess.run(["git", "-C", self.root, "update-index", "-z", "--index-info"],
+                       input=b"100644 " + oid + b"\tnode_modules-extra/private-\xff.md\0", check=True)
+        result = self.cli("--staged", "--fail-on", "never")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Markdown path", result.stderr)
+        self.assertIn("UTF-8", result.stderr)
+        self.assertNotIn("private-", result.stderr)
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX byte filenames")
     def test_unrelated_non_utf8_asset_name_does_not_block_review(self):
         content = self.run_git("rev-parse", "HEAD:guide.md").strip()
         subprocess.run(["git", "-C", self.root, "update-index", "-z", "--index-info"],

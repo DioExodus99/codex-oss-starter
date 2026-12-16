@@ -13,6 +13,9 @@ from check_links import IGNORE, local_path, problem
 from review_docs import ReviewInputError, add_report_options, report_result, review, write_html_report
 
 
+IGNORED_PARTS = {part.encode("utf-8") for part in IGNORE}
+
+
 def git(repo, *args, data=None):
     # Never fetch missing objects, run a pager or use a replacement ref.
     env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_NO_LAZY_FETCH="1",
@@ -42,6 +45,18 @@ def relative_path(name):
                                PureWindowsPath(p).is_reserved() for p in parts):
         raise ValueError("Unsupported Windows snapshot path")
     return Path(*parts)
+
+
+def markdown_path(name):
+    """Exclude ignored Git path components before decoding or creating a file."""
+    if not name.lower().endswith(b".md") or not IGNORED_PARTS.isdisjoint(name.split(b"/")):
+        return None
+    try:
+        path = relative_path(name.decode("utf-8"))
+    except UnicodeDecodeError:
+        raise ReviewInputError("A Markdown path is not valid UTF-8. Check tracked filenames "
+                               "in both versions, including the staged index if applicable.") from None
+    return path if path.suffix.lower() == ".md" else None
 
 
 def tree_entries(repo, revision):
@@ -103,10 +118,8 @@ def snapshot(repo, entries, root):
     root.mkdir()
     blobs = []
     for name, oid in entries.items():
-        if not name.lower().endswith(b".md"):
-            continue
-        rel = relative_path(name.decode("utf-8"))
-        if rel.suffix.lower() != ".md" or not IGNORE.isdisjoint(rel.parts):
+        rel = markdown_path(name)
+        if rel is None:
             continue
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -150,13 +163,11 @@ def renamed_documents(before, after):
     def unique(entries):
         paths = {}
         for name, oid in entries.items():
-            if not name.lower().endswith(b".md"):
-                continue
             try:
-                rel = relative_path(name.decode("utf-8"))
+                rel = markdown_path(name)
             except ValueError:
                 continue
-            if rel.suffix.lower() == ".md" and IGNORE.isdisjoint(rel.parts):
+            if rel is not None:
                 paths[oid] = None if oid in paths else name
         return paths
 
