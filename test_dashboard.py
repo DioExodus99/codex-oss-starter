@@ -63,6 +63,14 @@ class DashboardTests(unittest.TestCase):
         self.run_report(1, ".")
         self.assertNotIn("Suggested destination", self.out.read_text(encoding="utf-8"))
 
+    def test_heading_preview_leaves_out_editor_comments(self):
+        (self.root / "guide.md").write_text("## Install<!-- internal note -->\n\n[use](#instal)")
+        self.run_report(1, ".", "--preview", archive=True)
+        page = self.out.read_text(encoding="utf-8")
+        self.assertIn("Install · line 1", page)
+        self.assertIn("#install</code>", page)
+        self.assertNotIn("internal note", page)
+
     def test_only_clear_unique_ids(self):
         self.assertIsNone(suggested_id("setup", {"setup-a": 1, "setup-b": 1}))
         self.assertIsNone(suggested_id("instal", {"install": 2}))

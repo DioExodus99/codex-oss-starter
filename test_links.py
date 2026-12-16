@@ -156,6 +156,16 @@ class LinkTests(unittest.TestCase):
             ("docs/guide.md", 5, "missing anchor", "#using-"),
         ])
 
+    def test_heading_comments_do_not_create_ids_or_links(self):
+        from check_links import scan
+        self.page.write_text(
+            '## Set<!-- <a id="setup"></a> [draft](gone.md) -->up\n'
+            '## Setup<!-- omit in toc -->\n'
+            '[first](#setup) [second](#setup-1) [gone](#setup-2)\n'
+        )
+        self.assertEqual(scan(self.root, anchors=True)[1],
+                         [("docs/guide.md", 3, "missing anchor", "#setup-2")])
+
     def test_multiple(self):
         self.assertEqual(len(self.scan("[one](x) [two](y)")), 2)
 
@@ -177,6 +187,18 @@ class ParserTests(unittest.TestCase):
             "__init__-and-methods", "write-labelurl-or-amp", "use-tag-now",
             "type-and-amp", "call-__call__", "bold-unfinished-text",
         ])
+
+    def test_only_complete_inline_comments_leave_the_heading(self):
+        from check_links import sections
+        text = ("## A<!-- first --><!-- second -->B\n"
+                "## Use `<!--note-->`<!-- editor -->\n"
+                "## \\<!--visible-->\n"
+                "## Unfinished<!--note\n\n"
+                "Using <!-- `x` -->`<Widget>`\n---")
+        headings = list(sections(text.splitlines()))
+        self.assertEqual([h.anchor for h in headings],
+                         ["ab", "use---note--", "--visible--", "unfinished--note", "using-widget"])
+        self.assertEqual(headings[-1].title, "Using `<Widget>`")
 
     def test_anchor_counts_keep_generated_heading_context(self):
         from check_links import anchor_counts

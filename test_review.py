@@ -113,6 +113,21 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(warning["suggested_anchor"], "__init__-1")
         self.assertEqual(warning["evidence"]["matched_line"], 3)
 
+    def test_hidden_heading_note_does_not_mask_a_section_swap(self):
+        link = "[Server](guide.md#setup)"
+        self.pages(link, link)
+        server = "## Setup<!-- omit in toc -->\nStart server.\n"
+        client = "## Setup\nConnect client.\n"
+        (self.before / "guide.md").write_text(server + client)
+        (self.after / "guide.md").write_text(client + server)
+        result = review(self.before, self.after, explain=True)
+        self.assertEqual(result["current_problems"], 0)
+        warning, = result["possible_retargets"]
+        self.assertEqual(warning["suggested_anchor"], "setup-1")
+        self.assertEqual(warning["evidence"]["matched_line"], 3)
+        self.pages(link, "[Server](guide.md#setup-1)")
+        self.assertEqual(self.result()["possible_retargets"], [])
+
     def test_explain_three_distinct_lines(self):
         self.pages("[read](guide.md#go)", "[read](guide.md#go)")
         (self.before / "guide.md").write_text("Intro\nMore\n\n# Go\nOriginal")

@@ -576,6 +576,20 @@ For API guides, the checker keeps the literal text inside backticks when generat
 ## `__init__`
 ~~~
 
+The checker leaves complete inline HTML comments out of heading IDs and repair previews. In this example, the editor note stays in the source. Both links pass with `--anchors`. Swap the sections and the reviewer can still follow the server instructions to `#setup-1`.
+
+~~~md
+[Server](#setup) and [Client](#setup-1)
+
+## Setup<!-- omit in toc -->
+Start the server.
+
+## Setup
+Connect the client.
+~~~
+
+Comment syntax inside backticks stays literal. Renderers can differ on spaces around comments, so check the published heading ID when whitespace matters.
+
 A fragment with more than one recognized destination produces an `ambiguous anchor` finding at each link that uses it. For example, the heading and custom anchor below compete for the same address. Remove the extra marker or give it a distinct name and update its links.
 
 ~~~md

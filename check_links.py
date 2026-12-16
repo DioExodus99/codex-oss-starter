@@ -155,7 +155,7 @@ def raw_links(text, anchors=None):
     return parser.links
 
 
-def inline(line, definitions, anchors=None, *, code_spans=None):
+def inline(line, definitions, anchors=None, *, code_spans=None, comments=None):
     """Return destination offsets in reading order for a single paragraph."""
     # Pair equal-length runs. Skipping code in place keeps text on either
     # side separate, so a code span cannot join a label to a destination.
@@ -182,6 +182,8 @@ def inline(line, definitions, anchors=None, *, code_spans=None):
         if line.startswith("<!--", i):
             end = line.find("-->", i + 4)
             if end >= 0:
+                if comments is not None:
+                    comments.append((i, end + 3))
                 i = end + 3
                 continue
         if line[i] == "<":
@@ -516,6 +518,22 @@ def slug(title):
                    if char in " -_" or unicodedata.category(char)[0] in "LMN")
 
 
+def heading_text(title):
+    """Omit inline comments from both the displayed heading and its generated ID."""
+    if "<!--" not in title or "-->" not in title:
+        return title
+    # Reuse the inline parser so escaped openings and code examples stay visible.
+    comments = []
+    inline(title, {}, comments=comments)
+    parts = []
+    offset = 0
+    for start, end in comments:
+        parts.append(title[offset:start])
+        offset = end
+    parts.append(title[offset:])
+    return "".join(parts).strip()
+
+
 def sections(lines):
     """Return ordinary ATX and setext headings with document-local unique IDs."""
     source = list(lines)
@@ -537,6 +555,7 @@ def sections(lines):
             if not re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", underline):
                 continue
             title = " ".join(line.strip() for _, line, _ in paragraph)
+        title = heading_text(title)
         base = slug(title)
         anchor = base
         n = suffix.get(base, 0)
