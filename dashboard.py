@@ -416,6 +416,14 @@ def suggested_id(fragment, counts):
     return candidate if compatible_slug(fragment, candidate, scores[0]) else None
 
 
+PATH_ESCAPES = re.compile(r"[\\\x00-\x1f\x7f-\x9f\ud800-\udfff]")
+
+
+def display_path(path):
+    """Keep POSIX byte names printable and distinct from literal backslash escapes."""
+    return PATH_ESCAPES.sub(lambda m: m[0].encode("unicode_escape").decode("ascii"), path)
+
+
 def scan_report(root, include_map, previews=None):
     matches = {}
 
@@ -443,16 +451,17 @@ def scan_report(root, include_map, previews=None):
         if dest.suffix.lower() == ".md":
             path = dest.relative_to(root).as_posix()
             if path != source:
-                links.append((source, path, line))
+                links.append((display_path(source), display_path(path), line))
 
-    count, findings = scan(root, anchors=True, on_reference=record, on_document=pages.append,
+    count, findings = scan(root, anchors=True, on_reference=record,
+                           on_document=lambda path: pages.append(display_path(path)),
                            on_missing_anchor=observe)
     return count, findings, {"pages": pages, "links": links} if pages else None
 
 
 def detail(source, line, reason, target, hint, extra="", *, repair=False):
     label = escape(reason)
-    location = escape(source) + (f" · line {line}" if line else "")
+    location = escape(display_path(source)) + (f" · line {line}" if line else "")
     address = f"<code>{escape(target)}</code>" if target else ""
     return (f'<details data-reason="{label}" data-preview="{str(repair).lower()}">'
             f'<summary><span class="tag">{label}</span> '
@@ -539,7 +548,7 @@ def change_row(item):
     if "suggested_anchor" not in item:
         return finding_row(Finding(**item), None)
 
-    document = escape(item["document"])
+    document = escape(display_path(item["document"]))
     anchor = escape(item["suggested_anchor"])
     extra = (f'<dl class="preview"><dt>Destination document</dt><dd><code>{document}</code></dd>'
              f'<dt>Anchor to review</dt><dd><code>#{anchor}</code></dd></dl>')

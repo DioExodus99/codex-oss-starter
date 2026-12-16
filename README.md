@@ -54,6 +54,8 @@ Search by source or target, or filter by issue type. The report lists new proble
 
 Use a new `.html` filename each time. An existing or unwritable output returns 2. The report works offline and includes paths and link targets. Review it before sharing. For a single folder with all existing problems, use the [snapshot dashboard](#explore-findings-in-a-browser).
 
+On Linux, a filename can contain a line break or bytes that Python cannot decode. HTML reports and the page map show these as escapes. For example, a line break appears as `\n`, a literal backslash as `\\` and an undecodable byte `FF` as `\udcff`. For the original paths in a folder comparison, use `python review_docs.py before/ after/ --format json --html review.html` and read the JSON output.
+
 ## Explore findings in a browser
 
 From this checkout, create a sample report with five findings in four temporary documents.

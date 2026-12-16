@@ -57,6 +57,39 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(len(result.stdout.splitlines()), 1)
         self.assertIn(r"first\nsecond.pyz", result.stdout)
 
+    @unittest.skipUnless(sys.platform.startswith("linux") and sys.getfilesystemencoding() == "utf-8",
+                         "requires Linux byte paths with UTF-8 filesystem decoding")
+    def test_html_reports_keep_undecodable_source_paths_distinct(self):
+        raw = os.fsdecode(b"guide-\xff.md")
+        literal = r"guide-\udcff.md"
+        for name in (raw, literal):
+            (self.after / name).write_text("[missing](lost.md)")
+        report = self.root / "review.html"
+        result = self.cli("review_docs.py", self.before, self.after, "--format", "json",
+                          "--html", report)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertCountEqual([f["source"] for f in json.loads(result.stdout)["introduced"]],
+                              [raw, literal])
+        dashboard = self.root / "dashboard.html"
+        result = self.cli("dashboard.py", self.after, "--map", "--output", dashboard)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        for path in (report, dashboard):
+            page = path.read_text(encoding="utf-8")
+            for label in (r"guide-\udcff.md", r"guide-\\udcff.md"):
+                self.assertIn(label + " · line 1", page)
+
+    @unittest.skipIf(os.name == "nt", "POSIX filenames")
+    def test_dashboard_map_uses_same_single_line_names_as_findings(self):
+        (self.after / "line\nbreak.md").write_text("[ok](guide.md) [lost](lost.md)")
+        report = self.root / "map.html"
+        result = self.cli("dashboard.py", self.after, "--map", "--output", report)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        page = report.read_text(encoding="utf-8")
+        self.assertIn(r"line\nbreak.md · line 1", page)
+        data = json.loads(page.split('id="network">')[1].split("</script>")[0])
+        self.assertIn(r"line\nbreak.md", data["pages"])
+        self.assertIn([r"line\nbreak.md", "guide.md", 1], data["links"])
+
     def test_ascii_markdown_no_regression(self):
         result = self.cli("review_docs.py", ROOT / "examples/before", ROOT / "examples/after",
                           "--format", "markdown", "--fail-on", "new")
