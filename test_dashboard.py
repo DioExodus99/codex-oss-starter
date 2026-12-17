@@ -47,6 +47,14 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("Showing first 20 matches", page)
         self.assertNotIn(str(self.root), page)
 
+    def test_file_with_trailing_slash_gets_a_path_hint(self):
+        (self.root / "index.md").write_text("[read](index.md/#start)\n\n# Start")
+        self.run_report(1, ".", "--preview")
+        page = self.out.read_text(encoding="utf-8")
+        self.assertIn("not a directory", page)
+        self.assertIn("trailing slash", page)
+        self.assertNotIn('class="preview"', page)
+
     def test_preview_keeps_encoded_path_and_query_without_editing(self):
         page = self.root / "index.md"
         target = self.root / "my guide.md"

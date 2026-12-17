@@ -187,6 +187,21 @@ class GitReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expected Markdown file"):
             review_commits(self.root, "HEAD", bookmarks=saved)
 
+    def test_directory_syntax_for_staged_and_committed_assets(self):
+        (self.root / "images").mkdir()
+        self.write("images/icon.svg", "icon")
+        self.write("image", "regular file")
+        self.write("index.md", "[ok](images/) [ok](images%2F) [ok](images/icon.svg)\n"
+                   "[file](image/) [icon](images/icon.svg%2F) [page](guide.md/#setup)\n"
+                   "[missing](other/) [root](/)")
+        self.run_git("add", "-A")
+        staged = review_commits(self.root, self.first, staged=True)
+        head = self.save()
+        for report in (staged, review_commits(self.root, self.first, head)):
+            self.assertEqual([(f["target"], f["reason"]) for f in report["introduced"]], [
+                ("image/", "not a directory"), ("images/icon.svg%2F", "not a directory"),
+                ("guide.md/#setup", "not a directory"), ("other/", "missing")])
+
     def test_assets_and_multiple_batches(self):
         (self.root / "my asset.png").write_bytes(b"\xff\0")
         for i in range(35):

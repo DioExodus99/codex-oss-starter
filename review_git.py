@@ -97,14 +97,14 @@ def staged_entries(repo, base, original):
 
 
 def inventory(entries):
-    """Test Git filenames directly. A directory needs a tracked descendant."""
+    """A trailing slash requires a directory with a tracked descendant."""
     ordered = None
 
     def tracked(name):
         nonlocal ordered
-        key = name.encode("utf-8")
+        key = name.removesuffix("/").encode("utf-8")
         if key in entries:
-            return True
+            return not name.endswith("/")
         if ordered is None:
             ordered = sorted(entries)
         prefix = key + b"/"

@@ -56,6 +56,15 @@ class CommandTests(unittest.TestCase):
         for invalid in ("#intro", "../escape", "https://example.org/doc.md", "doc.md?q=1"):
             self.assertEqual(self.invoke("--backlinks", invalid).returncode, 2)
 
+    def test_directory_mismatch_counts_as_path_warning_and_retains_backlink(self):
+        (self.root / "guide.md").write_text("# Start\n[go](guide.md%2F#start)")
+        report = self.report(0, "--anchors-only", "--backlinks", "guide.md")
+        self.assertEqual(report["omitted_path_warnings"], 1)
+        self.assertEqual(report["backlinks"], [dict(source="guide.md", line=2,
+                                                   target="guide.md%2F#start")])
+        full = self.report(1, "--anchors")
+        self.assertEqual(full["findings"][0]["reason"], "not a directory")
+
     def test_invalid_encoding_in_backlink_queries(self):
         for target in ("bad%ff.md", "a%00.md", "a.md#%ff", "a.md#%00"):
             with self.subTest(target=target):

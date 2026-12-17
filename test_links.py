@@ -108,6 +108,21 @@ class LinkTests(unittest.TestCase):
         self.assertEqual([f.reason for f in findings], ["outside root", "missing"])
         self.assertEqual(len(scan(self.root)[1]), 3)
 
+    def test_directory_syntax_cannot_validate_a_file_or_its_heading(self):
+        from check_links import scan
+        (self.root / "photo").touch()
+        self.page.write_text("# Intro\n[bad](guide.md/#intro) [encoded](../photo%2f?x=1)\n"
+                             "[dot](../photo/.) [missing](absent/) [ok](guide.md#intro)\n"
+                             "[folder](../docs/) [root](/) [here](./) [skip](https://example.org/file/)")
+        for mode in (False, True):
+            verified = []
+            _, findings = scan(self.root, anchors=mode,
+                               on_valid_anchor=lambda *args: verified.append(args[2]))
+            self.assertEqual([(f.reason, f.target) for f in findings], [
+                ("not a directory", "guide.md/#intro"), ("not a directory", "../photo%2f?x=1"),
+                ("not a directory", "../photo/."), ("missing", "absent/")])
+            self.assertEqual(verified, ["guide.md#intro"] if mode else [])
+
     def test_missing(self):
         self.assertEqual(self.scan("Title\n![graph](fig.png)"),
                          ["docs/guide.md:2: missing: fig.png"])

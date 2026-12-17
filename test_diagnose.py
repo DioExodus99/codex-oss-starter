@@ -56,6 +56,13 @@ class DiagnosticTests(unittest.TestCase):
         self.page.write_text('[a](#star)\n\n## Start\n\n<a id="start"></a>')
         self.assertIn("No similar unique", self.run_guide("1\n1\n").stdout)
 
+    def test_directory_mismatch_explains_the_repair(self):
+        self.page.write_text("[start](index.md/#start)\n\n# Start")
+        result = self.run_guide("1\n", archive=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("not a directory", result.stdout)
+        self.assertIn("trailing slash", result.stdout)
+
     def test_guide_rejects_version_number_and_action_changes(self):
         from check_links import scan
         from diagnose import alternatives

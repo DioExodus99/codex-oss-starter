@@ -655,12 +655,21 @@ def problem(root, source, target, sections_cache=None, *, tracked=None, on_desti
                 fragment = None
         if on_destination:
             on_destination(dest, fragment or "")
+        # Path removes terminal slashes and dot components, but the URL requires a directory.
+        directory = path.endswith(("/", "/."))
         if not dest.exists():
             # Git reviews materialize only Markdown. Other tracked files and
             # directories can be checked against their exact repository paths.
-            if tracked is not None and tracked(dest.relative_to(root).as_posix()):
+            if tracked is None:
+                return "missing"
+            name = dest.relative_to(root).as_posix()
+            if directory and tracked(name + "/"):
                 return None
-            return "missing"
+            if not tracked(name):
+                return "missing"
+            return "not a directory" if directory else None
+        if directory and not dest.is_dir():
+            return "not a directory"
         if (sections_cache is None or fragment == "" or dest.suffix.lower() != ".md"
                 or not dest.is_file() or not IGNORE.isdisjoint(dest.relative_to(root).parts)):
             return None
@@ -705,6 +714,8 @@ def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
 
     With anchors enabled, on_valid_anchor receives only verified, unique local
     Markdown targets. Use on_reference to also see missing destinations.
+    For targets absent from disk, tracked(name) can confirm a file or directory.
+    A name ending in "/" asks tracked to confirm a directory specifically.
     """
     root = root.resolve()
     count = 0
@@ -825,8 +836,8 @@ def main():
     omitted = 0
     if args.anchors_only:
         total = len(findings)
-        findings = [item for item in findings
-                    if item.reason not in ("missing", "outside root", "invalid path", "symlink path")]
+        path_errors = {"missing", "outside root", "invalid path", "symlink path", "not a directory"}
+        findings = [item for item in findings if item.reason not in path_errors]
         omitted = total - len(findings)
     if not count and args.fail_empty:
         findings.append(Finding(".", None, "no Markdown files", None))

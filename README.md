@@ -543,7 +543,7 @@ Paths are relative to the scanned directory, using forward slashes. Lines start 
 
 ## Check only section links
 
-Already have a file checker? Run `python check_links.py . --anchors-only --fail-empty` to report missing and ambiguous section names in existing Markdown files. This also works with a partial copy of a documentation folder. It keeps read errors visible. It counts missing files, invalid paths, symlink paths and links outside the scanned folder separately as omitted path warnings. They do not affect the exit code in this mode. In JSON, see `omitted_path_warnings`.
+Already have a file checker? Run `python check_links.py . --anchors-only --fail-empty` to report missing and ambiguous section names in existing Markdown files. This also works with a partial copy of a documentation folder. It keeps read errors visible. It counts missing files, files used as directories, invalid paths, symlink paths and links outside the scanned folder separately as omitted path warnings. They do not affect the exit code in this mode. In JSON, see `omitted_path_warnings`.
 
 A link to an absent Markdown page cannot be checked for a section. Run `--anchors` on the complete repository to include file warnings. Choose one mode per run.
 
@@ -705,6 +705,16 @@ To review another repository, run the two Git commands from that repository and 
 ## What it checks
 
 The [checker](check_links.py) scans UTF-8 Markdown files ending in .md. It checks inline and reference-style links and images relative to their page. A leading slash starts at the scanned folder. Paths outside that folder are flagged. External URLs are skipped. Heading checks are off by default. No network requests are made. The scan skips symlinked documents, symlinked directories, `.git`, `.venv`, `node_modules` and `__pycache__`.
+
+A trailing slash asks for a directory. Save this example as `guide.md` in an empty folder and run `python check_links.py path/to/folder --anchors` from the checkout.
+
+~~~md
+# Setup
+
+[Page](guide.md#setup) [Folder](./) [Typo](guide.md/#setup)
+~~~
+
+Only the last link reports `not a directory`. Remove the slash before `#setup`. A final `%2F` or `/.` also requires a directory. This path check works without `--anchors` and applies to tracked assets in staged and committed Git reviews.
 
 The checker reads each paragraph as a unit. Labels, code spans and link titles can cross a line break. A paragraph can continue a quote without repeating its marker, and a nested list can return to its parent indentation. It reports the opening line of each link. A linked image checks both files, with the outer link first. For example, the following markup checks both the guide and its thumbnail.
 
