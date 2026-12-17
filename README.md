@@ -357,6 +357,8 @@ index.md:3: check guide.md#setup (review #setup-1) [guide.md before line 1, now 
 
 Open the old guide at line 1. In the new guide compare lines 1 and 5. The link still opens line 1, but the instructions that used to be there appear at [line 5](examples/after/guide.md#setup-1). Check which instructions the author intended before changing the link.
 
+The line numbers in `--explain` and history traces count LF, CRLF and CR line endings. A Unicode line separator (U+2028) pasted into a paragraph stays on the same source line. For example, if a single line of notes contains that character and the next line starts with `## Setup`, the reviewer reports the heading on line 2.
+
 With `--format json --explain`, each possible move has an `evidence` object. Its one-based heading lines are `before_line` in the old guide and `landing_line` and `matched_line` in the new guide. With the default matching rules, the `match` value is `exact_body` for a unique matching heading slug and section body or `explicit_anchor` for a unique marker that can travel with edited instructions. This option adds no body excerpts and leaves the findings and exit status unchanged.
 
 ### Follow a section through small edits
@@ -673,6 +675,15 @@ If the same row layout appears several times, the reviewer can use the nearest h
 ~~~
 
 If the two client sections move ahead of the server sections, swap the pairs of addresses. Keep the Server and Client titles unchanged. The reviewer recognizes the repairs even if you also reorder the menu headings. Each title must have a unique normalized name and each matching row must occur only once under that heading. Repeated labels within a row, mixed destinations and complex formatting can still leave extra warnings without a link number.
+
+The same rule applies when you add or remove a menu. Suppose the Client menu is deleted and the Server menu is updated to follow the moved instructions.
+
+~~~md
+## Server
+[Start](guide.md#setup-2) | [Stop](guide.md#setup-3)
+~~~
+
+Run `python review_git.py --staged --explain` after staging both files. The repaired row should give no warning. If Stop still uses `#setup-1`, expect a warning for link 2 suggesting `#setup-3`. When a layout repeats in either version, the reviewer needs a unique matching heading on both sides.
 
 ### Compare your edits with a Git commit
 

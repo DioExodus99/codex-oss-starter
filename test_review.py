@@ -194,6 +194,22 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(result["current_problems"], 0)
         self.assertEqual(result["possible_retargets"], [])
 
+    def test_inline_separators_do_not_create_phantom_headings(self):
+        link = "[Server](guide.md#setup)"
+        self.pages(link, link)
+        for char in ("\u2028", "\u2029", "\x85", "\f", "\v"):
+            with self.subTest(char=char):
+                intro = f"Note{char}# Setup\n"
+                server = "# Setup\nRun the server.\n"
+                client = "# Setup\nConnect the client.\n"
+                (self.before / "guide.md").write_text(intro + server + client, encoding="utf-8")
+                (self.after / "guide.md").write_text(intro + client + server, encoding="utf-8")
+                result = review(self.before, self.after, explain=True)
+                warning, = result["possible_retargets"]
+                self.assertEqual(warning["suggested_anchor"], "setup-1")
+                self.assertEqual(warning["evidence"], dict(match="exact_body", before_line=2,
+                                                           landing_line=2, matched_line=4))
+
     def test_unchanged_invalid_destination_remains_counted(self):
         self.pages("[go](guide.md#go)", "[go](guide.md#go)")
         for root in (self.before, self.after):
@@ -291,6 +307,34 @@ class ReviewTests(unittest.TestCase):
                    "## Server\n[Read](guide.md#go-1)\n## Client\n[Read](guide.md#go-1)")
         warning, = self.result()["possible_retargets"]
         self.assertEqual((warning["line"], warning["suggested_anchor"]), (4, "go"))
+
+    def test_removing_a_menu_does_not_reopen_a_repaired_link(self):
+        self.docs()
+        original = "## Server\n[Read](guide.md#go)\n## Client\n[Read](guide.md#go-1)"
+        self.pages(original, "## Server\n[Read](guide.md#go-1)")
+        self.assertEqual(self.result()["possible_retargets"], [])
+        self.pages(original, "## Server\n[Read](guide.md#go)")
+        warning, = self.result()["possible_retargets"]
+        self.assertEqual((warning["line"], warning["suggested_anchor"]), (2, "go-1"))
+
+    def test_single_survivor_still_needs_a_unique_unchanged_heading(self):
+        self.docs()
+        for old, new in (("Server", "Renamed"), ("Client!", "Client!"), ("Server", "Server\n## Server")):
+            with self.subTest(old=old, new=new):
+                self.pages(f"## {old}\n[Read](guide.md#go)\n## Client\n[Read](guide.md#go-1)",
+                           f"## {new}\n[Read](guide.md#go-1)")
+                warning, = self.result()["possible_retargets"]
+                self.assertEqual(warning["suggested_anchor"], "go")
+
+    def test_adding_a_menu_preserves_repair_and_stale_link_position(self):
+        self.docs()
+        row = "[Start](guide.md#go{}) | [Stop](guide.md#go{})"
+        self.pages("## Server\n" + row.format("", "-1"),
+                   "## Client\n" + row.format("-1", "") + "\n## Server\n" + row.format("-1", "-1"))
+        warnings = self.result()["possible_retargets"]
+        self.assertEqual(sorted((w["line"], w.get("link_position"), w["suggested_anchor"])
+                                for w in warnings),
+                         [(2, None, "go"), (2, None, "go-1"), (4, 2, "go")])
 
     def test_underlined_source_headings(self):
         self.docs()

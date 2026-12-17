@@ -54,6 +54,10 @@ class EditedTests(unittest.TestCase):
     def test_refuse_single_line(self):
         self.assertFalse(moves(section(A, B), section(D) + section(A, "new")))
 
+    def test_unicode_separator_does_not_count_as_two_matching_lines(self):
+        one_line = A + "\u2028" + B
+        self.assertFalse(moves(section(one_line), section(D) + section(one_line, "new")))
+
     def test_short_or_symbol_only_lines_are_weak(self):
         for weak in ("Setup", "***************", "a b c d e f g h i j k"):
             self.assertFalse(moves(section(A, weak), section(D) + section(A, weak, "new")))

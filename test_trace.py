@@ -55,6 +55,14 @@ class TraceTests(unittest.TestCase):
         self.assertIn(f"First revision to review: {changed}", report.stdout)
         self.assertIn("match #setup-1 line 3", report.stdout)
 
+    def test_blob_lines_match_scanner_with_mixed_line_endings(self):
+        prefix = "First\u2028part\r\n"
+        base = self.change(prefix + "# Setup\rServer\r# Setup\rClient")
+        self.change(prefix + "# Setup\nClient\n# Setup\nServer")
+        event = trace(self.root, "guide.md", "setup", base)["events"][-1]
+        self.assertEqual((event["status"], event["landing_line"], event["matched_line"]),
+                         ("moved", 2, 4))
+
     def test_rewrite_and_reappearance(self):
         self.change("# Setup\nNew text")
         self.change("# Setup\nServer")

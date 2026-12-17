@@ -53,6 +53,20 @@ class StagedTests(unittest.TestCase):
         self.assertEqual((self.root / "index.md").read_text(), "[Server](guide.md#setup-1)")
         self.assertEqual(self.run_git("rev-parse", "HEAD").decode().strip(), self.first)
 
+    def test_staged_repair_after_removing_a_repeated_menu(self):
+        first = "[Start](guide.md#setup) | [Stop](guide.md#setup-1)"
+        second = "[Start](guide.md#setup-1) | [Stop](guide.md#setup)"
+        self.write("index.md", f"## Server\n{first}\n## Client\n{second}")
+        self.save()
+        self.stage("guide.md", "# Setup\nClient\n# Setup\nServer")
+        self.stage("index.md", f"## Server\n{second}")
+        self.write("index.md", f"## Server\n{first}")
+        result = self.cli("--staged", "--explain")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.run_git("add", "index.md")
+        warnings = review_commits(self.root, "HEAD", staged=True)["possible_retargets"]
+        self.assertEqual(sorted(w["link_position"] for w in warnings), [1, 2])
+
     def test_staged_repair_and_unstaged_regression(self):
         self.stage("lost.md", "Found")
         (self.root / "lost.md").unlink()

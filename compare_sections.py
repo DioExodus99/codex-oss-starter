@@ -34,7 +34,9 @@ class SectionEvidence(NamedTuple):
 
 def index(text, *, heading_lines=None, evidence=None):
     """Prefer an explicit section name. Otherwise compare the slug and exact body."""
-    lines = text.splitlines()
+    # Match text-mode file reads, including when Git supplies a raw decoded blob.
+    # str.splitlines() would treat e.g. U+2028 inside prose as a new Markdown line.
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     headings = list(sections(lines))
     bodies = defaultdict(list)
     counts = anchor_counts(lines, headings)
@@ -44,7 +46,7 @@ def index(text, *, heading_lines=None, evidence=None):
     for i, heading in enumerate(headings):
         stop = headings[i+1].line - 1 if i+1 < len(headings) else len(lines)
         body = "\n".join(lines[heading.end_line:stop]).strip("\n")
-        first = next((line for line in body.splitlines() if line.strip()), "")
+        first = next((line for line in body.split("\n") if line.strip()), "")
         marker = MARKER.fullmatch(first)
         name = None
         if marker:
@@ -99,7 +101,7 @@ def line_index(bodies):
         if key[0] != "body":
             continue
         _, title, body = key
-        lines = [line.strip() for line in body.splitlines() if line.strip()]
+        lines = [line.strip() for line in body.split("\n") if line.strip()]
         for heading in headings:
             lengths[heading] = len(lines)
             for offset, line in enumerate(lines):

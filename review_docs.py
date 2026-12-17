@@ -113,14 +113,15 @@ def read_document(root, document):
     return path.read_text(encoding="utf-8-sig")
 
 
-def scoped_contexts(lines, repeated):
+def scoped_contexts(lines, groups, repeated):
     """Disambiguate repeated link lines using an exact, unique enclosing heading."""
     headings = list(sections(lines))
     starts = [h.line for h in headings]
     names = [slug(h.title) for h in headings]
     counts = Counter(names)
-    for doc, context, rows in repeated:
-        for row in rows:
+    contexts = {}
+    for doc, context in repeated:
+        for row in groups[doc, context]:
             line = row[0][1]  # All links in this row share the same source line.
             position = bisect_right(starts, line) - 1
             if position < 0:
@@ -128,7 +129,9 @@ def scoped_contexts(lines, repeated):
             h = headings[position]
             name = names[position]
             if line > h.end_line and name and counts[name] == 1:
-                yield doc, (context, h.title), row
+                key = doc, context, h.title
+                contexts[key] = None if key in contexts else row
+    return contexts
 
 
 ROW_LINK = re.compile(r"\[([\w .:/-]+)\]\(([^()\s]+)\)")
@@ -161,59 +164,72 @@ def inline_row(text, refs, line):
     return doc, tuple(parts), ordered
 
 
-def source_contexts(root, links, candidates):
-    """Match a unique link line within each source and destination file."""
+def candidate_links(links, candidates):
+    """Group verified links only for pages with possible moves."""
     by_source = defaultdict(list)
     for (source, doc, anchor), refs in links.items():
         if source != BOOKMARK_SOURCE and (source, doc) in candidates:
             by_source[source].extend((doc, anchor, line, target) for line, target in refs)
-    contexts = {}
-    for source, refs in by_source.items():
-        lines = read_document(root, source).split("\n")
-        by_line = defaultdict(list)
-        for doc, anchor, line, target in refs:
-            by_line[line].append((doc, anchor, target))
-        groups = defaultdict(list)
-        for line, row in by_line.items():
-            if line > len(lines):
+    return by_source
+
+
+def source_rows(lines, refs):
+    """Group source rows by destination document and text around the links."""
+    by_line = defaultdict(list)
+    for doc, anchor, line, target in refs:
+        by_line[line].append((doc, anchor, target))
+    groups = defaultdict(list)
+    for line, row in by_line.items():
+        if line > len(lines):
+            continue
+        text = lines[line - 1]
+        if len(row) > 1:
+            parsed = inline_row(text, row, line)
+            if parsed:
+                doc, parts, ordered = parsed
+                groups[doc, parts].append(ordered)
+            continue
+        doc, anchor, target = row[0]
+        # Retain the whole line for a reference whose definition is elsewhere.
+        if text.count(target) == 1:
+            context = tuple(text.split(target, 1))
+        else:
+            context = (text,)
+        groups[doc, context].append([(anchor, line, target)])
+    return groups
+
+
+def matched_rows(before, after, old_links, links, candidates):
+    old = candidate_links(old_links, candidates)
+    for source, refs in candidate_links(links, candidates).items():
+        old_lines = read_document(before, source).split("\n")
+        lines = read_document(after, source).split("\n")
+        previous = source_rows(old_lines, old[source])
+        current = source_rows(lines, refs)
+        # If a layout repeats on either side, both versions need heading context.
+        repeated = []
+        for key, rows in current.items():
+            earlier = previous.get(key)
+            if not earlier:
                 continue
-            text = lines[line - 1]
-            if len(row) > 1:
-                parsed = inline_row(text, row, line)
-                if parsed:
-                    doc, parts, ordered = parsed
-                    groups[doc, parts].append(ordered)
-                continue
-            doc, anchor, target = row[0]
-            # Retain the whole line for a reference whose definition is elsewhere.
-            if text.count(target) == 1:
-                context = tuple(text.split(target, 1))
+            if len(earlier) == len(rows) == 1:
+                doc, _ = key
+                yield source, doc, earlier[0], rows[0]
             else:
-                context = (text,)
-            groups[doc, context].append([(anchor, line, target)])
-        repeats = []
-        for (doc, context), rows in groups.items():
-            if len(rows) == 1:
-                contexts[source, doc, (context, None)] = rows[0]
-            else:
-                repeats.append((doc, context, rows))
-        if repeats:
-            for doc, context, row in scoped_contexts(lines, repeats):
-                key = source, doc, context
-                contexts[key] = None if key in contexts else row
-    return contexts
+                repeated.append(key)
+        if repeated:
+            left = scoped_contexts(old_lines, previous, repeated)
+            right = scoped_contexts(lines, current, repeated)
+            for key, row in right.items():
+                if row and left.get(key):
+                    doc, _, _ = key
+                    yield source, doc, left[key], row
 
 
 def matched_links(before, after, old_links, links, moves, candidates):
     """Keep a decision per occurrence, even if two links now have the same URL."""
-    old = source_contexts(before, old_links, candidates)
-    new = source_contexts(after, links, candidates)
     decisions = defaultdict(list)
-    for key, current in new.items():
-        previous = old.get(key)
-        if not previous or not current:
-            continue
-        source, doc, _ = key
+    for source, doc, previous, current in matched_rows(before, after, old_links, links, candidates):
         for i, (prior, present) in enumerate(zip(previous, current, strict=True), 1):
             old_anchor, _, _ = prior
             anchor, line, target = present
