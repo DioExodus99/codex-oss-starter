@@ -16,6 +16,12 @@ class RetargetTests(unittest.TestCase):
         self.assertEqual(self.changes("## Run\nA\n## Run\nB", "## Run\nB\n## Run\nA"),
                          [("run", "run-1"), ("run-1", "run")])
 
+    def test_swap_under_linked_headings_uses_visible_heading_text(self):
+        before = "[ref]: guide.md\n\n## [Setup][ref]\nA\n## Setup\nB"
+        after = "## Setup\nB\n## [Setup](docs(v2)/guide.md)\nA"
+        self.assertEqual(self.changes(before, after),
+                         [("setup", "setup-1"), ("setup-1", "setup")])
+
     def test_insertion(self):
         self.assertEqual(self.changes("# X\none", "# X\ntwo\n# X\none"), [("x", "x-1")])
 

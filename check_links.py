@@ -155,7 +155,7 @@ def raw_links(text, anchors=None):
     return parser.links
 
 
-def inline(line, definitions, anchors=None, *, code_spans=None, comments=None):
+def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, markup=None):
     """Return destination offsets in reading order for a single paragraph."""
     # Pair equal-length runs. Skipping code in place keeps text on either
     # side separate, so a code span cannot join a label to a destination.
@@ -193,6 +193,8 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None):
                 continue
             tag = TAG.match(line, i)
             if tag:
+                if markup is not None:
+                    markup.append((i, tag.end()))
                 if tag[1].lower() in ("a", "img", "source"):
                     found.extend((i, dest) for _, dest in raw_links(tag[0], anchors))
                 i = tag.end()
@@ -229,6 +231,10 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None):
                 if key in definitions:
                     parsed = definitions[key], label.end() if label else i + 1
             if parsed:
+                if markup is not None:
+                    # Keep label text and hide the delimiters, URL, title or reference.
+                    markup.append((opening - int(image), opening + 1))
+                    markup.append((i, parsed[1]))
                 target, i = parsed
                 if image:
                     # Children in an image description contribute alt text only.
@@ -506,40 +512,44 @@ def protect_heading_code(title):
     return "".join(parts)
 
 
-def slug(title):
-    """Approximate GitHub's common heading IDs, without making network calls."""
-    if "`" in title:
-        title = protect_heading_code(title)
-    text = TAG.sub("", title)
-    text = re.sub(r"!?\[([^\]]+)\]\([^)]*\)", r"\1", text)
+def title_slug(text):
+    """Normalize a parsed heading without interpreting newly adjacent markup."""
+    if "`" in text:
+        text = protect_heading_code(text)
     text = re.sub(r"(?<!\w)_{1,2}([^_]+)_{1,2}(?!\w)", r"\1", text)
     text = html.unescape(text).strip().lower()
     return "".join("-" if char == " " else char for char in text
                    if char in " -_" or unicodedata.category(char)[0] in "LMN")
 
 
-def heading_text(title):
-    """Omit inline comments from both the displayed heading and its generated ID."""
-    if "<!--" not in title or "-->" not in title:
+def heading_text(title, definitions=None):
+    """Use the same visible link labels for previews, comparisons and IDs."""
+    if "[" not in title and "<" not in title:
         return title
-    # Reuse the inline parser so escaped openings and code examples stay visible.
-    comments = []
-    inline(title, {}, comments=comments)
+    # Removing comments or links first could create a new link or HTML tag.
+    hidden = []
+    inline(title, definitions or {}, comments=hidden, markup=hidden)
     parts = []
     offset = 0
-    for start, end in comments:
+    # An image nested in a link closes before its parent.
+    for start, end in sorted(hidden):
         parts.append(title[offset:start])
         offset = end
     parts.append(title[offset:])
     return "".join(parts).strip()
 
 
+def slug(title, definitions=None):
+    """Approximate GitHub's heading ID for a raw Markdown title."""
+    return title_slug(heading_text(title, definitions))
+
+
 def sections(lines):
     """Return ordinary ATX and setext headings with document-local unique IDs."""
     source = list(lines)
-    used = set()
-    suffix = {}
-    for group, rows in groupby(content(source, {}), key=lambda row: row[2]):
+    definitions = {}
+    headings = []
+    for group, rows in groupby(content(source, definitions), key=lambda row: row[2]):
         if group < 0:
             continue
         paragraph = list(rows)
@@ -555,8 +565,14 @@ def sections(lines):
             if not re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", underline):
                 continue
             title = " ".join(line.strip() for _, line, _ in paragraph)
-        title = heading_text(title)
-        base = slug(title)
+        headings.append((number, title, number if heading else last + 1))
+
+    # Forward references may be defined below the last heading.
+    used = set()
+    suffix = {}
+    for number, title, end_line in headings:
+        title = heading_text(title, definitions)
+        base = title_slug(title)
         anchor = base
         n = suffix.get(base, 0)
         while anchor in used:
@@ -564,7 +580,7 @@ def sections(lines):
             anchor = f"{base}-{n}"
         suffix[base] = n
         used.add(anchor)
-        yield Section(number, title, anchor, number if heading else last + 1)
+        yield Section(number, title, anchor, end_line)
 
 
 def anchor_counts(source, headings=None):

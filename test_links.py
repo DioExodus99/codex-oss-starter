@@ -171,6 +171,20 @@ class LinkTests(unittest.TestCase):
             ("docs/guide.md", 5, "missing anchor", "#using-"),
         ])
 
+    def test_heading_links_keep_destinations_and_use_visible_labels_for_ids(self):
+        from check_links import scan
+        self.page.write_text(
+            '[first](#setup) [second](#setup-1) [third](#setup-2) [old](#setupinstall)\n\n'
+            '## [Setup][Install]\n'
+            '## [Setup](docs/v2(test)/guide.md "Read (more) now")\n'
+            '## Setup\n\n'
+            '[install]: guide.md\n'
+        )
+        self.assertEqual(scan(self.root, anchors=True)[1], [
+            ("docs/guide.md", 1, "missing anchor", "#setupinstall"),
+            ("docs/guide.md", 4, "missing", "docs/v2(test)/guide.md"),
+        ])
+
     def test_heading_comments_do_not_create_ids_or_links(self):
         from check_links import scan
         self.page.write_text(
@@ -202,6 +216,41 @@ class ParserTests(unittest.TestCase):
             "__init__-and-methods", "write-labelurl-or-amp", "use-tag-now",
             "type-and-amp", "call-__call__", "bold-unfinished-text",
         ])
+
+    def test_heading_references_use_document_definitions_and_preserve_code(self):
+        from check_links import sections
+        text = ("## [`__init__`][API]<!--editor-->\n"
+                "## `[Setup][api]`\n"
+                "## [Setup][ghost]\n"
+                "## [Setup][empty]\n\n"
+                "[Café][a   pi]\n---\n\n"
+                "~~~\n[ghost]: hidden\n~~~\n\n"
+                "[api]: guide.md\n[empty]: <>\n[a pi]: other.md")
+        self.assertEqual([(h.title, h.anchor) for h in sections(text.splitlines())], [
+            ("`__init__`", "__init__"), ("`[Setup][api]`", "setupapi"),
+            ("[Setup][ghost]", "setupghost"), ("Setup", "setup"), ("Café", "café"),
+        ])
+
+    def test_heading_names_only_strip_parsed_link_syntax(self):
+        from check_links import sections
+        text = ("## \\[Literal](file)\n"
+                "## [A]<!--old-->(foo.md)\n"
+                "## [Read [now]](guide.md) [later](more.md)\n"
+                "## [![Badge](icon.svg)](release.md)\n"
+                "## [Broken](not a destination)")
+        self.assertEqual([h.anchor for h in sections(text.splitlines())], [
+            "literalfile", "afoomd", "read-now-later", "badge", "brokennot-a-destination",
+        ])
+
+    def test_link_labels_do_not_form_new_html_tags(self):
+        from check_links import sections, slug
+        for title, expected in [("<[Widget](api.md)>", "widget"),
+                                ("[<](a)api[>](b)", "api"),
+                                ("<em>[Install](doc.md)</em>", "install"),
+                                ("[Quick](guide.md)", "quick")]:
+            with self.subTest(title=title):
+                self.assertEqual(slug(title), expected)
+                self.assertEqual(next(sections(["## " + title])).anchor, expected)
 
     def test_only_complete_inline_comments_leave_the_heading(self):
         from check_links import sections

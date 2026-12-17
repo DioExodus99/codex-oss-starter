@@ -568,6 +568,22 @@ Run `python check_links.py . --anchors` to check destinations such as [the contr
 
 This optional check approximates [GitHub's heading rules](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#section-links). It recognizes common Markdown headings, numbered duplicates and explicit HTML anchor names or IDs on anchor tags. Unusual punctuation, nested formatting, nonstandard HTML, generated content and differences between renderers can affect results. It checks only Markdown fragment targets. A valid anchor can still point at the wrong section if headings were reordered.
 
+When a heading contains a link, its visible label contributes to the heading ID. Save this as `guide.md` in an empty folder and run `python check_links.py path/to/folder --anchors`.
+
+~~~md
+[Server](#setup) and [Client](#setup-1)
+
+## [Setup][install]
+Start the server.
+
+## [Setup](guide.md "Read (client) instructions")
+Connect the client.
+
+[install]: guide.md
+~~~
+
+Both headings display “Setup”, so the second gets `#setup-1`. The checker still checks each link destination. Change the last line to `[install]: gone.md` to see a missing file on the first heading’s line. An undefined reference stays literal.
+
 For API guides, the checker keeps the literal text inside backticks when generating heading IDs. Save this as `api.md` in an empty folder and run `python check_links.py path/to/folder --anchors`. Both links should pass. Change `#__init__` to `#init` to see a missing anchor.
 
 ~~~md

@@ -7,7 +7,7 @@ import re
 import sys
 from typing import NamedTuple
 
-from check_links import Section, anchor_counts, print_output, sections, slug
+from check_links import Section, anchor_counts, print_output, sections, title_slug
 
 
 MARKER = re.compile(
@@ -56,7 +56,7 @@ def index(text, *, heading_lines=None, evidence=None):
             else:
                 name = None
         elif body.strip():
-            bodies["body", slug(heading.title), body].append(heading)
+            bodies["body", title_slug(heading.title), body].append(heading)
         if evidence is not None:
             line = None
             prose = body
@@ -64,7 +64,7 @@ def index(text, *, heading_lines=None, evidence=None):
                 offset = lines.index(first, heading.end_line, stop)
                 line = offset + 1 if name else None
                 prose = "\n".join(lines[offset + 1:stop]).strip("\n")
-            signature = (slug(heading.title), prose) if prose.strip() else None
+            signature = (title_slug(heading.title), prose) if prose.strip() else None
             evidence.append(SectionEvidence(heading, name, line, signature))
     return anchors, bodies
 

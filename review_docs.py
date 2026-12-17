@@ -8,7 +8,7 @@ import re
 import sys
 from urllib.parse import unquote, urlsplit
 
-from check_links import IGNORE, Finding, local_path, print_output, problem, scan, sections, slug
+from check_links import IGNORE, Finding, local_path, print_output, problem, scan, sections, title_slug
 from compare_sections import add_edit_option, compare, index, marker_conflicts
 
 
@@ -117,7 +117,7 @@ def scoped_contexts(lines, groups, repeated):
     """Disambiguate repeated link lines using an exact, unique enclosing heading."""
     headings = list(sections(lines))
     starts = [h.line for h in headings]
-    names = [slug(h.title) for h in headings]
+    names = [title_slug(h.title) for h in headings]
     counts = Counter(names)
     contexts = {}
     for doc, context in repeated:

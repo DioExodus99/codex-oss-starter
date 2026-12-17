@@ -79,6 +79,15 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("#install</code>", page)
         self.assertNotIn("internal note", page)
 
+    def test_heading_preview_uses_link_label(self):
+        (self.root / "guide.md").write_text(
+            "## [Install][ref]\n\n[use](#instal)\n\n[ref]: guide.md")
+        self.run_report(1, ".", "--preview", archive=True)
+        page = self.out.read_text(encoding="utf-8")
+        self.assertIn("Install · line 1", page)
+        self.assertIn("#install</code>", page)
+        self.assertNotIn("[Install][ref]", page)
+
     def test_only_clear_unique_ids(self):
         self.assertIsNone(suggested_id("setup", {"setup-a": 1, "setup-b": 1}))
         self.assertIsNone(suggested_id("instal", {"install": 2}))
