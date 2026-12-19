@@ -541,6 +541,9 @@ def change_row(item):
         if match == "marker_conflict":
             hint = ("The marker stayed behind when its instructions moved. "
                     "Check whether to move the marker to keep existing bookmarks working.")
+        elif match == "heading_marker_conflict":
+            hint = ("The marker and its original text disagree. "
+                    "Check the heading above the original instructions before updating this link.")
         elif match == "explicit_anchor":
             hint = "A unique named anchor moved with the section. Verify the instructions before linking to it."
         elif match == "unchanged_lines":

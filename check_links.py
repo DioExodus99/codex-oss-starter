@@ -512,11 +512,35 @@ def protect_heading_code(title):
     return "".join(parts)
 
 
+def strip_underscore_emphasis(text):
+    """Pair emphasis at word boundaries, leaving identifier underscores intact."""
+    def boundary(char):
+        return char.isspace() or unicodedata.category(char)[0] in "PS"
+
+    result = list(text)
+    openings = []
+    # Consume escaped backslashes in pairs so only an odd one escapes a marker.
+    for run in re.finditer(r"\\[\\_]|_+", text):
+        start, end = run.span()
+        if text[start] != "_":
+            continue
+        before = text[start - 1] if start else " "
+        after = text[end] if end < len(text) else " "
+        if not before.isspace() and boundary(after):
+            while openings and start < end:
+                result[openings.pop()] = result[start] = ""
+                start += 1
+        if boundary(before) and not after.isspace():
+            openings.extend(range(start, end))
+    return "".join(result)
+
+
 def title_slug(text):
     """Normalize a parsed heading without interpreting newly adjacent markup."""
     if "`" in text:
         text = protect_heading_code(text)
-    text = re.sub(r"(?<!\w)_{1,2}([^_]+)_{1,2}(?!\w)", r"\1", text)
+    if "_" in text:
+        text = strip_underscore_emphasis(text)
     text = html.unescape(text).strip().lower()
     return "".join("-" if char == " " else char for char in text
                    if char in " -_" or unicodedata.category(char)[0] in "LMN")

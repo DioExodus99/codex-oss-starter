@@ -85,9 +85,7 @@ def initial_identity(bodies, anchor, lines):
     raise ValueError("Base needs a unique nonempty section body or explicit marker")
 
 
-def observe(key, anchor, lines, bodies):
-    candidates = bodies.get(key, ())
-    heading = candidates[0] if len(candidates) == 1 else None
+def heading_observation(anchor, lines, heading):
     if not heading or heading.anchor not in lines:
         return dict(status="unverified", landing_line=lines.get(anchor))
     status = "same" if heading.anchor == anchor else "moved"
@@ -97,20 +95,26 @@ def observe(key, anchor, lines, bodies):
                 matched_line=heading.line, matched_anchor=heading.anchor)
 
 
-def marker_observation(anchor, evidence, signature, lines):
+def marker_observation(anchor, evidence, signature, lines, *, heading_anchor=None):
     """A surviving explicit address can disagree with its original instructions."""
     landing = next((s for s in evidence if s.marker == anchor), None)
     if landing is None:
-        return dict(status="unverified", landing_line=lines.get(anchor))
+        return dict(status="unverified", landing_line=lines.get(heading_anchor or anchor))
     if signature and landing.signature != signature:
         matches = [s for s in evidence if s.signature == signature]
         if len(matches) == 1:
             other = matches[0]
+            if heading_anchor:
+                event = heading_observation(heading_anchor, lines, other.heading)
+                event["match"] = "heading_marker_conflict"
+                return event
             event = dict(status="conflict", landing_line=landing.marker_line,
                          matched_line=other.heading.line)
             if other.marker or other.heading.anchor in lines:
                 event["matched_anchor"] = other.marker or other.heading.anchor
             return event
+    if heading_anchor:
+        return heading_observation(heading_anchor, lines, landing.heading)
     return dict(status="same", landing_line=landing.marker_line,
                 matched_line=landing.marker_line, matched_anchor=anchor)
 
@@ -177,7 +181,7 @@ def format_summary(result, *, markdown):
 
 
 def trace(repo, document, fragment, base, head="HEAD", *, limit=100, find_renames=False,
-          summary=False):
+          summary=False, check_markers=False):
     """Compare every changed blob to the fixed base identity, even after a gap."""
     document = relative_path(document).as_posix()
     if Path(document).suffix.lower() != ".md":
@@ -192,25 +196,33 @@ def trace(repo, document, fragment, base, head="HEAD", *, limit=100, find_rename
     unique = list(dict.fromkeys(oid for _, oid in changes if oid is not None))
     observations = {None: dict(status="unavailable")}
     direct_marker = False
+    base_marker = None
     signature = None
     for oid, raw in zip(unique, read_blobs(repo, unique), strict=True):
         lines = {}
-        evidence = [] if oid == unique[0] or direct_marker else None
+        evidence = [] if oid == unique[0] or base_marker else None
         _, bodies = index(raw.decode("utf-8-sig"), heading_lines=lines, evidence=evidence)
         if oid == unique[0]:
             base_marker = next((s for s in evidence if s.marker == anchor), None)
             if base_marker:
                 key = ("marker", anchor)
                 direct_marker = True
+            else:
+                key = initial_identity(bodies, anchor, lines)
+                if check_markers and key[0] == "marker":
+                    base_marker = next(s for s in evidence if s.marker == key[1])
+            if base_marker:
                 signature = base_marker.signature
                 if signature and sum(s.signature == signature for s in evidence) != 1:
                     signature = None
-            else:
-                key = initial_identity(bodies, anchor, lines)
-        if direct_marker:
-            observations[oid] = marker_observation(anchor, evidence, signature, lines)
+        if base_marker:
+            observations[oid] = marker_observation(
+                base_marker.marker, evidence, signature, lines,
+                heading_anchor=None if direct_marker else anchor)
         else:
-            observations[oid] = observe(key, anchor, lines, bodies)
+            candidates = bodies.get(key, ())
+            heading = candidates[0] if len(candidates) == 1 else None
+            observations[oid] = heading_observation(anchor, lines, heading)
     events = [dict(commit=revision, **observations[oid]) for revision, oid in changes]
     if find_renames:
         # Only inspect the first disappearance. Keep following the reader's original URL.
@@ -245,11 +257,13 @@ def main():
                         help="Markdown always groups the history into review intervals")
     parser.add_argument("--summary", action="store_true",
                         help="group consecutive warnings in text or add intervals to JSON")
+    parser.add_argument("--check-markers", action="store_true",
+                        help="cross-check a heading's marker against its original instructions")
     add_rename_option(parser)
     args = parser.parse_args()
     try:
         result = trace(args.repo, args.document, args.fragment, args.base, args.head,
-                       limit=args.limit, find_renames=args.find_renames,
+                       limit=args.limit, find_renames=args.find_renames, check_markers=args.check_markers,
                        summary=args.summary or args.format == "markdown")
     except (ValueError, OSError, RuntimeError) as exc:
         parser.error(str(exc))
@@ -269,6 +283,8 @@ def main():
                     details += f" (review #{event['matched_anchor']})"
             elif "matched_anchor" in event:
                 details += f" | match #{event['matched_anchor']} line {event['matched_line']}"
+            if event.get("match") == "heading_marker_conflict":
+                details += " | marker disagrees with original text"
             if "suggested_document" in event:
                 details += f" | identical file at {json.dumps(event['suggested_document'], ensure_ascii=False)}"
             print_output(f"{event['commit'][:12]} {event['status']}{details}")

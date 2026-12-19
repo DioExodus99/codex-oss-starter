@@ -7,7 +7,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from review_docs import review
+from review_docs import finding_line, review
 import test_git
 
 
@@ -46,6 +46,66 @@ class MarkerReviewTests(unittest.TestCase):
     def test_marker_travels(self):
         result = self.inspect(self.other + "\n" + self.first, follow_edits=True)
         self.assertEqual(result["possible_retargets"], [])
+
+    def heading_links(self):
+        for path in (self.old, self.new):
+            (path / "index.md").write_text("[Server](guide.md#setup) [Client](guide.md#setup-1)")
+
+    def test_headings_and_direct_marker_use_different_destinations(self):
+        self.heading_links()
+        saved = self.old.parent / "saved.txt"
+        saved.write_text("guide.md#server")
+        result = self.inspect(self.swapped, bookmarks=saved, follow_edits=True)
+        self.assertFalse(result["introduced"])
+        by_target = {item["target"]: item for item in result["possible_retargets"]}
+        self.assertEqual({key: item["suggested_anchor"] for key, item in by_target.items()},
+                         {"guide.md#server": "client", "guide.md#setup": "setup-1",
+                          "guide.md#setup-1": "setup"})
+        first = by_target["guide.md#setup"]
+        self.assertEqual(first["evidence"], dict(match="heading_marker_conflict", before_line=1,
+                                                 landing_line=1, matched_line=4))
+        self.assertIn("marker conflict", finding_line(first))
+        self.assertEqual(by_target["guide.md#server"]["evidence"]["landing_line"], 2)
+        self.assertFalse(review(self.old, self.new)["possible_retargets"])
+
+    def test_swapping_only_markers_does_not_move_heading_links(self):
+        self.heading_links()
+        moved = self.inspect(self.other + "\n" + self.first)["possible_retargets"]
+        self.assertEqual([item["suggested_anchor"] for item in moved], ["server", "client"])
+        markers_only = self.first.replace("server", "client") + "\n" + self.other.replace("client", "server")
+        self.assertFalse(self.inspect(markers_only)["possible_retargets"])
+        self.assertEqual(len(review(self.old, self.new)["possible_retargets"]), 2)
+
+    def test_repairs_can_switch_between_marker_and_heading(self):
+        (self.old / "index.md").write_text("[Server](guide.md#server) [Client](guide.md#setup-1)")
+        (self.new / "index.md").write_text("[Server](guide.md#setup-1) [Client](guide.md#server)")
+        self.assertFalse(self.inspect(self.swapped)["possible_retargets"])
+        (self.new / "index.md").write_text("[Server](guide.md#setup-1) [Client](guide.md#setup-1)")
+        stale, = self.inspect(self.swapped)["possible_retargets"]
+        self.assertEqual((stale["link_position"], stale["suggested_anchor"]), (2, "setup"))
+
+    def test_repaired_heading_link_and_saved_old_address(self):
+        self.heading_links()
+        (self.new / "index.md").write_text("[Server](guide.md#setup-1) [Client](guide.md#setup-1)")
+        saved = self.old.parent / "saved.txt"
+        saved.write_text("guide.md#setup")
+        result = self.inspect(self.swapped, bookmarks=saved)
+        self.assertCountEqual([(r["source"], r.get("link_position"), r["suggested_anchor"])
+                               for r in result["possible_retargets"]],
+                              [("<bookmarks>", None, "setup-1"), ("index.md", 2, "setup")])
+
+    def test_marker_link_switched_to_heading_after_rename(self):
+        (self.old / "guide.md").write_text(self.original.replace("# Setup", "# Intro", 1))
+        (self.old / "index.md").write_text("[Server](guide.md#server) [Client](guide.md#setup)")
+        (self.new / "index.md").write_text("[Server](guide.md#setup) [Client](guide.md#setup-1)")
+        self.assertFalse(self.inspect(self.original)["possible_retargets"])
+
+    def test_do_not_follow_conflicting_marker_to_ambiguous_replacement(self):
+        text = ('# Setup\n<a id="client"></a>\nClient\n<a id="setup-2"></a>\n'
+                '# Setup\n<a id="server"></a>\nNew\n# Setup\nServer')
+        for path in (self.old, self.new):
+            (path / "index.md").write_text("[Server](guide.md#setup)")
+        self.assertFalse(self.inspect(text)["possible_retargets"])
 
     def test_empty_rewritten_or_repeated_text(self):
         for content in ("Client", "Server", "", "Server\n# Setup\nServer"):
@@ -100,6 +160,32 @@ class StagedMarkerTests(unittest.TestCase):
     save = test_git.GitReviewTests.save
     write = test_git.GitReviewTests.write
     cli = test_git.GitReviewTests.cli
+
+    def test_staged_heading_conflict_ignores_unstaged_repair(self):
+        original = (BEFORE / "index.md").read_text()
+        self.write("index.md", "[Server](guide.md#setup)")
+        self.write("guide.md", original)
+        base = self.save()
+        self.write("guide.md", (AFTER / "index.md").read_text())
+        self.run_git("add", "guide.md")
+        self.write("guide.md", original)
+        html = self.root.parent / "comparison.html"
+        options = ["--check-markers", "--format", "json"]
+        staged = self.cli("--staged", *options, "--html", str(html))
+        self.assertEqual(staged.returncode, 1, staged.stderr)
+        page = html.read_text(encoding="utf-8")
+        self.assertIn("The marker and its original text disagree", page)
+        self.assertIn("#setup-1", page)
+        self.run_git("commit", "-qm", "Swap only the instructions")
+        committed = self.cli(base, "HEAD", *options)
+        self.assertEqual(committed.returncode, 1, committed.stderr)
+        expected = json.loads(staged.stdout)["possible_retargets"]
+        self.assertEqual(expected, json.loads(committed.stdout)["possible_retargets"])
+        self.assertEqual(len(expected), 2)  # The guide itself also links to #server.
+        warning, = (item for item in expected if item["source"] == "index.md")
+        self.assertEqual(warning["suggested_anchor"], "setup-1")
+        self.assertEqual(warning["evidence"], dict(match="heading_marker_conflict", before_line=3,
+                                                   landing_line=3, matched_line=7))
 
     def test_index_and_commit_agree(self):
         self.write("index.md", (BEFORE / "index.md").read_text())

@@ -9,7 +9,7 @@ import sys
 from urllib.parse import unquote, urlsplit
 
 from check_links import IGNORE, Finding, local_path, print_output, problem, scan, section_levels, title_slug
-from compare_sections import add_edit_option, compare, index, marker_conflicts
+from compare_sections import Move, add_edit_option, compare, index, marker_conflicts
 
 
 BOOKMARK_SOURCE = "<bookmarks>"
@@ -246,18 +246,51 @@ def matched_rows(before, after, old_links, links, candidates):
                     yield source, doc, left[key], row
 
 
-def matched_links(before, after, old_links, links, moves, candidates):
+def matched_links(before, after, old_links, links, moves, candidates, alternatives):
     """Keep a decision per occurrence, even if two links now have the same URL."""
     decisions = defaultdict(list)
     for source, doc, previous, current in matched_rows(before, after, old_links, links, candidates):
+        aliases = alternatives.get(doc, {})
         for i, (prior, present) in enumerate(zip(previous, current, strict=True), 1):
             old_anchor, _, _ = prior
             anchor, line, target = present
             move = moves[doc].get(old_anchor)
-            repaired = move is not None and move.new_anchor == anchor
+            repaired = ((move is not None and move.new_anchor == anchor)
+                        or aliases.get(old_anchor) == anchor)
             if repaired or len(current) > 1:
                 decisions[source, doc, line, target].append((repaired, i if len(current) > 1 else None))
     return {key: iter(items) for key, items in decisions.items()}
+
+
+def check_marker_moves(moves, old_rows, new_rows, old_anchors, landings):
+    """Resolve direct marker links and generated heading links independently."""
+    conflicts = {}
+    # A repaired link can use either address of the same destination. A marker
+    # travelling with its section stays valid even when its heading changes.
+    known = {row.marker for row in old_rows if row.marker}
+    alternatives = {row.marker: row.heading.anchor for row in new_rows
+                    if row.marker in known and row.heading.anchor in landings}
+    for previous, landing, other in marker_conflicts(old_rows, new_rows):
+        target = other.heading.anchor
+        alternatives.pop(previous.marker, None)
+        if target in landings:
+            alternatives[previous.marker] = target
+        if other.marker or target in landings:
+            moves[previous.marker] = Move(previous.marker, other.marker or target,
+                                          previous.marker_line, other.heading.line)
+            conflicts[previous.marker] = ("marker_conflict", landing.marker_line)
+
+        # An ordinary move follows the marker. Its original text disproves that
+        # suggestion even if the text stayed put or has no safe new heading ID.
+        anchor = previous.heading.anchor
+        if anchor in old_anchors and other.marker:
+            alternatives[anchor] = other.marker
+        if anchor in old_anchors and anchor in landings:
+            moves.pop(anchor, None)
+            if target != anchor and target in landings:
+                moves[anchor] = Move(anchor, target, previous.heading.line, other.heading.line)
+                conflicts[anchor] = ("heading_marker_conflict", landings[anchor])
+    return conflicts, alternatives
 
 
 def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
@@ -270,6 +303,7 @@ def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
     introduced, cleared = compare_findings(previous, current)
     explain = explain or follow_edits or check_markers
     moves = {}
+    alternatives = {}
     evidence = {}
     warnings = []
     shared = sorted(links.keys() & old_links.keys())
@@ -287,24 +321,26 @@ def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
             second = index(revised, heading_lines=landings, evidence=new_rows)
             matches = compare(first, second, follow_edits=follow_edits)
             moves[document] = {m.old_anchor: m for m in matches}
+            conflicts = {}
+            if check_markers:
+                conflicts, alternatives[document] = check_marker_moves(
+                    moves[document], old_rows, new_rows, first[0], landings)
             if explain:
                 for anchor, move in moves[document].items():
+                    if anchor in conflicts:
+                        match, line = conflicts[anchor]
+                    else:
+                        match = "explicit_anchor" if move.stable_anchor else "exact_body"
+                        line = landings[anchor]
                     evidence[document, anchor] = dict(
-                        before_line=move.old_line, landing_line=landings[anchor],
-                        matched_line=move.new_line,
-                        match="explicit_anchor" if move.stable_anchor else "exact_body")
+                        before_line=move.old_line, landing_line=line,
+                        matched_line=move.new_line, match=match)
                     if move.matched_lines:
                         evidence[document, anchor].update(match="unchanged_lines",
                                                           matched_lines=move.matched_lines)
-            if check_markers:
-                for move, line in marker_conflicts(old_rows, new_rows, second[0]):
-                    moves[document][move.old_anchor] = move
-                    evidence[document, move.old_anchor] = dict(
-                        before_line=move.old_line, landing_line=line, matched_line=move.new_line,
-                        match="marker_conflict")
         if fragment in moves[document]:
             candidates.add((source, document))
-    matched = matched_links(before, after, old_links, links, moves, candidates)
+    matched = matched_links(before, after, old_links, links, moves, candidates, alternatives)
     for source, document, fragment in shared:
         move = moves[document].get(fragment)
         if move:
@@ -352,7 +388,7 @@ def main():
 def add_report_options(parser):
     add_edit_option(parser)
     parser.add_argument("--check-markers", action="store_true",
-                        help="flag an explicit marker whose original text now appears elsewhere")
+                        help="check marker and heading links against the marker's original text")
     parser.add_argument("--bookmarks", type=Path, metavar="FILE",
                         help="also check one saved path#anchor per line against both versions")
     parser.add_argument("--explain", action="store_true",
@@ -392,7 +428,7 @@ def finding_line(item):
         if "evidence" in item:
             e = item["evidence"]
             reason = "same explicit anchor" if e["match"] == "explicit_anchor" else "same section body"
-            if e["match"] == "marker_conflict":
+            if e["match"] in ("marker_conflict", "heading_marker_conflict"):
                 reason = "marker conflict, original text under heading"
             if e["match"] == "unchanged_lines":
                 reason = f"{e['matched_lines']} unchanged lines in section starting"

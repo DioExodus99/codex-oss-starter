@@ -439,6 +439,8 @@ Use the [supported marker form](#find-valid-links-that-lead-to-the-wrong-section
 
 A `conflict` requires the original nonempty body under the same normalized heading title to appear exactly once in each version, after removing the leading marker. The original marker must still point elsewhere. Check `landing_line` for the marker and `matched_line` for the other heading. A replacement anchor appears only if unambiguous. Editing the text or repeating it can hide a conflict. A writer may also have intentionally reused the text. A `same` result for a marker confirms its presence without this specific conflict. It cannot prove that the intended meaning stayed the same.
 
+If the bookmark uses a generated heading like `#setup`, add `--check-markers` to check the original instructions as well as the marker. For example, run `python trace_section.py --repo ../my-project docs/guide.md setup HEAD^ HEAD --check-markers --format json`. When the two disagree, the event includes `"match": "heading_marker_conflict"`. Its status follows the heading above the original text. Without this option, a marked heading follows its marker. Direct marker traces always check for conflicts.
+
 ### Check for misplaced markers before merging
 
 [Open the original server link](examples/markers-before/index.md#server) and [the same address after editing](examples/markers-after/index.md#server). The second link still works. It now takes readers to client instructions. Compare both folders without creating a Git history.
@@ -450,7 +452,17 @@ python review_git.py --repo ../my-project --staged --check-markers --format json
 
 The first command should find zero new problems and one possible move. The words “review #client” point to the location of the original instructions. **Keep the public server link and move the server marker back with the server instructions.** Changing the link to `#client` would leave existing bookmarks behind.
 
-This optional check looks at explicit markers referenced in both versions. You can include a [saved bookmark list](#check-readers-saved-bookmarks). It requires a unique body and an unambiguous address for the proposed location. JSON marks the evidence as `marker_conflict`. The warning uses the same exit policy as other possible moves and includes the original marker line, the current landing line and the heading above the matching text. A missing or duplicated marker is handled by ordinary anchor checking. [Rewritten or identical instructions can hide a move](research/MARKERS.md), so check those by hand.
+For a direct marker like `#server`, JSON reports `marker_conflict` with the old and current marker lines and the heading above the original text. The warning uses the same exit policy as other possible moves. Missing or duplicated markers go through ordinary anchor checking.
+
+**What if readers saved the heading instead?** Try both generated IDs with the [saved bookmarks](examples/marker-bookmarks.txt).
+
+~~~sh
+python review_docs.py examples/markers-before examples/markers-after --check-markers --bookmarks examples/marker-bookmarks.txt --fail-on new
+~~~
+
+Expect three warnings. In addition to the marker warning, `#setup` now opens the client section and `#setup-1` now opens the server section. For these two links, `heading_marker_conflict` points to the heading above the original instructions. If only the markers traded places, both heading links would still be correct. A repaired link can use either unambiguous address for the intended section.
+
+This check requires the same nonempty text to occur exactly once under the same normalized heading in each version, after removing the leading marker. The marker must still exist and point elsewhere. [Rewritten or identical instructions can hide a move](research/MARKERS.md), so check those by hand.
 
 ### Review a pull request in CI
 
@@ -584,7 +596,7 @@ Connect the client.
 
 Both headings display “Setup”, so the second gets `#setup-1`. The checker still checks each link destination. Change the last line to `[install]: gone.md` to see a missing file on the first heading’s line. An undefined reference stays literal.
 
-For API guides, the checker keeps the literal text inside backticks when generating heading IDs. Save this as `api.md` in an empty folder and run `python check_links.py path/to/folder --anchors`. Both links should pass. Change `#__init__` to `#init` to see a missing anchor.
+For API guides, the checker preserves underscores inside code spans, escaped underscores and the middle of identifiers. It removes paired emphasis around a name. Save this as `api.md` in an empty folder and run `python check_links.py path/to/folder --anchors`. All five links should pass. Change `#user_id` to `#__user_id__` to see a missing anchor.
 
 ~~~md
 [Widget](#using-widget) and [constructor](#__init__)
@@ -592,6 +604,14 @@ For API guides, the checker keeps the literal text inside backticks when generat
 ## Using `<Widget>`
 
 ## `__init__`
+
+## \_\_init\_\_
+
+## __user_id__
+
+## **user_id**
+
+[Escaped](#__init__-1) · [Field](#user_id) · [Same field](#user_id-1)
 ~~~
 
 The checker leaves complete inline HTML comments out of heading IDs and repair previews. In this example, the editor note stays in the source. Both links pass with `--anchors`. Swap the sections and the reviewer can still follow the server instructions to `#setup-1`.

@@ -171,6 +171,20 @@ class LinkTests(unittest.TestCase):
             ("docs/guide.md", 5, "missing anchor", "#using-"),
         ])
 
+    def test_emphasized_and_literal_api_heading_ids(self):
+        from check_links import scan
+        self.page.write_text(
+            "## __user_id__\n## **user_id**\n"
+            "## \\_\\_init\\_\\_\n## `__init__`\n"
+            "[first](#user_id) [second](#user_id-1)\n"
+            "[literal](#__init__) [code](#__init__-1)\n"
+            "[stale](#__user_id__) [short](#_init_)\n"
+        )
+        self.assertEqual(scan(self.root, anchors=True)[1], [
+            ("docs/guide.md", 7, "missing anchor", "#__user_id__"),
+            ("docs/guide.md", 7, "missing anchor", "#_init_"),
+        ])
+
     def test_heading_links_keep_destinations_and_use_visible_labels_for_ids(self):
         from check_links import scan
         self.page.write_text(
@@ -216,6 +230,23 @@ class ParserTests(unittest.TestCase):
             "__init__-and-methods", "write-labelurl-or-amp", "use-tag-now",
             "type-and-amp", "call-__call__", "bold-unfinished-text",
         ])
+
+    def test_heading_underscore_boundaries(self):
+        from check_links import slug
+        for title, expected in [
+            ("_user_id_ and __api_v2__", "user_id-and-api_v2"),
+            ("[__user_id__](api.md)", "user_id"),
+            ("(_user_id_)", "user_id"),
+            ("foo__key__bar", "foo__key__bar"),
+            ("Raw _ fields _", "raw-_-fields-_"),
+            ("_user_id", "_user_id"),
+            (r"\_key_", "_key_"),
+            (r"_key\_", "_key_"),
+            (r"\\_key_", "key"),
+            ("_`__init__`_", "__init__"),
+        ]:
+            with self.subTest(title=title):
+                self.assertEqual(slug(title), expected)
 
     def test_section_levels_preserve_parsed_headings(self):
         from check_links import section_levels, sections

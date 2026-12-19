@@ -295,6 +295,35 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(data["events"][1]["landing_line"], 4)
         self.assertEqual(data["events"][1]["matched_anchor"], "setup-1")
 
+    def test_check_heading_against_marker_across_history(self):
+        server, client = '<a id="server"></a>', '<a id="client"></a>'
+        base = self.change(f"# Setup\n{server}\nStart server\n# Setup\n{client}\nConnect client")
+        moved = self.change(f"# Setup\n{server}\nConnect client\n# Setup\n{client}\nStart server")
+        restored = self.change(f"# Setup\n{client}\nStart server\n# Setup\n{server}\nConnect client")
+        self.assertEqual(trace(self.root, "guide.md", "setup", base)["first_change"], restored)
+        result = self.cli("guide.md", "setup", base, "--check-markers", "--summary", "--format", "json")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertNotIn("Start server", result.stdout)
+        data = json.loads(result.stdout)
+        self.assertEqual(data["first_change"], moved)
+        self.assertEqual(data["summary"]["intervals"][0]["next_same"], restored)
+        self.assertEqual([e["status"] for e in data["events"]], ["same", "moved", "same"])
+        self.assertEqual(data["events"][1], dict(commit=moved, status="moved", landing_line=1,
+                                                 matched_line=4, matched_anchor="setup-1",
+                                                 match="heading_marker_conflict"))
+        self.assertEqual(data["events"][2]["matched_anchor"], "setup")
+        self.assertIn("marker disagrees", self.cli("guide.md", "setup", base, "--check-markers").stdout)
+
+    def test_check_heading_does_not_guess_an_ambiguous_or_missing_marker(self):
+        base = self.change('# Setup\n<a id="origin"></a>\nOriginal')
+        self.change('# Setup\n<a id="origin"></a>\nOther\n<a id="setup-1"></a>\n# Setup\nOriginal')
+        self.change('# Setup\nOther\n# Setup\nOriginal')
+        data = trace(self.root, "guide.md", "setup", base, check_markers=True)
+        for event in data["events"][1:]:
+            self.assertEqual(event["status"], "unverified")
+            self.assertEqual(event["landing_line"], 1)
+            self.assertNotIn("matched_anchor", event)
+
     def test_marker_does_not_guess_from_repeated_or_empty_prose(self):
         marker = '# Setup\n<a id="point"></a>\n'
         for original, revised in (("Shared\n# Setup\nShared", "New\n# Setup\nShared"),

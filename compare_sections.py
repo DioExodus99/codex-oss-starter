@@ -69,7 +69,7 @@ def index(text, *, heading_lines=None, evidence=None):
     return anchors, bodies
 
 
-def marker_conflicts(before, after, anchors):
+def marker_conflicts(before, after):
     """Find surviving markers whose unique original instructions now occur elsewhere."""
     def unique(rows):
         found = {}
@@ -85,12 +85,8 @@ def marker_conflicts(before, after, anchors):
             continue
         landing = current[previous.marker]
         other = destinations.get(signature)
-        if not other or other == landing:
-            continue
-        replacement = other.marker or other.heading.anchor
-        if other.marker or replacement in anchors:
-            yield (Move(previous.marker, replacement, previous.marker_line, other.heading.line),
-                   landing.marker_line)
+        if other and other != landing:
+            yield previous, landing, other
 
 
 def line_index(bodies):
