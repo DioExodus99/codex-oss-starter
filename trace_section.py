@@ -8,6 +8,7 @@ from urllib.parse import unquote
 
 from check_links import print_output
 from compare_sections import index
+from review_docs import summary_line
 from review_git import (add_rename_option, commit, git, read_blobs, relative_path,
                         renamed_documents, tree_entries)
 
@@ -158,11 +159,7 @@ def interval_rows(result):
 def format_summary(result, *, markdown):
     info = result["summary"]
     size = len(info["intervals"])
-    raw = result["document"] + "#" + result["anchor"]
-    address = "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii")
-                      for c in raw[:500]).replace("`", r"\x60")
-    if len(raw) > 500 or len(address) > 500:
-        address = address[:497] + "..."
+    address = summary_line(result["document"] + "#" + result["anchor"])
     lines = (["## Bookmark history", "", "```text", address, "```", ""] if markdown else [address])
     lines.extend([f"Checked {result['commits_checked']} commits. "
                   f"Commits to review: {info['review_commits']}. Final status: {info['final_status']}."])
@@ -286,7 +283,8 @@ def main():
             if event.get("match") == "heading_marker_conflict":
                 details += " | marker disagrees with original text"
             if "suggested_document" in event:
-                details += f" | identical file at {json.dumps(event['suggested_document'], ensure_ascii=False)}"
+                path = event["suggested_document"]
+                details += f" | identical file at {json.dumps(path, ensure_ascii=not path.isprintable())}"
             print_output(f"{event['commit'][:12]} {event['status']}{details}")
         if result["first_change"]:
             print(f"First revision to review: {result['first_change']}")

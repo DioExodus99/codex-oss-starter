@@ -553,6 +553,8 @@ The JSON format writes one object to standard output. The example below shows a 
 }
 ~~~
 
+Text reports keep each finding on one line. For example, a file named `notes` followed by a newline and `draft.md` appears as `notes\ndraft.md`. A literal backslash followed by `n` appears as `notes\\ndraft.md`. To test the same distinction in a link, put `[Draft](notes&#10;draft.md)` on a page. Run `python check_links.py .` to see the escaped target and `python check_links.py . --format json` to recover the original value after JSON decoding.
+
 If a terminal or output pipe cannot display a character, text and Markdown reports use backslash escapes for unsupported characters. For example, `東京` can appear as `\u6771\u4eac` in an ASCII-only log. Use `python -X utf8 review_docs.py before/ after/ --format markdown` to request UTF-8 with Python's default I/O settings. To recover exact file names and anchors in an integration, parse `--format json`.
 
 Paths are relative to the scanned directory, using forward slashes. Lines start at one. File and folder errors have null line and target fields. The count includes Markdown files with invalid UTF-8. The report contains original link destinations, so review it before posting it publicly.

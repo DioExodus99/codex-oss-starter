@@ -11,7 +11,7 @@ from pathlib import Path
 from string import Template
 from tempfile import TemporaryDirectory
 
-from check_links import Finding, scan
+from check_links import Finding, display_text, scan
 from diagnose import compatible_slug
 
 
@@ -404,14 +404,6 @@ def suggested_id(fragment, counts):
     return candidate if compatible_slug(fragment, candidate, scores[0]) else None
 
 
-PATH_ESCAPES = re.compile(r"[\\\x00-\x1f\x7f-\x9f\ud800-\udfff]")
-
-
-def display_path(path):
-    """Keep POSIX byte names printable and distinct from literal backslash escapes."""
-    return PATH_ESCAPES.sub(lambda m: m[0].encode("unicode_escape").decode("ascii"), path)
-
-
 def scan_report(root, include_map, previews=None):
     matches = {}
 
@@ -439,20 +431,20 @@ def scan_report(root, include_map, previews=None):
         if dest.suffix.lower() == ".md":
             path = dest.relative_to(root).as_posix()
             if path != source:
-                links.append((display_path(source), display_path(path), line))
+                links.append((display_text(source), display_text(path), line))
 
     count, findings = scan(root, anchors=True, on_reference=record,
-                           on_document=lambda path: pages.append(display_path(path)),
+                           on_document=lambda path: pages.append(display_text(path)),
                            on_missing_anchor=observe)
     return count, findings, {"pages": pages, "links": links} if pages else None
 
 
 def detail(source, line, reason, target, hint, extra="", *, repair=False, position=None):
     label = escape(reason)
-    location = escape(display_path(source)) + (f" · line {line}" if line else "")
+    location = escape(display_text(source)) + (f" · line {line}" if line else "")
     if position is not None:
         location += f" · link {position:d}"
-    address = f"<code>{escape(target)}</code>" if target else ""
+    address = f"<code>{escape(display_text(target))}</code>" if target else ""
     return (f'<details data-reason="{label}" data-preview="{str(repair).lower()}">'
             f'<summary><span class="tag">{label}</span> '
             f'{location}{address}</summary>{extra}<p>{escape(hint)}</p></details>')
@@ -464,10 +456,12 @@ def finding_row(item, previews):
     if previews is not None and item.reason == "missing anchor":
         candidate = previews.get(item)
         if candidate:
-            diff = (f'<dl class="preview"><dt>Current destination</dt><dd><code>{escape(item.target)}</code></dd>'
+            current = escape(display_text(item.target))
+            proposed = escape(display_text(candidate.destination))
+            diff = (f'<dl class="preview"><dt>Current destination</dt><dd><code>{current}</code></dd>'
                     + (f'<dt>Matching heading</dt><dd><code>{escape(candidate.heading)} · '
                        f'line {candidate.line}</code></dd>' if candidate.heading else '')
-                    + f'<dt>Suggested destination</dt><dd><code>{escape(candidate.destination)}</code></dd></dl>')
+                    + f'<dt>Suggested destination</dt><dd><code>{proposed}</code></dd></dl>')
             hint = "This heading ID occurs once on the page. Verify its text before replacing the destination."
         else:
             hint = "No clear replacement. Check the rendered heading or investigate a move with diagnose."
@@ -531,14 +525,14 @@ MOVE = "possible section move"
 
 def change_row(item):
     if "suggested_target" in item:
-        proposed = escape(item["suggested_target"])
+        proposed = escape(display_text(item["suggested_target"]))
         extra = f'<dl class="preview"><dt>Identical file at a new path</dt><dd><code>{proposed}</code></dd></dl>'
         return detail(item["source"], item["line"], item["reason"], item["target"],
                       "Check the new location before updating this link.", extra)
     if "suggested_anchor" not in item:
         return finding_row(Finding(**item), None)
 
-    document = escape(display_path(item["document"]))
+    document = escape(display_text(item["document"]))
     anchor = escape(item["suggested_anchor"])
     extra = (f'<dl class="preview"><dt>Destination document</dt><dd><code>{document}</code></dd>'
              f'<dt>Anchor to review</dt><dd><code>#{anchor}</code></dd></dl>')

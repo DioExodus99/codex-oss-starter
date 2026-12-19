@@ -765,6 +765,14 @@ def problem(root, source, target, sections_cache=None, *, tracked=None, on_desti
     return None
 
 
+def display_text(value):
+    """Keep one line per result and distinguish literal backslashes from escapes."""
+    if value.isprintable():
+        return value.replace("\\", "\\\\")
+    return "".join(c if c.isprintable() and c != "\\" else c.encode("unicode_escape").decode("ascii")
+                   for c in value)
+
+
 class Finding(NamedTuple):
     source: str
     line: int | None
@@ -924,10 +932,10 @@ def main():
     else:
         if watching:
             for link in backlinks:
-                print_output(f"{link['source']}:{link['line']}: {link['target']}")
+                print_output(display_text(f"{link['source']}:{link['line']}: {link['target']}"))
             print(f"Backlinks: {len(backlinks)}.")
         for item in findings:
-            print(item.message(), file=sys.stderr)
+            print(display_text(item.message()), file=sys.stderr)
         if args.anchors_only:
             print(f"Anchors only. Path warnings omitted: {omitted}.")
         print(f"Markdown files: {count}. Problems: {len(findings)}.")

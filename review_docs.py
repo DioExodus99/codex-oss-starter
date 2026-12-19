@@ -8,7 +8,8 @@ import re
 import sys
 from urllib.parse import unquote, urlsplit
 
-from check_links import IGNORE, Finding, local_path, print_output, problem, scan, section_levels, title_slug
+from check_links import (IGNORE, Finding, display_text, local_path, print_output, problem, scan,
+                         section_levels, title_slug)
 from compare_sections import Move, add_edit_option, compare, index, marker_conflicts
 
 
@@ -441,11 +442,9 @@ def finding_line(item):
     return message
 
 
-def summary_line(item):
+def summary_line(raw):
     # Keep even unusual filenames inside a single line of a backtick fence.
-    raw = finding_line(item)
-    line = "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii")
-                   for c in raw[:500]).replace("`", r"\x60")
+    line = display_text(raw[:500]).replace("`", r"\x60")
     return line[:497] + "..." if len(raw) > 500 or len(line) > 500 else line
 
 
@@ -469,7 +468,7 @@ def markdown_report(result):
                 lines.extend(["For marker conflicts, check whether to move the marker back with "
                               "its instructions so existing bookmarks keep working.", ""])
             lines.append("```text")
-            lines.extend("- " + summary_line(item) for item in items[:50])
+            lines.extend("- " + summary_line(finding_line(item)) for item in items[:50])
             lines.extend(["```", ""])
             if len(items) > 50:
                 lines.extend([f"{len(items) - 50} more in this group. Use JSON for the full report.", ""])
@@ -487,7 +486,7 @@ def report_result(result, output_format, fail_on="all"):
             print(f"Saved bookmarks checked: {result['bookmark_count']}.")
         for group in ("introduced", "possible_retargets"):
             for item in result[group]:
-                print_output(finding_line(item))
+                print_output(display_text(finding_line(item)))
         print(f"New problems: {len(result['introduced'])}. "
               f"No longer reported: {result['no_longer_reported']}. "
               f"Possible retargets: {len(result['possible_retargets'])}.")

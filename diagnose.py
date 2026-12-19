@@ -6,13 +6,13 @@ import re
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
-from check_links import anchor_counts, local_path, print_output, scan
+from check_links import anchor_counts, display_text, local_path, print_output, scan
 
 
 def choose(question, options):
     print(question)
     for index, option in enumerate(options, 1):
-        print_output(f"  {index}. {option}")
+        print_output(f"  {index}. {display_text(option)}")
     while True:
         try:
             answer = input("Number or q to stop > ").strip().lower()
@@ -105,7 +105,7 @@ def investigate(root, item):
             print("Similar unique IDs on the destination page (verify the section text first)")
             for name, line in matches:
                 location = f" (line {line})" if line else ""
-                print_output(f"  #{name}{location}")
+                print_output(f"  #{display_text(name)}{location}")
         else:
             print("No similar unique ID found. Check the rendered heading or restore a stable ID.")
     elif item.reason == "missing":

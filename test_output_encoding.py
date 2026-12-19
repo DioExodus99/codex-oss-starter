@@ -96,6 +96,41 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn("Possible section moves (1)", result.stdout)
 
+    @unittest.skipIf(os.name == "nt", "POSIX filenames")
+    def test_distinct_single_line_paths_in_backlinks_and_reviews(self):
+        cases = {"a\nb.md": r"a\nb.md", r"a\nb.md": r"a\\nb.md",
+                 "a\u2028b.md": r"a\u2028b.md", "a\tb.md": r"a\tb.md"}
+        for name in cases:
+            (self.after / name).write_text("[lost](gone.md)")
+        check = self.cli("check_links.py", self.after, "--backlinks", "gone.md", encoding="utf-8")
+        self.assertEqual(check.returncode, 1)
+        self.assertCountEqual(check.stderr.splitlines(),
+                              [f"{s}:1: missing: gone.md" for s in cases.values()])
+        self.assertCountEqual(check.stdout.splitlines()[:-2],
+                              [f"{s}:1: gone.md" for s in cases.values()])
+        for mode in ("text", "markdown", "json"):
+            result = self.cli("review_docs.py", self.before, self.after, "--format", mode,
+                              encoding="utf-8")
+            self.assertEqual(result.returncode, 1)
+            if mode == "json":
+                names = [item["source"] for item in json.loads(result.stdout)["introduced"]]
+                self.assertCountEqual(names, cases)
+            else:
+                for label in cases.values():
+                    self.assertIn(f"{label}:1: missing gone.md", result.stdout)
+                self.assertNotIn("\u2028", result.stdout)
+                self.assertNotIn("\nb.md", result.stdout)
+
+    def test_line_break_in_link_target_is_escaped_only_in_display(self):
+        (self.after / "address.md").write_text('[test](missing&#10;page.md)')
+        text = self.cli("check_links.py", self.after)
+        self.assertEqual(text.stderr.splitlines(), [r"address.md:1: missing: missing\npage.md"])
+        data = self.cli("check_links.py", self.after, "--format", "json")
+        self.assertEqual(json.loads(data.stdout)["findings"][0]["target"], "missing\npage.md")
+        page = self.root / "report.html"
+        self.assertEqual(self.cli("dashboard.py", self.after, "--output", page).returncode, 1)
+        self.assertIn(r"<code>missing\npage.md</code>", page.read_text(encoding="utf-8"))
+
     def test_text_and_markdown_preserve_policy(self):
         for mode in ("text", "markdown"):
             for encoding in ("cp1252", "ascii", "utf-8"):

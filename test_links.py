@@ -619,6 +619,13 @@ class ParserTests(unittest.TestCase):
     def test_tabs_preserved_in_real_paths(self):
         self.assertEqual(self.extract('<img src="a\tb">'), [(1, "a\tb")])
 
+    def test_only_display_escapes_nonprinting_characters(self):
+        from check_links import Finding, display_text
+        finding = Finding("東京\tfile.md", 2, "missing", "x\u2028y.md")
+        self.assertEqual(finding.message(), "東京\tfile.md:2: missing: x\u2028y.md")
+        self.assertEqual(display_text(finding.message()), r"東京\tfile.md:2: missing: x\u2028y.md")
+        self.assertEqual(display_text(r"x\u2028y.md"), r"x\\u2028y.md")
+
     def test_lazy_quote_continuation(self):
         self.assertEqual(self.extract("> note\n    [a](x)"), [(2, "x")])
         self.assertEqual(self.extract("> note\n\n    [a](x)"), [])
