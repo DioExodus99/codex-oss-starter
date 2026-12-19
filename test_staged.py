@@ -53,6 +53,20 @@ class StagedTests(unittest.TestCase):
         self.assertEqual((self.root / "index.md").read_text(), "[Server](guide.md#setup-1)")
         self.assertEqual(self.run_git("rev-parse", "HEAD").decode().strip(), self.first)
 
+    def test_staged_menu_spans_two_documents(self):
+        row = "[Server](guide.md#setup{}) [API](api.md#start) [Client](guide.md#setup{})"
+        self.write("api.md", "# Start\nQuick start")
+        self.write("index.md", row.format("", "-1"))
+        base = self.save()
+        self.stage("guide.md", "# Setup\nClient\n# Setup\nServer")
+        self.stage("index.md", row.format("-1", "-1"))
+        self.write("index.md", row.format("-1", ""))
+        staged = review_commits(self.root, base, staged=True)
+        warning, = staged["possible_retargets"]
+        self.assertEqual((warning["link_position"], warning["suggested_anchor"]), (3, "setup"))
+        self.run_git("commit", "-qm", "Partial repair")
+        self.assertEqual(review_commits(self.root, base)["possible_retargets"], [warning])
+
     def test_staged_repair_after_removing_a_repeated_menu(self):
         first = "[Start](guide.md#setup) | [Stop](guide.md#setup-1)"
         second = "[Start](guide.md#setup-1) | [Stop](guide.md#setup)"

@@ -705,7 +705,15 @@ Suppose two Setup sections swap places in `guide.md`. The original navigation ro
 
 Run `python review_docs.py before/ after/ --explain`. If the row is on line 1 of `index.md`, the warning says `index.md:1 (link 2)` and suggests `#setup`. Update only the client link. The HTML report also shows the link number. In JSON, `link_position` counts from 1 on that line.
 
-The reviewer matches rows with the same labels, order and surrounding text. It requires simple inline links with distinct labels, all pointing to verified sections of one document. Each repair must follow a detected move.
+A menu can link to several guides. Keep the same labels, order, surrounding text and destination document at each position. Each link must use simple inline syntax, have a distinct label and point to a verified section. The reviewer checks each repair against the moves in its own document.
+
+For example, add `# Home` to `manual.md` in both folders and put `[Home](manual.md#home)` before the two links in the original row. After the partial repair, the row looks like this.
+
+~~~md
+[Home](manual.md#home) | [Server](guide.md#setup-1) | [Client](guide.md#setup-1)
+~~~
+
+The warning now points to link 3. Change the client destination to `guide.md#setup` and rerun the comparison. Both repairs should be recognized.
 
 If the same row layout appears several times, the reviewer can use the nearest heading to tell the rows apart. For example, this menu points to four Setup sections in order.
 
@@ -716,7 +724,7 @@ If the same row layout appears several times, the reviewer can use the nearest h
 [Start](guide.md#setup-2) | [Stop](guide.md#setup-3)
 ~~~
 
-If the two client sections move ahead of the server sections, swap the pairs of addresses. Keep the Server and Client titles unchanged. The reviewer recognizes the repairs even if you also reorder the menu headings. Each matching row must occur only once under its heading. Repeated labels within a row, mixed destinations and complex formatting can still leave extra warnings without a link number.
+If the two client sections move ahead of the server sections, swap the pairs of addresses. Keep the Server and Client titles unchanged. The reviewer recognizes the repairs even if you also reorder the menu headings. Each matching row must occur only once under its heading. Repeated labels within a row, unverified links, changes of destination document and complex formatting can still leave extra warnings without a link number.
 
 The same rule applies when you add or remove a menu. Suppose the Client menu is deleted and the Server menu is updated to follow the moved instructions.
 

@@ -378,6 +378,57 @@ class ReviewTests(unittest.TestCase):
                    "[A](guide.md#go-1) [B](guide.md#go)")
         self.assertEqual(self.result()["possible_retargets"], [])
 
+    def test_navigation_row_past_an_unchanged_link_to_another_guide(self):
+        self.docs()
+        for folder in (self.before, self.after):
+            (folder / "intro.md").write_text("# Go\nWelcome")
+        row = "[Home](intro.md#go) | [One](guide.md#{}) | [Two](guide.md#{})"
+        original = row.format("go", "go-1")
+        self.pages(original, row.format("go-1", "go"))
+        self.assertEqual(self.result()["possible_retargets"], [])
+        self.pages(original, "Intro\n" + row.format("go-1", "go-1"))
+        stale, = self.result()["possible_retargets"]
+        self.assertEqual((stale["line"], stale["link_position"], stale["document"],
+                          stale["suggested_anchor"]), (2, 3, "guide.md", "go"))
+
+    def test_menu_tracks_independent_moves_and_rejects_changed_documents(self):
+        self.docs()
+        (self.before / "api.md").write_text("# Go\nA\n# Go\nB\n# Go\nC")
+        (self.after / "api.md").write_text("# Go\nC\n# Go\nA\n# Go\nB")
+        old = "[One](guide.md#go) [A](api.md#go) [Two](guide.md#go-1) [B](api.md#go-1)"
+        new = "[One](guide.md#go-1) [A](api.md#go-1) [Two](guide.md#go) [B](api.md#go-1)"
+        self.pages(old, new)
+        stale, = self.result()["possible_retargets"]
+        self.assertEqual((stale["link_position"], stale["document"], stale["suggested_anchor"]),
+                         (4, "api.md", "go-2"))
+        self.pages(old, new.replace("[One](guide", "[One](api").replace("[A](api", "[A](guide"))
+        warnings = self.result()["possible_retargets"]
+        self.assertEqual(len(warnings), 4)
+        self.assertTrue(all("link_position" not in item for item in warnings))
+
+    def test_mixed_menu_still_needs_each_destination_to_resolve(self):
+        self.docs()
+        for folder in (self.before, self.after):
+            (folder / "intro.md").write_text("# Welcome")
+        for home in ("intro.md", "intro.md#absent", "https://example.org/"):
+            with self.subTest(home=home):
+                row = "[Home](" + home + ") [One](guide.md#{}) [Two](guide.md#{})"
+                self.pages(row.format("go", "go-1"), row.format("go-1", "go"))
+                warnings = self.result()["possible_retargets"]
+                self.assertEqual(len(warnings), 2)
+                self.assertTrue(all("link_position" not in item for item in warnings))
+
+    def test_repeated_mixed_rows_keep_heading_context(self):
+        self.docs()
+        for folder in (self.before, self.after):
+            (folder / "intro.md").write_text("# Home")
+        row = "[Home](intro.md#home) [Read](guide.md#{})"
+        one, two = row.format("go"), row.format("go-1")
+        self.pages(f"## A\n{one}\n## B\n{two}", f"## B\n{two}\n## A\n{two}")
+        stale, = self.result()["possible_retargets"]
+        self.assertEqual((stale["line"], stale["link_position"], stale["suggested_anchor"]),
+                         (2, 2, "go"))
+
     def test_repeated_navigation_rows_follow_reordered_source_headings(self):
         def row(start, stop):
             return f"[Start](guide.md#{start}) | [Stop](guide.md#{stop})"

@@ -129,8 +129,8 @@ def scoped_contexts(headings, groups, repeated, ambiguous):
     starts = [h.line for h, _, _ in headings]
     counts = Counter(names for _, _, names in headings)
     contexts = {}
-    for doc, context in repeated:
-        for row in groups[doc, context]:
+    for layout in repeated:
+        for row in groups[layout]:
             line = row[0][1]  # All links in this row share the same source line.
             position = bisect_right(starts, line) - 1
             if position < 0:
@@ -144,7 +144,7 @@ def scoped_contexts(headings, groups, repeated, ambiguous):
                     counts[names[:i]] != 1 for i in range(1, len(path) + 1)):
                 # Even a unique final path cannot resolve two indistinguishable parents.
                 continue
-            key = doc, context, path
+            key = layout, path
             contexts[key] = None if key in contexts else row
     return contexts
 
@@ -153,16 +153,13 @@ ROW_LINK = re.compile(r"\[([\w .:/-]+)\]\(([^()\s]+)\)")
 
 
 def inline_row(text, refs, line):
-    """Recover reading order only for simple, fully verified links to one page."""
+    """Recover reading order only when every link is a verified section."""
     if text.count("[") != len(refs) or any(c in text for c in "\\!<>`"):
         return None
-    doc = refs[0][0]
-    if any(page != doc for page, _, _ in refs):
-        return None
     # The scan groups links by anchor, so the input order may differ from the row.
-    anchors = {target: anchor for _, anchor, target in refs}
+    anchors = {target: (doc, anchor) for doc, anchor, target in refs}
     labels = set()
-    parts, ordered = [], []
+    documents, parts, ordered = [], [], []
     start = 0
     for match in ROW_LINK.finditer(text):
         label = " ".join(match[1].casefold().split())
@@ -172,24 +169,30 @@ def inline_row(text, refs, line):
         labels.add(label)
         parts.append(text[start:match.start(2)])
         start = match.end(2)
-        ordered.append((anchors[target], line, target))
+        doc, anchor = anchors[target]
+        documents.append(doc)
+        ordered.append((anchor, line, target))
     if Counter(target for _, _, target in ordered) != Counter(target for _, _, target in refs):
         return None
     parts.append(text[start:])
-    return doc, tuple(parts), ordered
+    return tuple(documents), tuple(parts), ordered
 
 
 def candidate_links(links, candidates):
-    """Group verified links only for pages with possible moves."""
+    """Keep verified neighbors so a link's position counts the entire menu."""
+    rows = {(source, line) for (source, doc, _), refs in links.items()
+            if source != BOOKMARK_SOURCE and (source, doc) in candidates
+            for line, _ in refs}
     by_source = defaultdict(list)
     for (source, doc, anchor), refs in links.items():
-        if source != BOOKMARK_SOURCE and (source, doc) in candidates:
-            by_source[source].extend((doc, anchor, line, target) for line, target in refs)
+        for line, target in refs:
+            if (source, line) in rows:
+                by_source[source].append((doc, anchor, line, target))
     return by_source
 
 
 def source_rows(lines, refs):
-    """Group source rows by destination document and text around the links."""
+    """Match the sequence of destination documents as well as surrounding text."""
     by_line = defaultdict(list)
     for doc, anchor, line, target in refs:
         by_line[line].append((doc, anchor, target))
@@ -201,8 +204,8 @@ def source_rows(lines, refs):
         if len(row) > 1:
             parsed = inline_row(text, row, line)
             if parsed:
-                doc, parts, ordered = parsed
-                groups[doc, parts].append(ordered)
+                documents, parts, ordered = parsed
+                groups[documents, parts].append(ordered)
             continue
         doc, anchor, target = row[0]
         # Retain the whole line for a reference whose definition is elsewhere.
@@ -210,7 +213,7 @@ def source_rows(lines, refs):
             context = tuple(text.split(target, 1))
         else:
             context = (text,)
-        groups[doc, context].append([(anchor, line, target)])
+        groups[(doc,), context].append([(anchor, line, target)])
     return groups
 
 
@@ -228,8 +231,8 @@ def matched_rows(before, after, old_links, links, candidates):
             if not earlier:
                 continue
             if len(earlier) == len(rows) == 1:
-                doc, _ = key
-                yield source, doc, earlier[0], rows[0]
+                documents, _ = key
+                yield source, documents, earlier[0], rows[0]
             else:
                 repeated.append(key)
         if repeated:
@@ -243,16 +246,18 @@ def matched_rows(before, after, old_links, links, candidates):
             right = scoped_contexts(headings, current, repeated, ambiguous)
             for key, row in right.items():
                 if row and left.get(key):
-                    doc, _, _ = key
-                    yield source, doc, left[key], row
+                    (documents, _), _ = key
+                    yield source, documents, left[key], row
 
 
 def matched_links(before, after, old_links, links, moves, candidates, alternatives):
     """Keep a decision per occurrence, even if two links now have the same URL."""
     decisions = defaultdict(list)
-    for source, doc, previous, current in matched_rows(before, after, old_links, links, candidates):
-        aliases = alternatives.get(doc, {})
-        for i, (prior, present) in enumerate(zip(previous, current, strict=True), 1):
+    for source, documents, previous, current in matched_rows(before, after, old_links, links, candidates):
+        for i, (doc, prior, present) in enumerate(zip(documents, previous, current, strict=True), 1):
+            if not moves.get(doc):
+                continue
+            aliases = alternatives.get(doc, {})
             old_anchor, _, _ = prior
             anchor, line, target = present
             move = moves[doc].get(old_anchor)
@@ -341,7 +346,8 @@ def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
                                                           matched_lines=move.matched_lines)
         if fragment in moves[document]:
             candidates.add((source, document))
-    matched = matched_links(before, after, old_links, links, moves, candidates, alternatives)
+    matched = (matched_links(before, after, old_links, links, moves, candidates, alternatives)
+               if candidates else {})
     for source, document, fragment in shared:
         move = moves[document].get(fragment)
         if move:
