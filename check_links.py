@@ -63,6 +63,7 @@ def destination(line, start, *, as_definition=False):
 LABEL = re.compile(r"\[((?:\\.|[^\\\[\]\n]){0,999})\]")
 NEXT_LABEL = re.compile(r"\[((?:\\.|[^\\\[\]]){0,999})\]")
 DEFINITION = re.compile(r"^ {0,3}" + LABEL.pattern + r":(.*)$")
+FOOTNOTE = re.compile(r"^ {0,3}\[\^([^\[\]\r\n]{1,998})\]:[ \t]*(.*)$")
 
 
 def label_key(text):
@@ -155,7 +156,8 @@ def raw_links(text, anchors=None):
     return parser.links
 
 
-def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, markup=None):
+def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, markup=None,
+           note_refs=None):
     """Return destination offsets in reading order for a single paragraph."""
     # Pair equal-length runs. Skipping code in place keeps text on either
     # side separate, so a code span cannot join a label to a destination.
@@ -223,6 +225,9 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, m
             brackets.append((i, False, len(found), active_image))
         elif line[i] == "]" and brackets:
             opening, image, start, level = brackets.pop()
+            if (note_refs is not None and not brackets and not image
+                    and i - opening <= 1000 and line.startswith("[^", opening)):
+                note_refs.add(label_key(line[opening + 2:i]))
             if image:
                 active_image -= 1
             elif opening < last_link and level == 0:
@@ -357,7 +362,29 @@ def read_definition(line, depth, remaining, position):
     return best
 
 
-def content(lines, definitions):
+def read_note(first, source, number):
+    """Keep the source offsets of ordinary top-level footnotes and indented continuations."""
+    lines = [first]
+    while number < len(source):
+        line = expand_indent(source[number].rstrip("\r\n"))
+        if line.startswith("    "):
+            line = line[4:]
+        elif line.strip():
+            # Only prose can continue across a dedent. A new unindented
+            # paragraph after a fence or heading belongs to the main page.
+            previous = lines[-1]
+            if (not previous.strip() or FENCE.match(previous) or HEADING.match(previous)
+                    or RULE.fullmatch(previous) or html_block_end(previous) is not None
+                    or standalone_tag(previous) or FOOTNOTE.match(line) or QUOTE.match(line)
+                    or BULLET.match(line) or HEADING.match(line) or RULE.fullmatch(line)
+                    or FENCE.match(line) or html_block_end(line) is not None):
+                break
+        lines.append(line)
+        number += 1
+    return lines
+
+
+def content(lines, definitions, *, notes=None):
     """Collect block-level definitions and yield numbered lines grouped by paragraph."""
     fence = html_end = None
     raw_group = 0
@@ -477,6 +504,13 @@ def content(lines, definitions):
             paragraph = False
             continue
 
+        if (notes is not None and not depth and not list_indent
+                and (note := FOOTNOTE.match(line)) and note[1].strip()):
+            body = read_note(note[2], source, number)
+            notes.setdefault(label_key(note[1]), (number, body))
+            number += len(body) - 1
+            paragraph = False
+            continue
         if not paragraph and (entry := read_definition(line, depth, source, number)):
             key, target, consumed = entry
             definitions.setdefault(key, target)
@@ -491,10 +525,35 @@ def content(lines, definitions):
         paragraph = not heading
 
 
+def document_content(lines, definitions):
+    """Include each cited note once, at its definition, even for forward references."""
+    notes = {}
+    rows = list(content(lines, definitions, notes=notes))
+    if not notes:
+        return rows
+    used = set()
+    for group, paragraph in groupby(rows, key=lambda row: row[2]):
+        if group >= 0:
+            text = "\n".join(line for _, line, _ in paragraph)
+            if "[^" in text:
+                inline(text, definitions, note_refs=used)
+    # Never pair delimiters across notes or between a note and the main text.
+    group_id = max((abs(group) for _, _, group in rows), default=0)
+    for label, (start, body) in notes.items():
+        if label not in used:
+            continue
+        for group, paragraph in groupby(content(body, definitions), key=lambda row: row[2]):
+            group_id += 1
+            key = -group_id if group < 0 else group_id
+            rows.extend((start + offset - 1, line, key) for offset, line, _ in paragraph)
+    rows.sort(key=lambda row: row[0])
+    return rows
+
+
 def targets(lines):
     """Resolve forward references, reporting the opening line of each link."""
     definitions = {}
-    body = list(content(lines, definitions))
+    body = document_content(lines, definitions)
     for group, rows in groupby(body, key=lambda row: row[2]):
         numbers = []
         offsets = []
@@ -613,7 +672,7 @@ def section_levels(lines):
     source = list(lines)
     definitions = {}
     headings = []
-    for group, rows in groupby(content(source, definitions), key=lambda row: row[2]):
+    for group, rows in groupby(content(source, definitions, notes={}), key=lambda row: row[2]):
         if group < 0:
             continue
         paragraph = list(rows)
@@ -651,16 +710,18 @@ def section_levels(lines):
 
 def anchor_counts(source, headings=None):
     """Count distinct locations per anchor, including explicit HTML markers."""
+    if not isinstance(source, (list, tuple)):
+        source = list(source)
     if headings is None:
-        if not isinstance(source, (list, tuple)):
-            source = list(source)
         headings = sections(source)
     headings = list(headings)
     anchors = AnchorCounts(item.anchor for item in headings)
     anchors.heading_sections = {item.anchor: item for item in headings}
     definitions = {}
     image_paragraphs = []
-    for group, rows in groupby(content(source, definitions), key=lambda row: row[2]):
+    body = (document_content(source, definitions) if any("[^" in line for line in source)
+            else content(source, definitions))
+    for group, rows in groupby(body, key=lambda row: row[2]):
         text = "\n".join(line for _, line, _ in rows)
         if "<" in text:
             if group < 0:

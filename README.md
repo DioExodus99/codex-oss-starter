@@ -848,6 +848,20 @@ print(list(targets(text.splitlines())))  # [(1, 'CONTRIBUTING.md')]
 PY
 ~~~
 
+### Links in footnotes
+
+Save this as `notes.md` in an empty folder and run `python check_links.py path/to/folder --anchors` from the checkout.
+
+~~~md
+See the source[^manual] and the review status[^status].
+
+[^manual]: [Read the guide](guide.md#setup)
+[^status]: verified
+[^draft]: [Unused draft](draft.md)
+~~~
+
+Expect one missing file on line 3, `guide.md#setup`. The checker treats `verified` as prose and skips the unused draft. Repeating a citation checks its definition once. Use ordinary top-level `[^name]:` notes, indent continuation paragraphs by four spaces and leave a blank line before ordinary link definitions. Nested footnotes and renderer-generated footnote IDs are outside this check.
+
 ### Links through symbolic links
 
 If `latest` is a symlink to `version-2`, a link to `latest/guide.md#setup` now produces a `symlink path` warning. The checker stops at the symlink even if its target is inside the project. Link directly to `version-2/guide.md#setup` to check that heading. The same rule applies to symlinks to individual files. With `--anchors-only`, these destinations count as omitted path warnings. Git reviews omit symlinks from their snapshots, so they can appear as missing paths there.

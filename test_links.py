@@ -603,6 +603,36 @@ class ParserTests(unittest.TestCase):
     def test_named_reference_split_in_two(self):
         self.assertEqual(self.extract("[My\n  Notes]: path\n\n[read][my notes]"), [(4, "path")])
 
+    def test_footnote_prose_is_not_a_path_and_citations_do_not_duplicate_links(self):
+        text = ("Read [^A] or [^b]. See [^a] again.\n\n"
+                "[^a]: [guide](guide.md#start)\n[^b]: verified\n[^unused]: [x](hidden.md)\n"
+                "[^a]: [duplicate](other.md)\n\n[ordinary][^]\n\n[^]: normal.md")
+        self.assertEqual(self.extract(text), [(3, "guide.md#start"), (8, "normal.md")])
+
+    def test_footnote_links_keep_source_order_and_reference_definitions(self):
+        text = ("[^a]:\n    ![diagram](a.png)\n\n    [read][guide]\n\n"
+                "Read [^b] then [^a] and [here](index.md).\n\n"
+                "[^b]: [other](more.md)\n\n[guide]: guide.md")
+        self.assertEqual(self.extract(text),
+                         [(2, "a.png"), (4, "guide.md"), (6, "index.md"), (8, "more.md")])
+
+    def test_footnote_examples_and_escaped_mentions_do_not_activate_notes(self):
+        from check_links import anchor_ids
+        text = (r"Read [^a]. `[^b]` \[^c]" + "\n\n~~~\n[^d]\n~~~\n\n"
+                "[^a]: <a id='here'></a>\n\n    ~~~\n    [hidden](sample.md)\n    ~~~\n\n"
+                "[^b]: <a id='there'></a> [hidden](b.md)\n"
+                "[^c]: [hidden](c.md)\n[^d]: [hidden](d.md)")
+        self.assertEqual(self.extract(text), [])
+        self.assertEqual(anchor_ids(text.splitlines()), {"here"})
+
+    def test_footnotes_do_not_join_inline_code_across_blocks(self):
+        text = "Read [^a] [^b] `\n\n[^a]: [one](a.md) `\n[^b]: [two](b.md) `"
+        self.assertEqual(self.extract(text), [(3, "a.md"), (4, "b.md")])
+
+    def test_unused_footnote_does_not_swallow_a_link_after_a_fence(self):
+        text = "[^a]: Example\n\n    ~~~\n    [code](x.md)\n    ~~~\n[after](kept.md)"
+        self.assertEqual(self.extract(text), [(6, "kept.md")])
+
     def test_multiline_title_before_next_reference(self):
         self.assertEqual(self.extract("[a]: first\n 'Notes'\n[b]: second\n\n[a] [b]"),
                          [(5, "first"), (5, "second")])

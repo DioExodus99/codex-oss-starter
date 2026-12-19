@@ -46,6 +46,16 @@ class CommandTests(unittest.TestCase):
             dict(source="SECURITY.md", line=1, target="/README.md#%69nstall")])
         self.assertEqual(report["findings"][0]["reason"], "missing anchor")
 
+    def test_footnote_backlink_points_to_the_link_in_the_note(self):
+        (self.root / "notes.md").write_text(
+            "See [^manual], [^manual] and [^status].\n\n"
+            "[^manual]: [Read](guide.md#setup)\n[^status]: verified\n[^draft]: [draft](draft.md)")
+        (self.root / "guide.md").write_text("# Start")
+        report = self.report(1, "--anchors", "--backlinks", "guide.md")
+        item = dict(source="notes.md", line=3, target="guide.md#setup")
+        self.assertEqual(report["backlinks"], [item])
+        self.assertEqual(report["findings"], [dict(item, reason="missing anchor")])
+
     def test_backlinks_to_deleted_file_and_invalid_queries(self):
         (self.root / "guide.md").write_text(
             "[a](old%20doc.md) [b](old%20doc.md#intro) [web](https://example.org/old%20doc.md)")
