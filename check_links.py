@@ -546,6 +546,12 @@ def slug(title, definitions=None):
 
 def sections(lines):
     """Return ordinary ATX and setext headings with document-local unique IDs."""
+    for heading, _ in section_levels(lines):
+        yield heading
+
+
+def section_levels(lines):
+    """Yield each Section with its parsed heading level, including inside containers."""
     source = list(lines)
     definitions = {}
     headings = []
@@ -556,6 +562,7 @@ def sections(lines):
         number, text, _ = paragraph[0]
         heading = HEADING.match(text)
         if heading:
+            level = heading[0].count("#")
             title = re.sub(r"[ \t]+#+[ \t]*$", "", text[heading.end():]).strip()
         else:
             last = paragraph[-1][0]
@@ -564,13 +571,14 @@ def sections(lines):
             _, underline = containers(source[last].rstrip("\r\n"))
             if not re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", underline):
                 continue
+            level = 1 if "=" in underline else 2
             title = " ".join(line.strip() for _, line, _ in paragraph)
-        headings.append((number, title, number if heading else last + 1))
+        headings.append((number, title, number if heading else last + 1, level))
 
     # Forward references may be defined below the last heading.
     used = set()
     suffix = {}
-    for number, title, end_line in headings:
+    for number, title, end_line, level in headings:
         title = heading_text(title, definitions)
         base = title_slug(title)
         anchor = base
@@ -580,7 +588,7 @@ def sections(lines):
             anchor = f"{base}-{n}"
         suffix[base] = n
         used.add(anchor)
-        yield Section(number, title, anchor, end_line)
+        yield Section(number, title, anchor, end_line), level
 
 
 def anchor_counts(source, headings=None):

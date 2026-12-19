@@ -217,6 +217,16 @@ class ParserTests(unittest.TestCase):
             "type-and-amp", "call-__call__", "bold-unfinished-text",
         ])
 
+    def test_section_levels_preserve_parsed_headings(self):
+        from check_links import section_levels, sections
+        lines = ("Guide\n=====\nAPI\n---\n~~~\n# Example\n~~~\n"
+                 "  #### Actions\n> ### Help\n- ###### Links").splitlines()
+        parsed = list(section_levels(lines))
+        self.assertEqual([h for h, _ in parsed], list(sections(lines)))
+        self.assertEqual([(h.title, level) for h, level in parsed], [
+            ("Guide", 1), ("API", 2), ("Actions", 4), ("Help", 3), ("Links", 6),
+        ])
+
     def test_heading_references_use_document_definitions_and_preserve_code(self):
         from check_links import sections
         text = ("## [`__init__`][API]<!--editor-->\n"

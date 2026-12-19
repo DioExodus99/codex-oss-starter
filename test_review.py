@@ -395,6 +395,61 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual((warning["line"], warning["link_position"], warning["suggested_anchor"]),
                          (4, 2, "go-3"))
 
+    def test_repeated_submenus_follow_parents_and_keep_stale_position(self):
+        (self.before / "guide.md").write_text("# Go\nA\n# Go\nB\n# Go\nC\n# Go\nD")
+        (self.after / "guide.md").write_text("# Go\nC\n# Go\nD\n# Go\nA\n# Go\nB")
+        first = "[Start](guide.md#go) | [Stop](guide.md#go-1)"
+        second = "[Start](guide.md#go-2) | [Stop](guide.md#go-3)"
+        original = f"## Server\n### Actions\n{first}\n## Client\n### Actions\n{second}"
+        self.pages(original, f"## Client\n### Actions\n{first}\n## Server\n### Actions\n{second}")
+        self.assertEqual(self.result()["possible_retargets"], [])
+        stale = second.replace("go-3", "go-1")
+        self.pages(original, f"## Server\n### Actions\n{stale}")
+        item, = self.result()["possible_retargets"]
+        self.assertEqual((item["line"], item["link_position"], item["suggested_anchor"]),
+                         (3, 2, "go-3"))
+
+    def test_repeated_submenus_follow_unique_ancestor_paths(self):
+        self.docs()
+        row = "[Read](guide.md#go{})"
+        for pattern in ("{}\n=====\nActions\n---\n", "## {}\n#### API\n##### Actions\n"):
+            with self.subTest(pattern=pattern):
+                left, right = (pattern.format(name) for name in ("Server", "Client"))
+                self.pages(left + row.format("") + "\n\n" + right + row.format("-1"),
+                           left + row.format("-1") + "\n\n" + right + row.format(""))
+                self.assertEqual(self.result()["possible_retargets"], [])
+
+    def test_ambiguous_ancestors_and_siblings_keep_warnings(self):
+        self.docs()
+        for left, right in (("## A", "## A!"), ("## A\n### API", "## A!\n### API"),
+                            ("## A", ""), ("### A", "### B"), ("# !!!\n## A", "## B"),
+                            ("~~~\n## A\n~~~", "~~~\n## B\n~~~")):
+            with self.subTest(left=left, right=right):
+                row = "\n### Actions\n[Read](guide.md#go{})"
+                self.pages(left + row.format("") + "\n" + right + row.format("-1"),
+                           left + row.format("-1") + "\n" + right + row.format(""))
+                self.assertEqual(len(self.result()["possible_retargets"]), 2)
+
+    def test_nested_row_needs_unchanged_titles_and_unique_ancestors(self):
+        self.docs()
+        server = "## Server\n### Actions\n[Read](guide.md#go)"
+        client = "## Client\n### Actions\n[Read](guide.md#go-1)"
+        original = server + "\n" + client
+        repaired = server.replace("#go", "#go-1")
+        for current in (repaired.replace("Server", "New"), repaired.replace("Actions", "ACTIONS"),
+                        "## Server!\n" + repaired):
+            with self.subTest(current=current):
+                self.pages(original, current)
+                item, = self.result()["possible_retargets"]
+                self.assertEqual(item["suggested_anchor"], "go")
+
+    def test_unique_nearest_heading_survives_an_unrelated_parent_rename(self):
+        self.docs()
+        first = "## A\n### Server\n[Read](guide.md#go)\n### Client\n[Read](guide.md#go-1)"
+        second = "## B\n### Server\n[Read](guide.md#go-1)\n### Client\n[Read](guide.md#go)"
+        self.pages(first, second)
+        self.assertEqual(self.result()["possible_retargets"], [])
+
     def test_ambiguous_or_renamed_heading_cannot_clear_repeated_rows(self):
         self.docs()
         for old, new in (("## Help\n{}\n{}", "## Help\n{}\n{}"),

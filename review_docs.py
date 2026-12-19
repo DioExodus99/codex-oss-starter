@@ -8,7 +8,7 @@ import re
 import sys
 from urllib.parse import unquote, urlsplit
 
-from check_links import IGNORE, Finding, local_path, print_output, problem, scan, sections, title_slug
+from check_links import IGNORE, Finding, local_path, print_output, problem, scan, section_levels, title_slug
 from compare_sections import add_edit_option, compare, index, marker_conflicts
 
 
@@ -113,12 +113,20 @@ def read_document(root, document):
     return path.read_text(encoding="utf-8-sig")
 
 
-def scoped_contexts(lines, groups, repeated):
-    """Disambiguate repeated link lines using an exact, unique enclosing heading."""
-    headings = list(sections(lines))
-    starts = [h.line for h in headings]
-    names = [title_slug(h.title) for h in headings]
-    counts = Counter(names)
+def heading_paths(lines):
+    """Track the exact and normalized titles from each heading back to its root."""
+    parents = []
+    for heading, level in section_levels(lines):
+        while parents and parents[-1][0] >= level:
+            parents.pop()
+        parents.append((level, heading.title, title_slug(heading.title)))
+        yield heading, tuple(p[1] for p in parents), tuple(p[2] for p in parents)
+
+
+def scoped_contexts(headings, groups, repeated, ambiguous):
+    """Use the full heading path when a title repeats in either version."""
+    starts = [h.line for h, _, _ in headings]
+    counts = Counter(names for _, _, names in headings)
     contexts = {}
     for doc, context in repeated:
         for row in groups[doc, context]:
@@ -126,11 +134,17 @@ def scoped_contexts(lines, groups, repeated):
             position = bisect_right(starts, line) - 1
             if position < 0:
                 continue
-            h = headings[position]
-            name = names[position]
-            if line > h.end_line and name and counts[name] == 1:
-                key = doc, context, h.title
-                contexts[key] = None if key in contexts else row
+            h, path, names = headings[position]
+            if line <= h.end_line or not names[-1]:
+                continue
+            if names[-1] not in ambiguous:
+                path = (h.title,)
+            elif len(path) == 1 or not all(names) or any(
+                    counts[names[:i]] != 1 for i in range(1, len(path) + 1)):
+                # Even a unique final path cannot resolve two indistinguishable parents.
+                continue
+            key = doc, context, path
+            contexts[key] = None if key in contexts else row
     return contexts
 
 
@@ -218,8 +232,14 @@ def matched_rows(before, after, old_links, links, candidates):
             else:
                 repeated.append(key)
         if repeated:
-            left = scoped_contexts(old_lines, previous, repeated)
-            right = scoped_contexts(lines, current, repeated)
+            old_headings = list(heading_paths(old_lines))
+            headings = list(heading_paths(lines))
+            ambiguous = set()
+            for version in (old_headings, headings):
+                counts = Counter(names[-1] for _, _, names in version)
+                ambiguous.update(name for name, count in counts.items() if count > 1)
+            left = scoped_contexts(old_headings, previous, repeated, ambiguous)
+            right = scoped_contexts(headings, current, repeated, ambiguous)
             for key, row in right.items():
                 if row and left.get(key):
                     doc, _, _ = key

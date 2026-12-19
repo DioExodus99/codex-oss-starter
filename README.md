@@ -667,7 +667,7 @@ The reviewer still checks file paths and anchors in both snapshots when a guide 
 
 The command also looks for section moves at anchors that occur in links from the same source file in both versions. It skips moves at unreferenced anchors. It can suggest a replacement for review, but cannot establish the author's intent. Both snapshots must contain Markdown. By default, exit status is 1 for new problems or possible retargets, 0 for neither and 2 for invalid input. Use the regular checker to see all open problems, including old ones.
 
-A page can still contain both `#setup` and `#setup-1` after its author has repaired both links. To recognize a fix, the reviewer matches a unique source line in each version, ignoring the literal destination when it appears once. For example, `[Server](guide.md#setup)` becoming `[Server](guide.md#setup-1)` follows a move if the server instructions also moved to `#setup-1`. A reference use can match by its unchanged source line. When identical lines such as `[Read](guide.md#setup)` occur under distinct headings like Server and Client, the reviewer can use the unchanged heading titles to recognize a repair. Each normalized heading must be unique in its document. Repeated labels under one heading and changed surrounding prose can still lead to extra warnings. See [the repeated-label comparison](research/HEADING_REPAIRS.md). See the [repair experiment](research/REPAIRS.md).
+A page can still contain both `#setup` and `#setup-1` after its author has repaired both links. To recognize a fix, the reviewer matches a unique source line in each version, ignoring the literal destination when it appears once. For example, `[Server](guide.md#setup)` becoming `[Server](guide.md#setup-1)` follows a move if the server instructions also moved to `#setup-1`. A reference use can match by its unchanged source line. When identical lines such as `[Read](guide.md#setup)` occur under distinct headings like Server and Client, the reviewer can use the unchanged heading titles to recognize a repair. For repeated headings, the reviewer can also use the [parent headings of a menu](#which-link-on-the-line-needs-fixing). Repeated labels under one heading and changed surrounding prose can still lead to extra warnings. See [the repeated-label comparison](research/HEADING_REPAIRS.md). See the [repair experiment](research/REPAIRS.md).
 
 ### Which link on the line needs fixing?
 
@@ -690,7 +690,7 @@ If the same row layout appears several times, the reviewer can use the nearest h
 [Start](guide.md#setup-2) | [Stop](guide.md#setup-3)
 ~~~
 
-If the two client sections move ahead of the server sections, swap the pairs of addresses. Keep the Server and Client titles unchanged. The reviewer recognizes the repairs even if you also reorder the menu headings. Each title must have a unique normalized name and each matching row must occur only once under that heading. Repeated labels within a row, mixed destinations and complex formatting can still leave extra warnings without a link number.
+If the two client sections move ahead of the server sections, swap the pairs of addresses. Keep the Server and Client titles unchanged. The reviewer recognizes the repairs even if you also reorder the menu headings. Each matching row must occur only once under its heading. Repeated labels within a row, mixed destinations and complex formatting can still leave extra warnings without a link number.
 
 The same rule applies when you add or remove a menu. Suppose the Client menu is deleted and the Server menu is updated to follow the moved instructions.
 
@@ -700,6 +700,19 @@ The same rule applies when you add or remove a menu. Suppose the Client menu is 
 ~~~
 
 Run `python review_git.py --staged --explain` after staging both files. The repaired row should give no warning. If Stop still uses `#setup-1`, expect a warning for link 2 suggesting `#setup-3`. When a layout repeats in either version, the reviewer needs a unique matching heading on both sides.
+
+If both menus use the same subheading, keep their parent titles too. For example, insert `### Actions` under both `## Server` and `## Client` in the original menu. After the same swap, the repaired menu looks like this.
+
+~~~md
+## Server
+### Actions
+[Start](guide.md#setup-2) | [Stop](guide.md#setup-3)
+## Client
+### Actions
+[Start](guide.md#setup) | [Stop](guide.md#setup-1)
+~~~
+
+The reviewer distinguishes Server → Actions from Client → Actions. If the nearest title repeats, the full chain of titles must match in both versions. Each title in that chain must be unique among its siblings after normalization. Two Actions headings under Server can still trigger warnings.
 
 ### Compare your edits with a Git commit
 
