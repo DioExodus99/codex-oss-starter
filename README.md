@@ -850,6 +850,16 @@ Run `python check_links.py .` to check local candidates and fallback paths. Each
 
 Only the first line should trigger a file check. The old checker reported both. See [the paired experiment and its limits](research/README.md) for the fix, 2,097,152 generated cases and a follow-up that fixed all 227 reference-style failures in that test.
 
+An escaped backtick can sit right against the start of inline code. The first backtick below is literal and the second starts the example. Run this from the checkout in a POSIX shell to see which link gets checked.
+
+~~~sh
+python - <<'PY'
+from check_links import targets
+line = r"Write \``[example](sample.md)` then [real](guide.md) and `code`"
+print(list(targets([line])))  # [(1, 'guide.md')]
+PY
+~~~
+
 The [CommonMark audit](research/SPEC.md) compares the local destinations with those in 652 published examples. The [context tests](research/INTERACTIONS.md) combine adjacent fragments to look for failures that individual examples miss.
 
 ## Contribute

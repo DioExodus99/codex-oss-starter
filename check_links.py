@@ -165,6 +165,10 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, m
     for run in reversed(runs):
         width = run.end() - run.start()
         closing[run.start()] = following.get(width, run.end())
+        # Outside code, an escape can consume just the first backtick.
+        # Inside code, the full run still closes an earlier span.
+        if width > 1 and run.start() and line[run.start() - 1] == "\\":
+            closing[run.start() + 1] = following.get(width - 1, run.end())
         following[width] = run.end()
     i = 0
     brackets = []

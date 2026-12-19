@@ -342,6 +342,19 @@ class ParserTests(unittest.TestCase):
     def test_code_and_unmatched_delimiters(self):
         self.assertEqual(self.extract("``[a](x)`` ` [b](y)"), [(1, "y")])
 
+    def test_escaped_backtick_can_precede_an_inline_code_span(self):
+        text = r"Write \``[example](sample.md)` then [real](guide.md) and `code`"
+        self.assertEqual(self.extract(text), [(1, "guide.md")])
+        multiline = r"Write \```[a](x)" + "\n![b](y)`` [read](doc.md)"
+        self.assertEqual(self.extract(multiline), [(2, "doc.md")])
+        self.assertEqual(self.extract(r"Two \\``[a](x)` [b](y)"), [(1, "x"), (1, "y")])
+        self.assertEqual(self.extract(r"Close ``[a](x)\`` [b](y)"), [(1, "y")])
+
+    def test_escaped_backtick_before_literal_heading_markup(self):
+        from check_links import anchor_ids
+        title = r'## Try \``<a id="fake">` then [real](guide.md)'
+        self.assertEqual(anchor_ids([title]), {"try-a-idfake-then-real"})
+
     def test_quoted_fence(self):
         self.assertEqual(self.extract("> ~~~\n> [a](x)\n> ~~~\n[b](y)"), [(4, "y")])
 
