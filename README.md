@@ -832,6 +832,20 @@ See [instructions][guide].
   CONTRIBUTING.md
 ~~~
 
+A reference title can start below the destination and wrap onto another line. Try this from the checkout in a POSIX shell. The example in the title produces no warning. Remove the closing quote and `example.md` becomes a link on line 4. Starting a new block such as `<div>` also ends the search for a closing quote.
+
+~~~sh
+python - <<'PY'
+from check_links import targets
+text = '''See [instructions][guide].
+
+[guide]: CONTRIBUTING.md
+  "Use [label](example.md)
+  to link to a file"'''
+print(list(targets(text.splitlines())))  # [(1, 'CONTRIBUTING.md')]
+PY
+~~~
+
 ### Links through symbolic links
 
 If `latest` is a symlink to `version-2`, a link to `latest/guide.md#setup` now produces a `symlink path` warning. The checker stops at the symlink even if its target is inside the project. Link directly to `version-2/guide.md#setup` to check that heading. The same rule applies to symlinks to individual files. With `--anchors-only`, these destinations count as omitted path warnings. Git reviews omit symlinks from their snapshots, so they can appear as missing paths there.

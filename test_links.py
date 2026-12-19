@@ -610,6 +610,32 @@ class ParserTests(unittest.TestCase):
     def test_title_with_multiple_lines(self):
         self.assertEqual(self.extract("[a]: first 'word\nline\nmore'\n\n[a]"), [(5, "first")])
 
+    def test_reference_title_starts_below_the_destination_and_wraps(self):
+        from check_links import anchor_ids
+        for dest in ("guide.md", "\n  <guide.md>"):
+            for quote in ('"', "'"):
+                text = (f"[read][api] [next]\n\n[api]: {dest}\n"
+                        f"  {quote}[demo](gone.md)\n  footer{quote}\n[next]: more.md")
+                self.assertEqual(self.extract(text), [(1, "guide.md"), (1, "more.md")])
+        doc = '[api]: guide.md\n  (<a id="example"></a>\n  footer)\n\n[api]'
+        self.assertEqual(anchor_ids(doc.splitlines()), set())
+        self.assertEqual(self.extract(doc), [(5, "guide.md")])
+
+    def test_unclosed_wrapped_title_preserves_the_following_link(self):
+        text = '[read][api]\n\n[api]: guide.md\n  "[demo](gone.md)\n  footer'
+        self.assertEqual(self.extract(text), [(1, "guide.md"), (4, "gone.md")])
+
+    def test_reference_title_stops_at_a_block_boundary(self):
+        for boundary in ("<div>", "<menu>", "<pre>", "<!-- comment -->", "<!DOCTYPE html>",
+                         "<?xml version='1.0'?>", "<![CDATA[hello]]>", "==="):
+            with self.subTest(boundary=boundary):
+                text = ('[read][api]\n\n[api]: guide.md\n  "first\n' + boundary +
+                        '\n<a href=visible.md>read</a>\n  last"')
+                self.assertEqual(self.extract(text), [(1, "guide.md"), (6, "visible.md")])
+        inline = '[read][api]\n\n[api]: guide.md\n  "first\n<img src=hidden.png>\n  last"'
+        self.assertEqual(self.extract(inline), [(1, "guide.md")])
+        self.assertEqual(self.extract("[read][api]\n\n[api]:\n<iframe>"), [])
+
     def test_malformed_continuation_keeps_previous_valid_entry(self):
         self.assertEqual(self.extract("[a]: first\n 'unfinished\n\n[a]"), [(4, "first")])
 

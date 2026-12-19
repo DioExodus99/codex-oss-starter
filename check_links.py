@@ -270,14 +270,35 @@ HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
 RULE = re.compile(r"^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$")
 RAW = re.compile(r"^ {0,3}<(script|pre|style|textarea)(?:[ \t>]|$)", re.I)
 BLOCK = re.compile(
-    r"^ {0,3}</?(?:address|article|aside|blockquote|body|caption|center|details|dialog|"
-    r"div|dl|dt|dd|fieldset|figure|figcaption|footer|form|h[1-6]|head|header|hr|html|"
-    r"li|main|nav|ol|p|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)(?:[ \t>]|/?>|$)",
+    r"^ {0,3}</?(?:address|article|aside|base|basefont|blockquote|body|caption|center|"
+    r"col|colgroup|details|dialog|dir|div|dl|dt|dd|fieldset|figure|figcaption|footer|"
+    r"form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|"
+    r"menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|"
+    r"tbody|td|tfoot|th|thead|title|tr|track|ul)(?:[ \t>]|/?>|$)",
     re.I,
 )
 
 
 LEADING = re.compile(r"^[ \t]*(?:(?:[*+-]|[0-9]{1,9}[.)]|>)[ \t]+)*")
+
+
+def html_block_end(line):
+    """HTML that interrupts a paragraph ends at a delimiter or a blank line."""
+    if "<" not in line[:4]:
+        return None
+    if raw := RAW.match(line):
+        return f"</{raw[1].lower()}>"
+    if BLOCK.match(line):
+        return ""
+    if re.match(r"^ {0,3}<!--", line):
+        return "-->"
+    if re.match(r"^ {0,3}<\?", line):
+        return "?>"
+    if re.match(r"^ {0,3}<!\[CDATA\[", line):
+        return "]]>"
+    if re.match(r"^ {0,3}<![A-Z]", line):
+        return ">"
+    return None
 
 
 def standalone_tag(line):
@@ -325,9 +346,12 @@ def read_definition(line, depth, remaining, position):
             break
         level, below = containers(remaining[position + extra].rstrip("\r\n"))
         if (level > depth or not below.strip() or HEADING.match(below)
-                or RULE.fullmatch(below) or FENCE.match(below) or BULLET.match(below)):
+                or RULE.fullmatch(below) or FENCE.match(below) or BULLET.match(below)
+                or re.fullmatch(r" {0,3}=+[ \t]*", below) or html_block_end(below) is not None):
             break
-        if best and not below.lstrip().startswith(("'", '"', "(")):
+        # Only the first title line needs an opening delimiter. Keep the
+        # complete destination as a fallback while the title is unfinished.
+        if best and best[2] == extra and not below.lstrip().startswith(("'", '"', "(")):
             break
         value += " " + below.lstrip()
     return best
@@ -403,8 +427,7 @@ def content(lines, definitions):
             parent = bisect_right(parents, leading) - 1
             rest = line[parents[parent]:]
             if (not paragraph or BULLET.match(rest) or HEADING.match(rest) or
-                    FENCE.match(rest) or RULE.fullmatch(rest) or BLOCK.match(rest)
-                    or RAW.match(rest) or rest.lstrip().startswith("<!--")):
+                    FENCE.match(rest) or RULE.fullmatch(rest) or html_block_end(rest) is not None):
                 del parents[parent + 1:]
                 list_indent = parents[-1]
                 line = rest
@@ -438,13 +461,8 @@ def content(lines, definitions):
             paragraph = False
             continue
 
-        if re.match(r"^ {0,3}<!--", line):
-            html_end = "-->"
-        elif raw := RAW.match(line):
-            html_end = f"</{raw[1].lower()}>"
-        elif re.match(r"^ {0,3}<![A-Z]", line):
-            html_end = ">"
-        elif BLOCK.match(line) or (not paragraph and standalone_tag(line)):
+        html_end = html_block_end(line)
+        if html_end is None and not paragraph and standalone_tag(line):
             html_end = ""
         if html_end is not None:
             # Neighboring top-level HTML blocks share a parse stream.
