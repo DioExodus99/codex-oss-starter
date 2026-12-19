@@ -68,6 +68,22 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(r["current_problems"], 1)
         self.assertEqual(r["introduced"], [])
 
+    def test_verified_section_becomes_a_directory(self):
+        (self.before / "guide.md").write_text("# Go")
+        (self.after / "guide.md").mkdir()
+        original = "[read](guide.md#go)"
+        changed = ("[folder](guide.md) [folder](guide.md/#go) [folder](guide.md%2F.#go)\n"
+                   "[new](guide.md#new) [read](./guide.md?print=1#%67o)\n"
+                   "[lost](gone.md) [read](guide.md#go)")
+        self.pages(original, changed)
+        (self.after / "new.md").write_text(original)
+        report = self.result()
+        self.assertEqual([(f["line"], f["target"], f["reason"]) for f in report["introduced"]], [
+            (2, "./guide.md?print=1#%67o", "expected Markdown file"),
+            (3, "gone.md", "missing"),
+            (3, "guide.md#go", "expected Markdown file")])
+        self.assertEqual(review(self.after, self.after)["introduced"], [])
+
     def test_bad_fragment_encoding_is_new_even_if_replacement_symbol_exists(self):
         self.pages("[read](guide.md#%EF%BF%BD)", "[read](guide.md#%FF)")
         for folder in (self.before, self.after):

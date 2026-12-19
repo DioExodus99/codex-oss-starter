@@ -715,7 +715,7 @@ def enters_watched_folder(root, source, dest, folders):
 
 
 def problem(root, source, target, sections_cache=None, *, tracked=None, on_destination=None,
-            on_valid_anchor=None):
+            on_valid_anchor=None, expect_file=None):
     try:
         url = urlsplit(target)
         if url.scheme or url.netloc:
@@ -751,11 +751,19 @@ def problem(root, source, target, sections_cache=None, *, tracked=None, on_desti
                 return None
             if not tracked(name):
                 return "missing"
+            if (not directory and fragment and expect_file and expect_file(dest, fragment)
+                    and tracked(name + "/")):
+                return "expected Markdown file"
             return "not a directory" if directory else None
         if directory and not dest.is_dir():
             return "not a directory"
-        if (sections_cache is None or fragment == "" or dest.suffix.lower() != ".md"
-                or not dest.is_file() or not IGNORE.isdisjoint(dest.relative_to(root).parts)):
+        if sections_cache is None or fragment == "" or dest.suffix.lower() != ".md":
+            return None
+        if not dest.is_file():
+            if not directory and fragment and expect_file and expect_file(dest, fragment):
+                return "expected Markdown file"
+            return None
+        if not IGNORE.isdisjoint(dest.relative_to(root).parts):
             return None
         if fragment is None:
             return "invalid fragment"
@@ -801,13 +809,15 @@ class Finding(NamedTuple):
 
 
 def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
-         on_document=None, on_missing_anchor=None, on_valid_anchor=None):
+         on_document=None, on_missing_anchor=None, on_valid_anchor=None, previous_links=()):
     """Return a deterministic file count and structured findings.
 
     With anchors enabled, on_valid_anchor receives only verified, unique local
     Markdown targets. Use on_reference to also see missing destinations.
     For targets absent from disk, tracked(name) can confirm a file or directory.
     A name ending in "/" asks tracked to confirm a directory specifically.
+    During comparison, previous_links identifies verified (source, path,
+    fragment) keys that still need a file even if a folder took its place.
     """
     root = root.resolve()
     count = 0
@@ -825,6 +835,9 @@ def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
 
     def verified(dest, fragment):
         on_valid_anchor(location, number, target, dest, fragment)
+
+    def expect_file(dest, fragment):
+        return (location, dest.relative_to(root).as_posix(), fragment) in previous_links
 
     def unreadable(error):
         folder = Path(error.filename) if error.filename else root
@@ -846,7 +859,8 @@ def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
                     for number, target in targets(lines):
                         error = problem(root, source, target, cache, tracked=tracked,
                                         on_destination=record if on_reference or on_missing_anchor else None,
-                                        on_valid_anchor=verified if on_valid_anchor else None)
+                                        on_valid_anchor=verified if on_valid_anchor else None,
+                                        expect_file=expect_file if previous_links else None)
                         if error:
                             item = Finding(location, number, error, target)
                             findings.append(item)

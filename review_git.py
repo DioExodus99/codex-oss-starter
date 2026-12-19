@@ -193,7 +193,8 @@ def renamed_documents(before, after):
 
 def suggest_renames(report, root, before, after):
     """Keep path failures visible and check the proposed URL before displaying it."""
-    missing_links = [item for item in report["introduced"] if item["reason"] == "missing"]
+    missing_links = [item for item in report["introduced"]
+                     if item["reason"] in ("missing", "expected Markdown file")]
     if not missing_links:
         return
     renames = renamed_documents(before, after)

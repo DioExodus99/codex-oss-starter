@@ -348,7 +348,13 @@ python review_git.py --repo ../my-project --merge-base main HEAD --find-renames 
 
 A new missing link in a root document can now include the suggestion `manual/quick%20start.md#setup`. Check the destination before replacing anything. In JSON, look for `suggested_target` on the finding. The original failure still counts toward the exit status. The command leaves files untouched. Combine it with [saved bookmarks](#check-readers-saved-bookmarks) to check addresses shared outside the project.
 
-The reviewer requires one eligible Markdown path with those exact bytes on each side. The old path must disappear and the new path must be newly added. Rewrites, duplicate copies and missing or ambiguous target headings suppress the suggestion. A unique file match cannot establish intent.
+The reviewer requires one eligible Markdown path with those exact bytes on each side. The old file must disappear and the new path must be newly added. Rewrites, duplicate copies and missing or ambiguous target headings suppress the suggestion. A unique file match cannot establish intent.
+
+What if `guide.md` becomes a folder? Folder and Git comparisons report `expected Markdown file` when the same source still links to a section verified in the old file. A deliberate folder link like `guide.md/` stays valid. Git can suggest the moved page for both links and saved bookmarks. Try this disposable staged and committed example from the checkout.
+
+~~~sh
+python -m unittest -v test_renames.RenameTests.test_directory_at_old_path_does_not_hide_a_moved_section
+~~~
 
 If you need the commit where a bookmark first lost its file, try `python trace_section.py --repo ../my-project guide.md setup HEAD~10 HEAD --find-renames`. This checks the file inventories around the **first disappearance** for a matching document. Look for `suggested_document` in JSON. The hint identifies the identical file at that commit, even if its contents had changed since the base. The trace keeps watching the original bookmark so it can see the old path come back.
 

@@ -91,6 +91,23 @@ class RenameTests(unittest.TestCase):
         self.assertEqual({item["source"]: item["suggested_target"] for item in report["introduced"]},
                          {"index.md": "new.md#setup", "<bookmarks>": "new.md#setup-1"})
 
+    def test_directory_at_old_path_does_not_hide_a_moved_section(self):
+        saved = self.root.parent / "saved.txt"
+        saved.write_text("guide.md#setup-1")
+        self.move("manual/quick start.md")
+        (self.root / "guide.md").mkdir()
+        self.write("guide.md/data.txt", "Only an asset in the index")
+        self.run_git("add", "-A")
+        options = dict(bookmarks=saved, find_renames=True)
+        self.write("guide.md/index.md", "A Markdown child in the next commit")
+        staged = review_commits(self.root, self.first, staged=True, **options)
+        committed = review_commits(self.root, self.first, self.save(), **options)
+        for report in (staged, committed):
+            self.assertEqual([(i["source"], i["reason"], i.get("suggested_target"))
+                              for i in report["introduced"]], [
+                ("index.md", "expected Markdown file", "manual/quick%20start.md#setup"),
+                ("<bookmarks>", "expected Markdown file", "manual/quick%20start.md#setup-1")])
+
     def test_no_suggestion_for_edited_document(self):
         self.move()
         self.write("new.md", "# Setup\nEdited")

@@ -48,7 +48,7 @@ def read_bookmarks(path):
     return rows
 
 
-def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=False):
+def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=False, previous_links=()):
     """Index only links to sections in readable documents inside the scanned tree."""
     links = defaultdict(list)
 
@@ -58,7 +58,8 @@ def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=Fal
         key = (source, dest.relative_to(root).as_posix(), fragment)
         links[key].append((number, target))
 
-    count, findings = scan(root, anchors=True, on_valid_anchor=visit, tracked=tracked)
+    count, findings = scan(root, anchors=True, on_valid_anchor=visit, tracked=tracked,
+                           previous_links=previous_links)
     if not count and not allow_empty:
         side = "base" if baseline else "proposed"
         raise ReviewInputError(f"No Markdown files in the {side} version. Check the selected "
@@ -305,7 +306,7 @@ def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
     saved = read_bookmarks(bookmarks)
     old_count, previous, old_links = collect(before, saved, baseline=True, tracked=tracked_before,
                                              allow_empty=allow_empty_base)
-    new_count, current, links = collect(after, saved, tracked=tracked_after)
+    new_count, current, links = collect(after, saved, tracked=tracked_after, previous_links=old_links)
     introduced, cleared = compare_findings(previous, current)
     explain = explain or follow_edits or check_markers
     moves = {}
