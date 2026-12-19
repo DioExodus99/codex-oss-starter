@@ -173,7 +173,10 @@ Run this from a current source checkout to try it on the bundled examples.
 
 ~~~sh
 python check_links.py . --links-into examples/after
+python check_links.py . --links-into examples --links-into examples/after --format json
 ~~~
+
+The second command checks both folders in one pass. A link from outside `examples` to `examples/after/guide.md` appears once. A link from elsewhere in `examples` to the same guide also counts because it crosses into `after`. Navigation within `after` stays out of the report.
 
 For a project with a directory of numbered reports, find links from outside the directory before moving it. For example, a project README might link to `phases/README.md`, which in turn links to twenty reports inside `phases`. Only the link from the project README appears. Links directly to the folder, nested files and non-Markdown assets count too.
 

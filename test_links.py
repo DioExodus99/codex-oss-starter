@@ -19,6 +19,18 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(count, 1)
         return [s.replace("\\", "/") for s in errors]
 
+    def test_folder_lookup_cost_depends_on_path_depth(self):
+        from check_links import enters_watched_folder
+
+        class Watches(set):
+            def __iter__(self):
+                raise AssertionError("should not scan all watches per link")
+
+        folders = Watches(self.root / str(i) for i in range(500))
+        self.assertFalse(enters_watched_folder(self.root, "a.md", self.page, folders))
+        self.assertTrue(enters_watched_folder(self.root, "a.md", self.root / "499", folders))
+        self.assertFalse(enters_watched_folder(self.root, "a.md", self.root, folders))
+
     def test_missing_anchor_callback_uses_the_matching_document(self):
         from check_links import scan
         (self.root / "first.md").write_text("## Install")

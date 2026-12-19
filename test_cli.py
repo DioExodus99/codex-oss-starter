@@ -121,6 +121,21 @@ class CommandTests(unittest.TestCase):
         self.assertTrue(self.report(1, *args, "--fail-on-backlinks")["backlink_failure"])
         self.assertIn("Backlinks: 3.", self.invoke(*args).stdout)
 
+    def test_links_into_overlapping_folders_uses_nearest_boundary(self):
+        folder = self.root / "docs" / "old notes"
+        folder.mkdir(parents=True)
+        (folder / "a.md").write_text("## One\n[same](#one) [folder](./) [up](../)")
+        (self.root / "docs/index.md").write_text("[folder](old%20notes/) [doc](old%20notes/a.md#one)")
+        (self.root / "start.md").write_text("[doc](docs/old%20notes/a.md#one)")
+        args = ("--anchors", "--links-into", "docs", "--links-into", "docs/old%20notes")
+        matches = self.report(0, *args)["backlinks"]
+        self.assertEqual([m["target"] for m in matches],
+                         ["docs/old%20notes/a.md#one", "old%20notes/", "old%20notes/a.md#one"])
+        # An exact query still includes an internal link, without duplicating incoming links.
+        combined = self.report(1, *args, "--backlinks", "docs/old notes/a.md#one", "--fail-on-backlinks")
+        self.assertEqual(combined["backlinks"], matches + [
+            dict(source="docs/old notes/a.md", line=2, target="#one")])
+
     def test_links_into_missing_and_nested_folders(self):
         (self.root / "docs").mkdir()
         (self.root / "docs/index.md").write_text("[data](data/book.csv) [old](../gone/a.md)")

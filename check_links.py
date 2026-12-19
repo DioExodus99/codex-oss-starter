@@ -10,7 +10,7 @@ import unicodedata
 from bisect import bisect_right
 from collections import Counter
 from html.parser import HTMLParser
-from itertools import groupby
+from itertools import chain, groupby
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import unquote, urlsplit
@@ -699,6 +699,17 @@ def backlink_query(root, target):
     return dest, decode_component(url.fragment)
 
 
+def enters_watched_folder(root, source, dest, folders):
+    """Look up the destination and its ancestors, even for a deleted folder."""
+    for folder in chain((dest,), dest.parents):
+        if folder == root:
+            break
+        if folder in folders:
+            # A source inside the nearest match is also inside any watched parent.
+            return not (root / source).is_relative_to(folder)
+    return False
+
+
 def problem(root, source, target, sections_cache=None, *, tracked=None, on_destination=None,
             on_valid_anchor=None):
     try:
@@ -904,8 +915,7 @@ def main():
     def collect(source, line, target, dest, fragment):
         # A whole-file query also covers every section. Emit each occurrence once.
         exact = (dest, "") in queries or (dest, fragment) in queries
-        if exact or any(dest.is_relative_to(folder) and not (root / source).is_relative_to(folder)
-                        for folder in folders):
+        if exact or (folders and enters_watched_folder(root, source, dest, folders)):
             backlinks.append(dict(source=source, line=line, target=target))
 
     count, findings = scan(args.folder, anchors=args.anchors or args.anchors_only,
