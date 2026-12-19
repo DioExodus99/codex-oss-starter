@@ -28,6 +28,18 @@ class LinkTests(unittest.TestCase):
              seen.append((path.name, fragment, sorted(counts))))
         self.assertEqual(seen, [("first.md", "instal", ["install"]), ("guide.md", "runx", ["run"])])
 
+    def test_image_description_cannot_create_or_duplicate_an_anchor(self):
+        from check_links import scan
+        (self.page.parent / "icon.png").touch()
+        self.page.write_text(
+            '## Setup\n\n![<a name="setup"></a>](icon.png)\n'
+            '[![<a id="ghost" href="hidden.md">label</a>][pic]](missing.md)\n'
+            '[ok](#setup) [missing](#ghost)\n\n[pic]: icon.png\n')
+        self.assertEqual(scan(self.root, anchors=True)[1], [
+            ("docs/guide.md", 4, "missing", "missing.md"),
+            ("docs/guide.md", 5, "missing anchor", "#ghost"),
+        ])
+
     def test_reference_observer_gets_local_destinations_only(self):
         from check_links import scan
         self.page.write_text("[start][id] [outside](../../guide.md)\n\n[id]: ../index.md#go")
@@ -482,6 +494,21 @@ class ParserTests(unittest.TestCase):
 
     def test_alt_label_hides_link(self):
         self.assertEqual(self.extract("![example [alt](a)](pic.png)"), [(1, "pic.png")])
+
+    def test_image_reference_forms_hide_only_their_own_anchors(self):
+        from check_links import anchor_counts
+        tag = '<a id="here"></a>'
+        for ref, label in (("[pic]", "pic"), ("[]", tag), ("", tag)):
+            with self.subTest(ref=ref):
+                text = f'{tag} ![{tag}]{ref} {tag}\n\n[{label}]: icon.png'
+                self.assertEqual(anchor_counts(iter(text.splitlines())), {"here": 2})
+
+    def test_incomplete_image_keeps_visible_tags_but_not_nested_image_tags(self):
+        from check_links import anchor_counts
+        text = ('![<a id="outer"></a> ![<a name="inner"></a>](leaf.png)][undefined]\n'
+                '\\![<a name="escaped"></a>](leaf.png)\n'
+                '![<a id="unclosed"></a>')
+        self.assertEqual(anchor_counts(text.splitlines()), {"outer": 1, "escaped": 1, "unclosed": 1})
 
     def test_empty_link(self):
         self.assertEqual(self.extract("[empty]() [x](<>) [ok](doc)"), [(1, ""), (1, ""), (1, "doc")])

@@ -169,6 +169,7 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, m
     i = 0
     brackets = []
     found = []
+    pending_anchors = []
     active_image = 0
     last_link = -1
     while i < len(line):
@@ -195,8 +196,15 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, m
             if tag:
                 if markup is not None:
                     markup.append((i, tag.end()))
-                if tag[1].lower() in ("a", "img", "source"):
-                    found.extend((i, dest) for _, dest in raw_links(tag[0], anchors))
+                name = tag[1].lower()
+                if name in ("a", "img", "source"):
+                    # A tag inside an unfinished image might still render.
+                    # Defer just those IDs until we know which images resolved.
+                    sink = anchors
+                    if name == "a" and active_image and anchors is not None and not tag[0].startswith("</"):
+                        sink = Counter()
+                        pending_anchors.append((i, sink))
+                    found.extend((i, dest) for _, dest in raw_links(tag[0], sink))
                 i = tag.end()
                 continue
         if line[i] == "\\":
@@ -239,11 +247,15 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, m
                 if image:
                     # Children in an image description contribute alt text only.
                     del found[start:]
+                    while pending_anchors and pending_anchors[-1][0] > opening:
+                        pending_anchors.pop()
                 elif level == 0:
                     last_link = opening
                 found.append((opening, target))
                 continue
         i += 1
+    for _, ids in pending_anchors:
+        anchors.update(ids)
     # A linked image closes before its parent. Emit the parent first.
     return sorted(found, key=lambda pair: pair[0])
 
@@ -618,22 +630,31 @@ def section_levels(lines):
 def anchor_counts(source, headings=None):
     """Count distinct locations per anchor, including explicit HTML markers."""
     if headings is None:
+        if not isinstance(source, (list, tuple)):
+            source = list(source)
         headings = sections(source)
     headings = list(headings)
     anchors = AnchorCounts(item.anchor for item in headings)
     anchors.heading_sections = {item.anchor: item for item in headings}
-    for group, rows in groupby(content(source, {}), key=lambda row: row[2]):
+    definitions = {}
+    image_paragraphs = []
+    for group, rows in groupby(content(source, definitions), key=lambda row: row[2]):
         text = "\n".join(line for _, line, _ in rows)
         if "<" in text:
             if group < 0:
                 raw_links(text, anchors)
+            elif "![" in text:
+                # Reference images can be defined below the paragraph.
+                image_paragraphs.append(text)
             else:
                 inline(text, {}, anchors)
+    for text in image_paragraphs:
+        inline(text, definitions, anchors)
     return anchors
 
 
 def anchor_ids(source):
-    return set(anchor_counts(list(source)))
+    return set(anchor_counts(source))
 
 
 def local_path(root, base, path):

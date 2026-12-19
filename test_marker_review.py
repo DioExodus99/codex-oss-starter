@@ -47,6 +47,17 @@ class MarkerReviewTests(unittest.TestCase):
         result = self.inspect(self.other + "\n" + self.first, follow_edits=True)
         self.assertEqual(result["possible_retargets"], [])
 
+    def test_image_description_cannot_disable_a_real_marker_conflict(self):
+        badge = '![<a id="server"></a>][badge]\n\n[badge]: icon.png\n\n'
+        for path in (self.old, self.new):
+            (path / "icon.png").touch()
+        (self.old / "guide.md").write_text(badge + self.original)
+        report = self.inspect(badge + self.swapped)
+        self.assertEqual((report["previous_problems"], report["current_problems"]), (0, 0))
+        warning, = report["possible_retargets"]
+        self.assertEqual(warning["evidence"]["match"], "marker_conflict")
+        self.assertEqual(warning["suggested_anchor"], "client")
+
     def heading_links(self):
         for path in (self.old, self.new):
             (path / "index.md").write_text("[Server](guide.md#setup) [Client](guide.md#setup-1)")

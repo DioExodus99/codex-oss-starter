@@ -775,6 +775,18 @@ The checker reads each paragraph as a unit. Labels, code spans and link titles c
 [![Preview](thumb.png)](guide.md)
 ~~~
 
+HTML inside a resolved image description contributes no destination. To see this, save the following as `guide.md` beside a file named `thumb.png` and run `python check_links.py path/to/folder --anchors`.
+
+~~~md
+![Preview <a id="setup"></a>][thumbnail]
+
+[Start here](#setup)
+
+[thumbnail]: thumb.png
+~~~
+
+The checker reports `missing anchor` on line 3. Add a real `## Setup` heading above the image and the warning clears. If an image reference has no definition, its markup can remain visible, so the checker still counts anchors there.
+
 It handles balanced parentheses, common fences and a destination starting on the next line. It recognizes full, collapsed and shortcut references. Labels and definitions can span multiple lines. Underlined headings can precede a definition without a blank line. An empty list marker inside a paragraph does not automatically start a new list. For example, both links below resolve to the same file.
 
 ~~~md
