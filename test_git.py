@@ -120,7 +120,7 @@ class GitReviewTests(unittest.TestCase):
         for path in ("a", "a b/s", "a b/sub/café.png", "a b/sub/Café.png/x", "unknown"):
             self.assertFalse(lookup(path))
         dest = self.root.parent / "temporary"
-        snapshot(self.root, entries, dest)
+        snapshot(self.root, entries, {}, dest)
         self.assertFalse((dest / "a b").exists())
         self.assertTrue((dest / "guide.md").is_file())
         report = review_commits(self.root, self.first, head)
@@ -205,7 +205,7 @@ class GitReviewTests(unittest.TestCase):
     def test_assets_and_multiple_batches(self):
         (self.root / "my asset.png").write_bytes(b"\xff\0")
         for i in range(35):
-            self.write(f"café {i}.md", "[asset](my%20asset.png)")
+            self.write(f"café {i}.md", f"# Page {i}\n[asset](my%20asset.png)")
         second = self.save()
         self.assertEqual(self.cli(self.first).returncode, 0)
         (self.root / "my asset.png").unlink()
@@ -213,6 +213,57 @@ class GitReviewTests(unittest.TestCase):
         report = review_commits(self.root, second)
         self.assertEqual(len(report["introduced"]), 35)
         self.assertEqual(report["previous_problems"], 1)
+
+    def test_read_each_markdown_object_once_but_check_each_path(self):
+        from unittest.mock import patch
+        import review_git
+
+        for folder in ("left", "right"):
+            (self.root / folder).mkdir()
+            self.write(folder + "/copy.md", "[icon](icon.png)")
+            self.write(folder + "/icon.png", "asset")
+        base = self.save()
+        self.run_git("rm", "-q", "right/icon.png")
+        self.run_git("mv", "left/copy.md", "left/moved.md")
+        self.write("right/new.MD", "[icon](icon.png)")
+        self.write("guide.md", "# Setup\nClient\n# Setup\nServer")
+        self.run_git("add", "-A")
+        self.write("right/new.MD", "[dirty](unstaged.md)")
+
+        expected = [self.run_git("rev-parse", spec).strip() for spec in
+                    ("HEAD:index.md", "HEAD:guide.md", "HEAD:left/copy.md", ":guide.md")]
+        for staged in (True, False):
+            if not staged:
+                self.run_git("commit", "-qm", "Review the index")
+            with patch("review_git.git", wraps=review_git.git) as calls:
+                report = review_commits(self.root, base, staged=staged, find_renames=True)
+            requested = [oid for call in calls.call_args_list if call.args[1] == "cat-file"
+                         for oid in call.kwargs["data"].splitlines()]
+            self.assertCountEqual(requested, expected)
+            self.assertEqual(report["after_files"], 5)
+            self.assertEqual([(f["source"], f["target"]) for f in report["introduced"]],
+                             [("right/copy.md", "icon.png"), ("right/new.MD", "icon.png")])
+            self.assertEqual(report["possible_retargets"][0]["suggested_anchor"], "setup-1")
+
+    def test_snapshot_copy_fallback_preserves_raw_bytes_and_rejects_collisions(self):
+        from unittest.mock import patch
+        from review_git import snapshot
+
+        oid = self.run_git("rev-parse", "HEAD:guide.md").strip()
+        sources = {}
+        folder = self.root.parent / "snapshots"
+        folder.mkdir()
+        before, after = folder / "old", folder / "new"
+        snapshot(self.root, {b"guide.md": oid}, sources, before)
+        with (patch.object(Path, "hardlink_to", side_effect=[OSError(), NotImplementedError()]),
+              patch("review_git.git", side_effect=AssertionError("unexpected second read"))):
+            snapshot(self.root, {b"moved.md": oid, b"other.MD": oid}, sources, after)
+            for name in ("moved.md", "other.MD"):
+                self.assertEqual((after / name).read_bytes(), (before / "guide.md").read_bytes())
+        with patch("review_git.markdown_path", return_value=Path("same.md")):
+            with self.assertRaises(FileExistsError):
+                snapshot(self.root, {b"A.md": oid, b"a.md": oid}, sources, folder / "collision")
+        self.assertEqual((folder / "collision/same.md").read_bytes(), (before / "guide.md").read_bytes())
 
     def test_diverged_branches(self):
         self.write("lost.md", "fixed on base only")

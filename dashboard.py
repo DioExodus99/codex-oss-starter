@@ -380,8 +380,21 @@ def suggested_id(fragment, counts):
     """Conservative spelling hint. A matching ID does not prove the reader's intent."""
     if not 3 <= len(fragment) <= 128:
         return None
-    candidates = (key for key in counts if 0 < len(key) <= 128)
-    best = get_close_matches(fragment, candidates, n=2, cutoff=0.60)
+    numbers = re.findall(r"\d+", fragment)
+
+    def candidates():
+        for key in counts:
+            if not 0 < len(key) <= 128:
+                continue
+            if numbers:
+                # A different version should not cause a tie. Keep IDs with
+                # extra or missing numbers as possible duplicate-heading ties.
+                other = re.findall(r"\d+", key)
+                if len(other) == len(numbers) and other != numbers:
+                    continue
+            yield key
+
+    best = get_close_matches(fragment, candidates(), n=2, cutoff=0.60)
     if not best or counts[best[0]] != 1:
         return None
     scores = [SequenceMatcher(None, key, fragment).ratio() for key in best]

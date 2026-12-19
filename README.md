@@ -87,6 +87,8 @@ For your own scan, add `--preview` to include suggested destinations. You can om
 
 The preview keeps numbers intact. If `#api-v2` is missing and the page has only `#api-v1`, the warning stays visible without suggesting a different version. The same applies to numbered duplicate headings such as `#setup-2` and `#setup-1`. A shared word alone is insufficient for a suggestion. For example, `#disable-cache` will not suggest `#enable-cache`, while `#api-v2-instal` can still suggest `#api-v2-install`.
 
+For example, put `## API v1 install` and `## API v2 install` on separate lines in `api.md`. Add `[Install](#api-v2-instal)` and run the preview. It suggests `#api-v2-install` even with v1 on the same page. Add `## API v2 installs` and the two close v2 matches leave the choice to you.
+
 Check the suggested section before copying the destination. Spelling cannot establish the writer's intent. If the section moved to another page, use the two-version reviewer instead. Regenerate your report from a current checkout or newly built archive to see previews.
 
 ### Which pages depend on a guide?
@@ -256,6 +258,8 @@ python review_git.py HEAD~1 HEAD --format json
 The JSON includes both resolved commit IDs, new problems, possible section moves and the number of findings that disappeared. By default, exit 0 means no new warnings, 1 means review the changes, and 2 means the comparison could not run. Start with an advisory check. A move can be intentional, and a missing warning may mean someone deleted the link.
 
 The reviewer writes only the scanned Markdown documents to temporary directories. It checks other files against Git's in-memory list of paths. For example, a link to `assets/my%20plot.png` requires the tracked file `assets/my plot.png` with that exact spelling. A link to `assets/` needs at least one tracked regular file below it. No image bytes or empty asset placeholders are needed. The reviewer skips symlinks and submodules and does not download missing history. Both revisions need at least one scanned Markdown file. Large trees still need memory for the two inventories. Use [the folder comparison](#review-a-documentation-change) for uncommitted edits.
+
+Git reviews read each distinct Markdown file's contents from Git once per comparison. For example, `docs/help.md` and `archive/help.md` can contain the same `[icon](icon.png)` link. If you delete only `archive/icon.png`, `python review_git.py --staged` still flags only the copy under `archive/` once the deletion is staged. The reviewer checks each path separately and reuses content only in temporary files. On filesystems without hard links it copies the bytes instead.
 
 Git reviews skip Markdown inside `node_modules`, `.venv`, `__pycache__` and `.git` before decoding filenames. For example, an unsupported name under `tools/.venv/` cannot block a review of `docs/guide.md`. Links to tracked files and directories there still get path checks. A folder named `node_modules-extra` is scanned normally.
 

@@ -114,22 +114,36 @@ def inventory(entries):
     return tracked
 
 
-def snapshot(repo, entries, root):
+def snapshot(repo, entries, sources, root):
+    """Share raw Markdown only within this review. Each path still gets scanned."""
     root.mkdir()
-    blobs = []
+    targets = {}
     for name, oid in entries.items():
         rel = markdown_path(name)
         if rel is None:
             continue
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        # Exclusive creation also catches case collisions on insensitive filesystems.
-        target.touch(exist_ok=False)
-        blobs.append((oid, target))
+        targets.setdefault(oid, []).append(target)
 
-    # Only read Markdown bytes. No checkouts, filters, hooks or project code.
-    for (_, target), content in zip(blobs, read_blobs(repo, [oid for oid, _ in blobs]), strict=True):
-        target.write_bytes(content)
+    # Keep paths, not all blob bytes. Sources are created exclusively in the
+    # private temporary trees, never taken from a repository's working files.
+    missing = [oid for oid in targets if oid not in sources]
+    for oid, content in zip(missing, read_blobs(repo, missing), strict=True):
+        target = targets[oid].pop()
+        with target.open("xb") as output:
+            output.write(content)
+        sources[oid] = target
+
+    for oid, paths in targets.items():
+        for target in paths:
+            try:
+                target.hardlink_to(sources[oid])
+            except (OSError, NotImplementedError):
+                # Hard links can be unsupported or reach a filesystem limit.
+                # Exclusive creation still rejects case collisions.
+                with target.open("xb") as output, sources[oid].open("rb") as source:
+                    shutil.copyfileobj(source, output)
 
 
 def read_blobs(repo, oids):
@@ -245,8 +259,10 @@ def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
             revised = staged_entries(repo, tree, original)
         else:
             revised = tree_entries(repo, last)
-        snapshot(repo, original, before)
-        snapshot(repo, revised, after)
+        sources = {}
+        snapshot(repo, original, sources, before)
+        snapshot(repo, revised, sources, after)
+        del sources
         report = review(before, after, explain=explain, follow_edits=follow_edits,
                         bookmarks=bookmarks, check_markers=check_markers, tracked_before=inventory(original),
                         tracked_after=inventory(revised), allow_empty_base=first is None)

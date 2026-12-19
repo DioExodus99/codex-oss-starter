@@ -145,6 +145,24 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("No clear replacement", html)
         self.assertNotIn("Suggested destination", html)
 
+    def test_preview_ranks_same_version_before_close_ties(self):
+        (self.root / "index.md").write_text("[help](api.md#api-v%32-instal)")
+        (self.root / "api.md").write_text("## API v1 install\n## API v2 install\n## API v3 install")
+        self.run_report(1, ".", "--preview", archive=True)
+        page = self.out.read_text(encoding="utf-8")
+        self.assertIn('data-reason="missing anchor"', page)
+        self.assertIn("api.md#api-v%32-instal</code>", page)
+        self.assertIn("api.md#api-v2-install</code>", page)
+        self.assertIn("API v2 install · line 2", page)
+        self.assertNotIn("api.md#api-v1-install", page)
+
+    def test_other_versions_do_not_weaken_ambiguity_checks(self):
+        for competing in ({"api-v2-install": 2}, {"api-v2-installs": 1},
+                          {"api-v2-install-1": 1}):
+            counts = {"api-v1-install": 1, "api-v2-install": 1, **competing}
+            with self.subTest(counts=counts):
+                self.assertIsNone(suggested_id("api-v2-instal", counts))
+
     def test_repeated_fragment_uses_one_match_and_no_new_file_reads(self):
         page = self.root / "guide.md"
         page.write_text("## Café guide\n\n[one](#caf-guide)\n[two](#caf-guide)", encoding="utf-8")
