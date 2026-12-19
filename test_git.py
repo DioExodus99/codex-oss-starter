@@ -245,6 +245,31 @@ class GitReviewTests(unittest.TestCase):
                              [("right/copy.md", "icon.png"), ("right/new.MD", "icon.png")])
             self.assertEqual(report["possible_retargets"][0]["suggested_anchor"], "setup-1")
 
+    def test_repeated_paths_keep_per_link_checks_in_each_snapshot(self):
+        from unittest.mock import patch
+        import review_git
+
+        for folder in ("left", "right"):
+            (self.root / folder).mkdir()
+            self.write(folder + "/ref.md", "# Run\n# Stop")
+            self.write(folder + "/list.md", "[first](ref.md#run)\n[second](ref.md?view=1#stop)\n"
+                       "[again](ref%2Emd#stop)\n[folder](ref.md/)\n")
+        base = self.save()
+        self.write("right/ref.md", "# Run")
+        self.run_git("add", "right/ref.md")
+        self.write("right/ref.md", "# Run\n# Stop")
+        with patch("review_git.local_path", wraps=review_git.local_path) as resolve:
+            report = review_commits(self.root, base, staged=True)
+        # One component walk for the decoded filename per directory per snapshot.
+        paths = [args for args, _ in resolve.call_args_list if args[2] == "ref.md"]
+        self.assertEqual(len(paths), 4)
+        self.assertEqual(len(set(paths)), 4)
+        self.assertEqual([(i["source"], i["line"], i["target"]) for i in report["introduced"]], [
+            ("right/list.md", 2, "ref.md?view=1#stop"), ("right/list.md", 3, "ref%2Emd#stop")])
+        self.assertEqual(report["current_problems"], 5)  # Two bad slashes and lost.md also remain.
+        self.run_git("add", "right/ref.md")
+        self.assertEqual(review_commits(self.root, base, staged=True)["introduced"], [])
+
     def test_snapshot_copy_fallback_preserves_raw_bytes_and_rejects_collisions(self):
         from unittest.mock import patch
         from review_git import snapshot

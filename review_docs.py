@@ -48,7 +48,8 @@ def read_bookmarks(path):
     return rows
 
 
-def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=False, previous_links=()):
+def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=False,
+            previous_links=(), resolve_path=None):
     """Index only links to sections in readable documents inside the scanned tree."""
     links = defaultdict(list)
 
@@ -59,7 +60,7 @@ def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=Fal
         links[key].append((number, target))
 
     count, findings = scan(root, anchors=True, on_valid_anchor=visit, tracked=tracked,
-                           previous_links=previous_links)
+                           previous_links=previous_links, resolve_path=resolve_path)
     if not count and not allow_empty:
         side = "base" if baseline else "proposed"
         raise ReviewInputError(f"No Markdown files in the {side} version. Check the selected "
@@ -73,7 +74,7 @@ def collect(root, bookmarks=(), *, baseline=False, tracked=None, allow_empty=Fal
 
         for number, target, name in bookmarks:
             error = problem(root, source, target, cache, tracked=tracked,
-                            on_valid_anchor=verified_bookmark)
+                            on_valid_anchor=verified_bookmark, resolve_path=resolve_path)
             dest = root / name
             if not error and dest not in cache:
                 error = "expected Markdown file"
@@ -301,12 +302,14 @@ def check_marker_moves(moves, old_rows, new_rows, old_anchors, landings):
 
 
 def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
-           tracked_before=None, tracked_after=None, check_markers=False, allow_empty_base=False):
+           tracked_before=None, tracked_after=None, check_markers=False, allow_empty_base=False,
+           resolve_path=None):
     before, after = before.resolve(), after.resolve()
     saved = read_bookmarks(bookmarks)
     old_count, previous, old_links = collect(before, saved, baseline=True, tracked=tracked_before,
-                                             allow_empty=allow_empty_base)
-    new_count, current, links = collect(after, saved, tracked=tracked_after, previous_links=old_links)
+                                             allow_empty=allow_empty_base, resolve_path=resolve_path)
+    new_count, current, links = collect(after, saved, tracked=tracked_after, previous_links=old_links,
+                                        resolve_path=resolve_path)
     introduced, cleared = compare_findings(previous, current)
     explain = explain or follow_edits or check_markers
     moves = {}

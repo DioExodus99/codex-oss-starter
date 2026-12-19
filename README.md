@@ -264,6 +264,8 @@ The reviewer writes only the scanned Markdown documents to temporary directories
 
 Git reviews read each distinct Markdown file's contents from Git once per comparison. For example, `docs/help.md` and `archive/help.md` can contain the same `[icon](icon.png)` link. If you delete only `archive/icon.png`, `python review_git.py --staged` still flags only the copy under `archive/` once the deletion is staged. The reviewer checks each path separately and reuses content only in temporary files. On filesystems without hard links it copies the bytes instead.
 
+In a long API index, links to `guide.md#run` and `guide.md#stop` share the path lookup within one Git snapshot. Each fragment and line still gets checked separately. Try `python review_git.py --staged --format json` after staging a heading deletion to see every affected occurrence. The bounded cache lasts for one comparison. Ordinary folder scans still check each path against the live filesystem.
+
 Git reviews skip Markdown inside `node_modules`, `.venv`, `__pycache__` and `.git` before decoding filenames. For example, an unsupported name under `tools/.venv/` cannot block a review of `docs/guide.md`. Links to tracked files and directories there still get path checks. A folder named `node_modules-extra` is scanned normally.
 
 ### Check what you are about to commit

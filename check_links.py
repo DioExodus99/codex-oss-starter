@@ -733,7 +733,7 @@ def enters_watched_folder(root, source, dest, folders):
 
 
 def problem(root, source, target, sections_cache=None, *, tracked=None, on_destination=None,
-            on_valid_anchor=None, expect_file=None):
+            on_valid_anchor=None, expect_file=None, resolve_path=None):
     try:
         url = urlsplit(target)
         if url.scheme or url.netloc:
@@ -745,7 +745,7 @@ def problem(root, source, target, sections_cache=None, *, tracked=None, on_desti
         base = root if path.startswith("/") else source.parent
         dest = source
         if path:
-            dest, reason = local_path(root, base, path.lstrip("/"))
+            dest, reason = (resolve_path or local_path)(root, base, path.lstrip("/"))
             if reason:
                 return reason
         fragment = ""
@@ -827,7 +827,8 @@ class Finding(NamedTuple):
 
 
 def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
-         on_document=None, on_missing_anchor=None, on_valid_anchor=None, previous_links=()):
+         on_document=None, on_missing_anchor=None, on_valid_anchor=None, previous_links=(),
+         resolve_path=None):
     """Return a deterministic file count and structured findings.
 
     With anchors enabled, on_valid_anchor receives only verified, unique local
@@ -836,6 +837,8 @@ def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
     A name ending in "/" asks tracked to confirm a directory specifically.
     During comparison, previous_links identifies verified (source, path,
     fragment) keys that still need a file even if a folder took its place.
+    Git snapshots can supply a per-review resolver. Ordinary scans always
+    walk the live path components again, including symlink checks.
     """
     root = root.resolve()
     count = 0
@@ -876,6 +879,7 @@ def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
                 with source.open(encoding="utf-8-sig") as lines:
                     for number, target in targets(lines):
                         error = problem(root, source, target, cache, tracked=tracked,
+                                        resolve_path=resolve_path,
                                         on_destination=record if on_reference or on_missing_anchor else None,
                                         on_valid_anchor=verified if on_valid_anchor else None,
                                         expect_file=expect_file if previous_links else None)

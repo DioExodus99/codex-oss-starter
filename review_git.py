@@ -1,6 +1,7 @@
 """Review local commits or staged documentation without changing the index."""
 import argparse
 from bisect import bisect_left
+from functools import lru_cache
 import os
 from pathlib import Path, PureWindowsPath
 import shutil
@@ -112,6 +113,16 @@ def inventory(entries):
         return position < len(ordered) and ordered[position].startswith(prefix)
 
     return tracked
+
+
+def snapshot_resolver():
+    """Reuse component checks only inside this review's immutable private trees."""
+    @lru_cache(maxsize=512)
+    def resolve(root, directory, path):
+        return local_path(root, Path(directory), path)
+
+    # Path equality can fold case. Keep the exact source directory spelling.
+    return lambda root, base, path: resolve(root, str(base), path)
 
 
 def snapshot(repo, entries, sources, root):
@@ -266,7 +277,8 @@ def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
         del sources
         report = review(before, after, explain=explain, follow_edits=follow_edits,
                         bookmarks=bookmarks, check_markers=check_markers, tracked_before=inventory(original),
-                        tracked_after=inventory(revised), allow_empty_base=first is None)
+                        tracked_after=inventory(revised), allow_empty_base=first is None,
+                        resolve_path=snapshot_resolver())
         if find_renames:
             suggest_renames(report, after, original, revised)
         if first is None:
