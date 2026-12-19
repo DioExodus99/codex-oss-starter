@@ -35,6 +35,19 @@ class StagedTests(unittest.TestCase):
         self.run_git("add", "index.md")
         self.assertEqual(self.cli("--staged").returncode, 0)
 
+    def test_staged_api_menu_checks_titles_and_ignores_unstaged_fixes(self):
+        row = '[C++](<guide.md#setup{}> "Server") | [C#](<guide.md#setup{}> "Client")'
+        self.write("index.md", row.format("", "-1"))
+        base = self.save()
+        self.stage("guide.md", "# Setup\nClient\n# Setup\nServer")
+        self.stage("index.md", row.format("-1", "-1"))
+        self.write("index.md", row.format("-1", ""))
+        result = review_commits(self.root, base, staged=True)
+        warning, = result["possible_retargets"]
+        self.assertEqual((warning["link_position"], warning["suggested_anchor"]), (2, "setup"))
+        self.run_git("add", "index.md")
+        self.assertEqual(review_commits(self.root, base, staged=True)["possible_retargets"], [])
+
     def test_staged_move_and_unstaged_repair(self):
         self.stage("guide.md", "# Setup\nClient\n# Setup\nServer")
         self.write("index.md", "[Server](guide.md#setup-1)")

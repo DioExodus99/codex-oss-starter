@@ -759,6 +759,29 @@ If both menus use the same subheading, keep their parent titles too. For example
 
 The reviewer distinguishes Server → Actions from Client → Actions. If the nearest title repeats, the full chain of titles must match in both versions. Each title in that chain must be unique among its siblings after normalization. Two Actions headings under Server can still trigger warnings.
 
+### Check a menu with API names and tooltips
+
+API menus can include labels like `C++` and `build()`, paths with spaces in angle brackets and quoted link titles. Keep the titles and delimiters unchanged. This example uses the bundled guides in a temporary folder. Run it from the checkout in a POSIX shell. The result `2 setup` means the second link still needs `#setup`.
+
+~~~sh
+python - <<'PY'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from review_docs import review
+
+with TemporaryDirectory() as temp:
+    before, after = Path(temp, "before"), Path(temp, "after")
+    for folder, first in ((before, "setup"), (after, "setup-1")):
+        folder.mkdir()
+        guide = Path("examples", folder.name, "guide.md")
+        (folder / "API guide.md").write_bytes(guide.read_bytes())
+        menu = f'[C++](<API guide.md#{first}> "Server") | [C#](<API guide.md#setup-1> "Client")'
+        (folder / "index.md").write_text(menu, encoding="utf-8")
+    for item in review(before, after)["possible_retargets"]:
+        print(item["link_position"], item["suggested_anchor"])  # 2 setup
+PY
+~~~
+
 ### Compare your edits with a Git commit
 
 From this project’s root, create a temporary checkout of the last commit beside the working folder. Choose a sibling path that does not already exist. This lets you keep staged and unstaged changes in place.

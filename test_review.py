@@ -394,6 +394,35 @@ class ReviewTests(unittest.TestCase):
                    "[A](guide.md#go-1) [B](guide.md#go)")
         self.assertEqual(self.result()["possible_retargets"], [])
 
+    def test_titled_api_menu_keeps_the_position_of_a_stale_link(self):
+        for folder, text in ((self.before, "# Go\nOne\n# Go\nTwo"),
+                             (self.after, "# Go\nTwo\n# Go\nOne")):
+            (folder / "API guide.md").write_text(text)
+        row = """[C++ (SDK)](<API guide.md#{}> 'One') | [C#](<API guide.md#{}> "Two (SDK)")"""
+        old = row.format("go", "go-1")
+        self.pages(old, row.format("go-1", "go"))
+        self.assertEqual(self.result()["possible_retargets"], [])
+        self.pages(old, row.format("go-1", "go-1"))
+        warning, = self.result()["possible_retargets"]
+        self.assertEqual((warning["link_position"], warning["target"], warning["suggested_anchor"]),
+                         (2, "API guide.md#go-1", "go"))
+
+    def test_api_menus_require_unchanged_titles_and_distinct_labels(self):
+        self.docs()
+        row = "[build()](guide.md#{} 'Build') | [test()](guide.md#{} 'Test')"
+        old, fixed = row.format("go", "go-1"), row.format("go-1", "go")
+        self.pages(old, fixed)
+        self.assertEqual(self.result()["possible_retargets"], [])
+        for first, second in ((old, fixed.replace("Build", "New")),
+                              (old.replace("test()", "Build()"), fixed.replace("test()", "Build()")),
+                              ("<b>" + old + "</b>", "<b>" + fixed + "</b>"),
+                              ("!" + old, "!" + fixed)):
+            with self.subTest(first=first, second=second):
+                self.pages(first, second)
+                warnings = self.result()["possible_retargets"]
+                self.assertEqual(len(warnings), 2)
+                self.assertTrue(all("link_position" not in w for w in warnings))
+
     def test_navigation_row_past_an_unchanged_link_to_another_guide(self):
         self.docs()
         for folder in (self.before, self.after):
