@@ -104,6 +104,9 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(archive.stdout.count("New problems: 1. Possible moves: 1."), 2)
         self.assertIn("New problems: 0. Possible moves: 1.", archive.stdout)
         self.assertIn("New problems: 0. Possible moves: 0. Stage the guide", archive.stdout)
+        options = "--repo ../my-project --staged --find-renames --check-markers"
+        self.assertIn("python review_git.py " + options, archive.stdout)
+        self.assertIn("python docs.pyz git " + options, archive.stdout)
         self.assertEqual(index.read_bytes(), b"untouched")
         self.assertEqual(set(self.work.iterdir()), {self.archive, index})
 

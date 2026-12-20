@@ -84,7 +84,7 @@ background:#e8eef3;color:#173956;border-radius:10px}#page-matches button{margin-
 #page-help{display:block;margin-top:8px;color:#c3ebe3}
 #impact{margin:12px 0 0;font-size:15px}.quickstart{padding:16px 22px;background:#e4f8f3;border-radius:12px}
 .quickstart h2{margin-top:0}.quickstart h3{font-size:16px;margin:18px 0 4px}.quickstart ol{margin-bottom:0}
-.quickstart code{margin-left:0;padding:8px;background:white;border-radius:6px}
+.quickstart code{display:block;margin:4px 0 10px;padding:8px;background:white;border-radius:6px;overflow-wrap:anywhere}
 .links{height:clamp(240px,38vh,420px);overflow:auto;scrollbar-gutter:stable;padding:5px;
 border-radius:12px;background:#e8eef3;overflow-anchor:none}
 .flow .pager{display:flex;align-items:center;justify-content:space-between;margin:6px 0;font-size:13px}
@@ -508,13 +508,18 @@ def render(count, findings, demo=False, network=None, previews=None):
             body = '<p><a href="#map">Jump to page connections ↓</a></p>' + body
         body += MAP.replace("DATA", data)
     if demo:
+        scan_args = "dashboard ../my-project --preview --map --output repairs.html"
         body = ("<section class=\"quickstart\"><h2>Try this offline demo</h2><ol>"
                 "<li>Search for <b>README</b>.</li>"
                 "<li>Expand the result to compare its current and suggested destinations.</li>"
                 "<li>Clear the search, then use Page connections to follow links between sample pages.</li>"
                 "</ol><h3>Next: scan your project</h3>"
-                "<code>python . dashboard ../my-project --preview --map --output repairs.html</code>"
-                "<p>The scan stays offline and does not edit the project.</p></section>" + body)
+                "<p>Choose one command. Replace <b>../my-project</b> with your project path "
+                "and use a new output filename. The scan stays offline and leaves your project unchanged.</p>"
+                f"From the source folder<code>python . {scan_args}</code>"
+                f"Beside the portable file<code>python docs.pyz {scan_args}</code>"
+                "<a href=\"https://github.com/DioExodus99/codex-oss-starter/blob/main/TRY.md\" "
+                "rel=\"noreferrer\">Get the reviewer on GitHub</a></section>" + body)
     stats = [("Markdown files", count), ("Findings", len(findings)),
              ("Affected sources", len({item.source for item in findings}))]
     return report_page("Synthetic demo" if demo else "Local scan", stats, body)

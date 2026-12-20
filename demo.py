@@ -160,7 +160,10 @@ def show_staged():
     print("Temporary repository. Each row checks the staged files.")
     for step, (problems, moves) in zip(steps, scores, strict=True):
         print(f"New problems: {problems}. Possible moves: {moves}. {step}")
-    print("From the tool folder: python review_git.py --repo ../my-project --staged --find-renames --check-markers")
+    options = "--repo ../my-project --staged --find-renames --check-markers"
+    print("Choose one command and replace ../my-project with your Git checkout.")
+    print("From the source folder: python review_git.py", options)
+    print("Beside the portable file: python docs.pyz git", options)
 
 
 def main():

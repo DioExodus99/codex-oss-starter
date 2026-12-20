@@ -234,6 +234,8 @@ Copy just `docs.pyz` wherever you need it and run it with Python 3.10 or later. 
 | Portable command | Equivalent script |
 | --- | --- |
 | `python docs.pyz check` | `check_links.py` |
+| `python docs.pyz dashboard` | `dashboard.py` |
+| `python docs.pyz diagnose` | `diagnose.py` |
 | `python docs.pyz compare` | `compare_sections.py` |
 | `python docs.pyz review` | `review_docs.py` |
 | `python docs.pyz git` | `review_git.py` |
@@ -243,6 +245,17 @@ Copy just `docs.pyz` wherever you need it and run it with Python 3.10 or later. 
 Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --staged` and `python docs.pyz demo --history`. The [earlier download](TRY.md) predates the staged and history demos, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the nine named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
 
 You can choose a new filename, for example `python build_tool.py "Review docs 東京.pyz"`. If your terminal cannot print a character, the builder escapes it on the checksum line. The actual filename stays as typed. Open it with `python "Review docs 東京.pyz" demo --staged`.
+
+### Share a demo without sharing your files
+
+Build the archive from this checkout, then copy just `docs.pyz` to a new folder. Run these commands there. The second example needs Git.
+
+~~~sh
+python docs.pyz dashboard --demo --output sample.html
+python docs.pyz demo --staged
+~~~
+
+You can send a teammate `sample.html` to explore five synthetic findings and the page map. It contains no scan of your project. Both demos show a command starting with `python docs.pyz` for trying your own project. If you renamed the archive, substitute its filename. Reports generated from real files can contain private paths and destinations.
 
 ## Try it on a pull request
 

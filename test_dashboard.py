@@ -42,10 +42,29 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("ambiguous anchor", page)
         self.assertIn("Try this offline demo", page)
         self.assertIn("Next: scan your project", page)
-        self.assertIn("dashboard ../my-project --preview --map --output repairs.html", page)
+        args = "dashboard ../my-project --preview --map --output repairs.html"
+        for command in ("python .", "python docs.pyz"):
+            self.assertIn(f"<code>{command} {args}</code>", page)
+        self.assertIn("Get the reviewer on GitHub", page)
         self.assertIn('id="repairable"', page)
         self.assertIn("Showing first 20 matches", page)
         self.assertNotIn(str(self.root), page)
+
+    def test_portable_demo_command_runs_without_the_source_folder(self):
+        self.run_report(0, "--demo", archive=True)
+        demo = self.out.read_text(encoding="utf-8")
+        args = demo.split("<code>python docs.pyz ", 1)[1].split("</code>", 1)[0].split()
+        args[args.index("../my-project")] = "my project"
+        project = self.root / "my project"
+        project.mkdir()
+        (project / "guide.md").write_text("[Read](missing.md)")
+        result = subprocess.run([sys.executable, "-I", "docs.pyz", *args], cwd=self.root,
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        scan = (self.root / "repairs.html").read_text(encoding="utf-8")
+        self.assertIn("missing.md", scan)
+        self.assertNotIn("github.com/DioExodus99", scan)
+        self.assertNotIn("Try this offline demo", scan)
 
     def test_file_with_trailing_slash_gets_a_path_hint(self):
         (self.root / "index.md").write_text("[read](index.md/#start)\n\n# Start")
