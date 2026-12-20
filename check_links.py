@@ -273,6 +273,7 @@ QUOTE = re.compile(r"^ {0,3}>[ \t]?")
 BULLET = re.compile(r"^ {0,3}(?:[*+-]|(?P<number>[0-9]{1,9})[.)])(?:[ \t]+|$)")
 TASK_MARKER = re.compile(r"\[[ xX\t]\](?=[ \t]|$)")
 HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
+SETEXT = re.compile(r" {0,3}(=+|-+)[ \t]*")
 RULE = re.compile(r"^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$")
 RAW = re.compile(r"^ {0,3}<(script|pre|style|textarea)(?:[ \t>]|$)", re.I)
 BLOCK = re.compile(
@@ -394,7 +395,7 @@ def read_note(first, source, number):
     return lines
 
 
-def content(lines, definitions, *, notes=None):
+def content(lines, definitions, *, notes=None, underlines=None):
     """Collect block-level definitions and yield numbered lines grouped by paragraph."""
     fence = html_end = None
     raw_group = 0
@@ -404,6 +405,7 @@ def content(lines, definitions, *, notes=None):
     depth = inner_depth = group = list_indent = 0
     parents = [0]
     paragraph = False
+    paragraph_prefix = (0, 0, 0)
     lazy_quote = empty_item = False
     number = 0
     while number < len(source):
@@ -424,6 +426,16 @@ def content(lines, definitions, *, notes=None):
                         html_end = None
                 continue
             fence = html_end = None
+
+        # An underline must stay inside the original paragraph's quotes and
+        # list indentation, even when intervening prose omitted the prefix.
+        if paragraph and line.rstrip(" \t").endswith(("=", "-")):
+            body = block_body(line, *paragraph_prefix)
+            if body is not None and (underline := SETEXT.fullmatch(body)):
+                if underlines is not None:
+                    underlines[group] = 1 if underline[1][0] == "=" else 2
+                paragraph = False
+                continue
 
         # Immediately following a quoted definition, an indented quote
         # marker can continue the paragraph instead of opening a code block.
@@ -471,7 +483,7 @@ def content(lines, definitions, *, notes=None):
                 del parents[parent + 1:]
                 list_indent = parents[-1]
                 line = rest
-        if RULE.fullmatch(line) or (paragraph and not lazy_quote and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line)):
+        if RULE.fullmatch(line):
             paragraph = False
             continue
         task = None
@@ -499,6 +511,9 @@ def content(lines, definitions, *, notes=None):
             if nested != inner_depth:
                 paragraph = paragraph and nested < inner_depth
                 inner_depth = nested
+            if nested and RULE.fullmatch(line):
+                paragraph = False
+                continue
         if not line.strip():
             paragraph = False
             continue
@@ -545,6 +560,7 @@ def content(lines, definitions, *, notes=None):
         heading = HEADING.match(line)
         if not paragraph or heading:
             group += 1
+            paragraph_prefix = depth, list_indent, inner_depth
         # Only a marker immediately after a list bullet is a checkbox. Leave
         # later [x] references, including ones on the same line, untouched.
         if task:
@@ -697,10 +713,12 @@ def sections(lines):
 
 def section_levels(lines):
     """Yield each Section with its parsed heading level, including inside containers."""
-    source = list(lines)
     definitions = {}
     headings = []
-    for group, rows in groupby(content(source, definitions, notes={}), key=lambda row: row[2]):
+    # Exhausting a group lets the block parser see its terminating underline.
+    underlines = {}
+    body = content(lines, definitions, notes={}, underlines=underlines)
+    for group, rows in groupby(body, key=lambda row: row[2]):
         if group < 0:
             continue
         paragraph = list(rows)
@@ -711,12 +729,9 @@ def section_levels(lines):
             title = re.sub(r"[ \t]+#+[ \t]*$", "", text[heading.end():]).strip()
         else:
             last = paragraph[-1][0]
-            if last == len(source):
+            level = underlines.pop(group, None)
+            if level is None:
                 continue
-            _, underline = containers(source[last].rstrip("\r\n"))
-            if not re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", underline):
-                continue
-            level = 1 if "=" in underline else 2
             title = " ".join(line.strip() for _, line, _ in paragraph)
         headings.append((number, title, number if heading else last + 1, level))
 

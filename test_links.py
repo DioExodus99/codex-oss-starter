@@ -272,6 +272,37 @@ class ParserTests(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertEqual(slug(title), expected)
 
+    def test_setext_underlines_are_relative_to_the_paragraph_container(self):
+        from check_links import section_levels
+        for first, prefix in (("10. ", "    "), ("10. ", "\t"), ("- - ", "    "),
+                              ("- > ", "  > "), ("> 1. > ", ">    > ")):
+            for marker, level in (("===", 1), ("-", 2), ("---", 2)):
+                with self.subTest(first=first, prefix=prefix, marker=marker):
+                    lines = [first + "Read", prefix + "this", prefix + marker, "", "# Read this"]
+                    self.assertEqual(list(section_levels(lines)), [
+                        ((1, "Read this", "read-this", 3), level),
+                        ((5, "Read this", "read-this-1", 5), 1),
+                    ])
+
+    def test_divider_outside_a_paragraph_does_not_take_its_anchor(self):
+        from check_links import sections
+        for text in ("> Setup\n---", "- Setup\n---", "Setup\n> ---", "- > Setup\n  ---",
+                     "> Setup\ncontinued\n===", "10. Setup\n   ---", "Title\n    ---"):
+            with self.subTest(text=text):
+                lines = (text + "\n\n# Setup").splitlines()
+                self.assertEqual(list(sections(lines)), [(len(lines), "Setup", "setup", len(lines))])
+
+    def test_divider_in_a_list_quote_cannot_become_heading_text(self):
+        from check_links import sections
+        for first, divider in (("- > Text", "***"), ("- > Text", "___"), ("- Text", "---")):
+            with self.subTest(first=first, divider=divider):
+                lines = [first, "  > " + divider, "  > Setup", "  > ==="]
+                self.assertEqual(list(sections(lines)), [(3, "Setup", "setup", 4)])
+
+    def test_quoted_list_underline_ends_prose_before_reference_definition(self):
+        doc = "- > Guide\n  > ===\n  > [manual]: guide.md\n\n[manual]"
+        self.assertEqual(self.extract(doc), [(5, "guide.md")])
+
     def test_section_levels_preserve_parsed_headings(self):
         from check_links import section_levels, sections
         lines = ("Guide\n=====\nAPI\n---\n~~~\n# Example\n~~~\n"

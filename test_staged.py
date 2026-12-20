@@ -21,6 +21,14 @@ class StagedTests(unittest.TestCase):
         self.write(name, text)
         self.run_git("add", "--", name)
 
+    def test_staged_heading_needs_the_list_indentation(self):
+        self.stage("guide.md", "10. Setup\n    ---\n    Server")
+        self.write("guide.md", "10. Setup\n---\nServer")
+        self.assertEqual(review_commits(self.root, self.first, staged=True)["introduced"], [])
+        self.run_git("add", "guide.md")
+        finding, = review_commits(self.root, self.first, staged=True)["introduced"]
+        self.assertEqual((finding["target"], finding["reason"]), ("guide.md#setup", "missing anchor"))
+
     def test_staged_navigation_row_keeps_only_the_stale_link(self):
         row = "[Server](guide.md#setup{}) | [Client](guide.md#setup{})"
         self.write("index.md", row.format("", "-1"))
