@@ -622,6 +622,12 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(self.extract(text),
                          [(2, "a.png"), (4, "guide.md"), (6, "index.md"), (8, "more.md")])
 
+    def test_alert_and_footnote_menu_links_keep_their_line_numbers(self):
+        row = "[One](guide.md#one) | [Two][b]"
+        page = f"> [!NOTE]\n> {row}\n\nSee [^nav].\n\n[^nav]: {row}\n\n[b]: guide.md#two"
+        self.assertEqual(self.extract(page), [(2, "guide.md#one"), (2, "guide.md#two"),
+                                              (6, "guide.md#one"), (6, "guide.md#two")])
+
     def test_footnote_examples_and_escaped_mentions_do_not_activate_notes(self):
         from check_links import anchor_ids
         text = (r"Read [^a]. `[^b]` \[^c]" + "\n\n~~~\n[^d]\n~~~\n\n"

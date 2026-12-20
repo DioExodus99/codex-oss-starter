@@ -8,8 +8,9 @@ import re
 import sys
 from urllib.parse import unquote, urlsplit
 
-from check_links import (IGNORE, Finding, destination, display_text, document_content, label_key,
-                         local_path, print_output, problem, scan, section_levels, title_slug)
+from check_links import (FOOTNOTE, IGNORE, Finding, containers, destination, display_text,
+                         document_content, label_key, local_path, print_output, problem, scan,
+                         section_levels, title_slug)
 from compare_sections import Move, add_edit_option, compare, index, marker_conflicts
 
 
@@ -155,8 +156,12 @@ ROW_LINK = re.compile(r"\[(?P<label>[\w .:/+#(),-]+)\]"
                       r"(?:(?P<inline>\([ \t]*)|\[(?P<ref>[\w .:/+#(),-]*)\])?")
 
 
-def inline_row(text, refs, line, lookup):
+def inline_row(raw, refs, line, lookup):
     """Recover reading order only when every link is a verified section."""
+    # A leading quote or note label belongs to the layout, not to a link.
+    note = FOOTNOTE.match(raw)
+    _, text = containers(note[2] if note else raw)
+    prefix = raw[:len(raw) - len(text)]
     if any(c in text for c in "\\!`"):
         return None
     # The scan groups links by anchor, so the input order may differ from the row.
@@ -203,7 +208,7 @@ def inline_row(text, refs, line, lookup):
     if Counter(target for _, _, target in ordered) != Counter(target for _, _, target in refs):
         return None
     parts.append(text[start:])
-    return tuple(documents), tuple(parts), ordered
+    return tuple(documents), (prefix, *parts), ordered
 
 
 def candidate_links(links, candidates):

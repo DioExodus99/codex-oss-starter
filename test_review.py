@@ -409,6 +409,30 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual((warning["line"], warning["link_position"], warning["target"],
                                   warning["suggested_anchor"]), (2, 2, "guide.md#go-1", "go"))
 
+    def test_quote_and_note_markers_are_not_menu_links(self):
+        self.docs()
+        row = "[One](guide.md#{}) | [Two][b]\n\n[b]: guide.md#{}"
+        for prefix in ("> ", "> > ", "> [!NOTE]\n> ", "See [^nav].\n\n[^nav]: "):
+            with self.subTest(prefix=prefix):
+                old = prefix + row.format("go", "go-1")
+                self.pages(old, prefix + row.format("go-1", "go"))
+                self.assertEqual(self.result()["possible_retargets"], [])
+                self.pages(old, prefix + row.format("go-1", "go-1"))
+                warning, = self.result()["possible_retargets"]
+                self.assertEqual((warning["line"], warning["link_position"], warning["suggested_anchor"]),
+                                 (1 + prefix.count("\n"), 2, "go"))
+
+    def test_changing_quote_depth_or_note_name_keeps_warnings(self):
+        self.docs()
+        row = "[One](guide.md#{}) | [Two](guide.md#{})"
+        for first, second in (("", "> "), ("> ", ">> "),
+                              ("See [^a].\n\n[^a]: ", "See [^b].\n\n[^b]: ")):
+            with self.subTest(first=first, second=second):
+                self.pages(first + row.format("go", "go-1"), second + row.format("go-1", "go"))
+                warnings = self.result()["possible_retargets"]
+                self.assertEqual(len(warnings), 2)
+                self.assertTrue(all("link_position" not in w for w in warnings))
+
     def test_reference_menus_require_stable_labels_and_verified_neighbors(self):
         self.docs()
         row = "[Server][srv] | [Client][cli]"

@@ -792,6 +792,14 @@ To try the same swap with references, replace the `menu =` line above with these
 
 The result is still `2 setup`. Change the first replacement line to `second = "setup" if folder == after else "setup-1"`. Both links now follow their original sections and the example prints nothing.
 
+For a menu inside a blockquote or a cited footnote, keep the quote prefix or footnote name unchanged. Only links count toward the position. Insert this line just before `write_text` in the original example to put the menu inside a GitHub alert.
+
+~~~python
+        menu = "> [!NOTE]\n> " + menu
+~~~
+
+The result is still `2 setup`. To try a footnote instead, replace that line with `menu = "See the instructions[^nav].\n\n[^nav]: " + menu`. Print `item["line"]` alongside the link position to see where to edit. The menu is on line 2 in the alert and line 3 in the footnote.
+
 ### Compare your edits with a Git commit
 
 From this project’s root, create a temporary checkout of the last commit beside the working folder. Choose a sibling path that does not already exist. This lets you keep staged and unstaged changes in place.
