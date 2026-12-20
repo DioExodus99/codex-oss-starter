@@ -716,7 +716,7 @@ Suppose two Setup sections swap places in `guide.md`. The original navigation ro
 
 Run `python review_docs.py before/ after/ --explain`. If the row is on line 1 of `index.md`, the warning says `index.md:1 (link 2)` and suggests `#setup`. Update only the client link. The HTML report also shows the link number. In JSON, `link_position` counts from 1 on that line.
 
-A menu can link to several guides. Keep the same labels, order, surrounding text and destination document at each position. Each link must use simple inline syntax, have a distinct label and point to a verified section. The reviewer checks each repair against the moves in its own document.
+A menu can link to several guides. Keep the same labels, order, surrounding text and destination document at each position. Each link needs a distinct label and a verified section. You can mix inline links with references such as `[Server][srv]`, `[Client][]` and `[Home]`. Keep the reference names unchanged and update the URLs in their definitions. The warning points to the link in the menu, even when the definition appears later.
 
 For example, add `# Home` to `manual.md` in both folders and put `[Home](manual.md#home)` before the two links in the original row. After the partial repair, the row looks like this.
 
@@ -781,6 +781,16 @@ with TemporaryDirectory() as temp:
         print(item["link_position"], item["suggested_anchor"])  # 2 setup
 PY
 ~~~
+
+To try the same swap with references, replace the `menu =` line above with these lines and run the example again.
+
+~~~python
+        second = "setup-1"
+        menu = (f"[Server][srv] | [Client][cli]\n\n[srv]: <API guide.md#{first}>\n"
+                f"[cli]: <API guide.md#{second}>")
+~~~
+
+The result is still `2 setup`. Change the first replacement line to `second = "setup" if folder == after else "setup-1"`. Both links now follow their original sections and the example prints nothing.
 
 ### Compare your edits with a Git commit
 

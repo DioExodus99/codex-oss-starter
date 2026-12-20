@@ -394,6 +394,36 @@ class ReviewTests(unittest.TestCase):
                    "[A](guide.md#go-1) [B](guide.md#go)")
         self.assertEqual(self.result()["possible_retargets"], [])
 
+    def test_reference_menus_follow_definitions_in_reading_order(self):
+        self.docs()
+        for row in ("[Server][ srv ] | [Client][cli]", "[Srv][] | [Cli][]", "[Srv] | [Cli]",
+                    "[Server][srv] | [Client][cli] | [Daemon][srv]"):
+            with self.subTest(row=row):
+                page = (row + "\n\n~~~\n[cli]: ignored.md\n~~~\n\n"
+                        "[CLI]: guide.md#{}\n[srv]: guide.md#{}\n[cli]: ignored.md\n")
+                old = page.format("go-1", "go")
+                self.pages(old, page.format("go", "go-1"))
+                self.assertEqual(self.result()["possible_retargets"], [])
+                self.pages(old, "Intro\n" + page.format("go-1", "go-1"))
+                warning, = self.result()["possible_retargets"]
+                self.assertEqual((warning["line"], warning["link_position"], warning["target"],
+                                  warning["suggested_anchor"]), (2, 2, "guide.md#go-1", "go"))
+
+    def test_reference_menus_require_stable_labels_and_verified_neighbors(self):
+        self.docs()
+        row = "[Server][srv] | [Client][cli]"
+        definitions = "\n\n[srv]: guide.md#{}\n[cli]: guide.md#{}\n[web]: https://example.org/"
+        for first, second in ((row, row.replace("[srv]", "[SRV]")),
+                              (row + " [web]", row + " [web]"),
+                              (row + " [missing]", row + " [missing]"),
+                              ("[Read][srv] [read][cli]", "[Read][srv] [read][cli]")):
+            with self.subTest(first=first, second=second):
+                self.pages(first + definitions.format("go", "go-1"),
+                           second + definitions.format("go-1", "go"))
+                warnings = self.result()["possible_retargets"]
+                self.assertEqual(len(warnings), 2)
+                self.assertTrue(all("link_position" not in w for w in warnings))
+
     def test_titled_api_menu_keeps_the_position_of_a_stale_link(self):
         for folder, text in ((self.before, "# Go\nOne\n# Go\nTwo"),
                              (self.after, "# Go\nTwo\n# Go\nOne")):

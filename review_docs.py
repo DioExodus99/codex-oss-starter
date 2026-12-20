@@ -8,8 +8,8 @@ import re
 import sys
 from urllib.parse import unquote, urlsplit
 
-from check_links import (IGNORE, Finding, destination, display_text, local_path, print_output,
-                         problem, scan, section_levels, title_slug)
+from check_links import (IGNORE, Finding, destination, display_text, document_content, label_key,
+                         local_path, print_output, problem, scan, section_levels, title_slug)
 from compare_sections import Move, add_edit_option, compare, index, marker_conflicts
 
 
@@ -151,43 +151,54 @@ def scoped_contexts(headings, groups, repeated, ambiguous):
     return contexts
 
 
-ROW_LINK = re.compile(r"\[([\w .:/+#(),-]+)\]\([ \t]*")
+ROW_LINK = re.compile(r"\[(?P<label>[\w .:/+#(),-]+)\]"
+                      r"(?:(?P<inline>\([ \t]*)|\[(?P<ref>[\w .:/+#(),-]*)\])?")
 
 
-def inline_row(text, refs, line):
+def inline_row(text, refs, line, lookup):
     """Recover reading order only when every link is a verified section."""
-    if text.count("[") != len(refs) or any(c in text for c in "\\!`"):
+    if any(c in text for c in "\\!`"):
         return None
     # The scan groups links by anchor, so the input order may differ from the row.
     anchors = {target: (doc, anchor) for doc, anchor, target in refs}
     labels = set()
     documents, parts, ordered = [], [], []
     start = end = angled_count = 0
+    expected_openings = len(refs)
     for match in ROW_LINK.finditer(text):
         if match.start() < end:
             return None
-        label = " ".join(match[1].casefold().split())
-        parsed = destination(text, match.end())
-        if not parsed:
+        label = label_key(match["label"])
+        if not label or label in labels:
             return None
-        target, end = parsed
-        if not label or label in labels or target not in anchors:
+        if match["inline"]:
+            parsed = destination(text, match.end())
+            if not parsed:
+                return None
+            target, end = parsed
+            # Mask only the literal URL. Preserve the title and angle delimiters.
+            angled = text.startswith("<", match.end())
+            offset = match.end() + int(angled)
+            stop = offset + len(target)
+            if text[offset:stop] != target or stop >= end or text[stop] not in (">" if angled else " \t)"):
+                return None
+            angled_count += int(angled)
+            parts.append(text[start:offset])
+            start = stop
+        else:
+            # Retain both the visible label and the reference name in the layout.
+            expected_openings += int(match["ref"] is not None)
+            target = lookup(label_key(match["ref"]) if match["ref"] else label)
+            end = match.end()
+        if target not in anchors:
             return None
-        # Mask only the literal URL. Preserve the title and angle delimiters.
-        angled = text.startswith("<", match.end())
-        offset = match.end() + int(angled)
-        stop = offset + len(target)
-        if text[offset:stop] != target or stop >= end or text[stop] not in (">" if angled else " \t)"):
-            return None
-        angled_count += int(angled)
         labels.add(label)
-        parts.append(text[start:offset])
-        start = stop
         doc, anchor = anchors[target]
         documents.append(doc)
         ordered.append((anchor, line, target))
-    # Other angle brackets could introduce HTML or an autolink.
-    if text.count("<") != angled_count or text.count(">") != angled_count:
+    # Extra brackets could introduce a nested link, HTML or an autolink.
+    if (text.count("[") != expected_openings
+            or text.count("<") != angled_count or text.count(">") != angled_count):
         return None
     if Counter(target for _, _, target in ordered) != Counter(target for _, _, target in refs):
         return None
@@ -210,6 +221,16 @@ def candidate_links(links, candidates):
 
 def source_rows(lines, refs):
     """Match the sequence of destination documents as well as surrounding text."""
+    definitions = None
+
+    def lookup(key):
+        nonlocal definitions
+        if definitions is None:
+            definitions = {}
+            # Only reference menus need the document's block-level definitions.
+            document_content(lines, definitions)
+        return definitions.get(key)
+
     by_line = defaultdict(list)
     for doc, anchor, line, target in refs:
         by_line[line].append((doc, anchor, target))
@@ -219,7 +240,7 @@ def source_rows(lines, refs):
             continue
         text = lines[line - 1]
         if len(row) > 1:
-            parsed = inline_row(text, row, line)
+            parsed = inline_row(text, row, line, lookup)
             if parsed:
                 documents, parts, ordered = parsed
                 groups[documents, parts].append(ordered)

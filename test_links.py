@@ -384,6 +384,12 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(self.extract("[x]: one.md\n[X]: two.md\n\n[x][] [x]"),
                          [(4, "one.md"), (4, "one.md")])
 
+    def test_mixed_menu_preserves_reference_order_and_use_line(self):
+        text = ("[Server][srv] | [Client][] | [Daemon][srv] | [Home](#home)\n\n"
+                "[client]: guide.md#setup\n[srv]: guide.md#setup-1")
+        self.assertEqual(self.extract(text), [(1, "guide.md#setup-1"), (1, "guide.md#setup"),
+                                              (1, "guide.md#setup-1"), (1, "#home")])
+
     def test_spaces_and_titles(self):
         self.assertEqual(self.extract('[ref][A  B]\n\n[a b]: <a b.md> "title"'),
                          [(1, "a b.md")])
