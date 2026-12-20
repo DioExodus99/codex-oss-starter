@@ -116,6 +116,16 @@ class StagedTests(unittest.TestCase):
         self.assertIn("to staged changes", result.stdout)
         self.assertIn("No longer reported: 1", result.stdout)
 
+    def test_staged_quoted_list_example_does_not_hide_broken_link(self):
+        doc = "- > ~~~md\n  > [Example](demo.md)\n  > ~~~\n  > [Read](guide.md#gone)"
+        self.stage("notes.md", doc)
+        self.write("notes.md", doc.replace("#gone", "#setup"))
+        finding, = review_commits(self.root, "HEAD", staged=True)["introduced"]
+        self.assertEqual((finding["line"], finding["reason"], finding["target"]),
+                         (4, "missing anchor", "guide.md#gone"))
+        self.run_git("add", "notes.md")
+        self.assertEqual(review_commits(self.root, "HEAD", staged=True)["introduced"], [])
+
     def test_staged_delete_with_untracked_replacement(self):
         self.run_git("rm", "--cached", "guide.md")
         result = self.cli("--staged")

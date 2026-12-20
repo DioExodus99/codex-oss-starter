@@ -322,12 +322,21 @@ def expand_indent(line):
     return prefix.expandtabs(4) + line[len(prefix):]
 
 
-def containers(line):
+def containers(line, limit=None):
     depth = 0
-    while match := QUOTE.match(line):
+    while (limit is None or depth < limit) and (match := QUOTE.match(line)):
         line = line[match.end():]
         depth += 1
     return depth, line
+
+
+def block_body(line, depth, indent, inner_depth):
+    """Consume only the quote, list indentation and inner quote that opened a block."""
+    seen, rest = containers(line, depth)
+    if seen != depth or (rest.strip() and not rest.startswith(" " * indent)):
+        return None
+    seen, rest = containers(rest[indent:], inner_depth)
+    return rest if seen == inner_depth else None
 
 
 def read_definition(line, depth, remaining, position):
@@ -392,7 +401,7 @@ def content(lines, definitions, *, notes=None):
     last_top_html = None
     quoted_definition_end = None
     source = list(lines)
-    depth = group = list_indent = 0
+    depth = inner_depth = group = list_indent = 0
     parents = [0]
     paragraph = False
     lazy_quote = empty_item = False
@@ -403,24 +412,17 @@ def content(lines, definitions, *, notes=None):
         # A quote or bullet *inside* a fence is literal text. Strip only the
         # container that was open when the fence started.
         if fence or html_end is not None:
-            rest = line
-            for _ in range(depth):
-                marker = QUOTE.match(rest)
-                if not marker:
-                    break
-                rest = rest[marker.end():]
-            else:
-                if not rest.strip() or rest.startswith(" " * list_indent):
-                    rest = rest[list_indent:]
-                    if fence:
-                        if fence.fullmatch(rest):
-                            fence = None
-                    else:
-                        last_top_html = number if not (depth or list_indent) else None
-                        yield number, rest, raw_group
-                        if (not html_end and not rest.strip()) or (html_end and html_end in rest.lower()):
-                            html_end = None
-                    continue
+            rest = block_body(line, depth, list_indent, inner_depth)
+            if rest is not None:
+                if fence:
+                    if fence.fullmatch(rest):
+                        fence = None
+                else:
+                    last_top_html = number if not (depth or list_indent) else None
+                    yield number, rest, raw_group
+                    if (not html_end and not rest.strip()) or (html_end and html_end in rest.lower()):
+                        html_end = None
+                continue
             fence = html_end = None
 
         # Immediately following a quoted definition, an indented quote
@@ -428,12 +430,21 @@ def content(lines, definitions, *, notes=None):
         if (quoted_definition_end == number - 1 and line.startswith("    ")
                 and line.lstrip(" ").startswith(">")):
             paragraph = True
-        quote_depth, line = containers(line)
+        # Quotes directly under a list item start after its indentation.
+        # Leave the inner prefix in place until we have consumed the list.
+        quote_depth, line = containers(line, depth if list_indent else None)
+        if list_indent and quote_depth == depth:
+            extra, rest = containers(line)
+            if extra and (not line.startswith(" " * list_indent) or BULLET.match(rest)):
+                # A dedented quote or a new list inside the quote starts its own context.
+                quote_depth += extra
+                line = rest
         if depth != quote_depth:
             # Ordinary prose may continue a quote without repeating its marker.
             paragraph = paragraph and quote_depth < depth
             lazy_quote = paragraph
             depth = quote_depth
+            inner_depth = 0
             parents = [0]
             list_indent = 0
         if not line.strip():
@@ -483,7 +494,13 @@ def content(lines, definitions, *, notes=None):
             if RULE.fullmatch(line):
                 line = ""
                 break
-        if not line:
+        if list_indent or inner_depth:
+            nested, line = containers(line)
+            if nested != inner_depth:
+                paragraph = paragraph and nested < inner_depth
+                inner_depth = nested
+        if not line.strip():
+            paragraph = False
             continue
         if not paragraph and line.startswith(("    ", "\t")):
             continue
@@ -518,7 +535,7 @@ def content(lines, definitions, *, notes=None):
             number += len(body) - 1
             paragraph = False
             continue
-        if not paragraph and (entry := read_definition(line, depth, source, number)):
+        if not paragraph and (entry := read_definition(line, depth + inner_depth, source, number)):
             key, target, consumed = entry
             definitions.setdefault(key, target)
             number += consumed

@@ -889,6 +889,19 @@ print(list(targets(text.splitlines())))  # [(1, 'CONTRIBUTING.md')]
 PY
 ~~~
 
+### Quoted examples in lists
+
+Save this as `notes.md` in an empty folder. Run `python check_links.py path/to/folder --anchors` from the checker folder.
+
+~~~md
+- > ```md
+  > [Example](sample.md)
+  > ```
+  > [Read the guide](guide.md)
+~~~
+
+Expect one missing file on line 4, `guide.md`. The quoted code on line 2 is an example. Keep the `>` markers aligned under the first one. If you stage this page, `python review_git.py --repo path/to/project --staged` checks the same live link.
+
 ### Links in task lists
 
 A checked box can look like a shortcut reference. Save this as `tasks.md` in an empty folder and run `python check_links.py path/to/folder`.

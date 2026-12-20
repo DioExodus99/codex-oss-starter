@@ -435,6 +435,37 @@ class ParserTests(unittest.TestCase):
     def test_exit_unclosed_list_fence(self):
         self.assertEqual(self.extract("- ~~~\n  [x](hidden)\n[guide](path)"), [(3, "path")])
 
+    def test_fenced_quote_inside_list_keeps_only_live_targets_and_headings(self):
+        from check_links import anchor_ids
+        for outer, bullet, quote in (("", "- ", "> "), ("> ", "1. ", "> > "), ("", "10) ", "> ")):
+            with self.subTest(outer=outer, bullet=bullet, quote=quote):
+                prefix = outer + " " * len(bullet) + quote
+                body = ["## Fake", "[example](sample.md)", "> ~~~", '<a id="ghost" href="x">',
+                        "~~~~", "## Real", "[live](guide.md)"]
+                text = outer + bullet + quote + "~~~md\n" + "\n".join(prefix + row for row in body)
+                self.assertEqual(self.extract(text), [(8, "guide.md")])
+                self.assertEqual(anchor_ids(text.splitlines()), {"real"})
+
+    def test_list_quote_fence_stops_at_either_container_boundary(self):
+        for end in ("  [live](guide.md)", "> [live](guide.md)", "- [live](guide.md)"):
+            with self.subTest(end=end):
+                doc = "- > ```\n  > [example](sample.md)\n" + end
+                self.assertEqual(self.extract(doc), [(3, "guide.md")])
+
+    def test_quote_fence_on_list_continuation(self):
+        doc = ("10. Release notes\n    > ```md\n    > [demo](hidden)\n    > ```\n"
+               "    > [live](guide.md)")
+        self.assertEqual(self.extract(doc), [(5, "guide.md")])
+
+    def test_list_inside_a_quoted_list_continuation(self):
+        doc = ("- Notes\n  > - ~~~\n  >   [demo](hidden)\n  >   ~~~\n"
+               "  > - [x] [live](guide.md)\n\n[x]: checkbox.md")
+        self.assertEqual(self.extract(doc), [(5, "guide.md")])
+
+    def test_quoted_list_blank_line_ends_paragraph(self):
+        doc = "- Notes\n  > Example\n  >\n  >     [demo](hidden)\n  > [live](guide.md)"
+        self.assertEqual(self.extract(doc), [(5, "guide.md")])
+
     def test_list_definition(self):
         self.assertEqual(self.extract("- [id]: file\n\n[read][id]"), [(3, "file")])
 
