@@ -24,7 +24,7 @@ TICKS = re.compile(r"`+")
 ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])|&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]+);")
 
 
-def destination(line, start, *, as_definition=False):
+def destination(line, start, *, as_definition=False, unfinished=None):
     """Read one destination, respecting balanced parentheses and backslashes."""
     while start < len(line) and line[start] in " \t\n":
         start += 1
@@ -32,6 +32,7 @@ def destination(line, start, *, as_definition=False):
     start += int(angled)
     i = start
     depth = 0
+    nested = []
     while i < len(line):
         char = line[i]
         if char == "\\" and i + 1 < len(line) and line[i + 1] in string.punctuation:
@@ -46,12 +47,22 @@ def destination(line, start, *, as_definition=False):
             break
         elif char == "(":
             depth += 1
+            if unfinished is not None and line[i - 1] == "]":
+                nested.append((depth, i + 1))
         elif char == ")":
             if depth == 0:
                 break
+            if nested and nested[-1][0] == depth:
+                nested.pop()
             depth -= 1
         i += 1
     if depth or (angled and i >= len(line)):
+        # A nested bare destination still containing unmatched parentheses
+        # at this boundary will fail again. The deepest opener could have a
+        # title after whitespace, and <...> follows different rules.
+        for level, offset in nested:
+            if level < depth and line[offset] != "<":
+                unfinished.add(offset)
         return None
     terminator = DEFINITION_END if as_definition else END
     end = terminator.match(line, i + int(angled))
@@ -178,6 +189,7 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, m
     pending_anchors = []
     active_image = 0
     last_link = -1
+    unfinished = set()
     while i < len(line):
         if i in closing:
             if code_spans is not None:
@@ -235,8 +247,8 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, m
                 i += 1
                 continue
             parsed = None
-            if line.startswith("](", i):
-                parsed = destination(line, i + 2)
+            if line.startswith("](", i) and i + 2 not in unfinished:
+                parsed = destination(line, i + 2, unfinished=unfinished)
             if not parsed and definitions:
                 label = NEXT_LABEL.match(line, i + 1)
                 if label and label[1]:

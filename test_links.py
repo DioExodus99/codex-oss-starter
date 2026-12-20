@@ -395,6 +395,35 @@ class ParserTests(unittest.TestCase):
     def test_balanced(self):
         self.assertEqual(self.extract("![a [b]](x(y(z)).png 't')"), [(1, "x(y(z)).png")])
 
+    def test_unfinished_links_do_not_rescan_the_entire_suffix(self):
+        from check_links import inline
+
+        class Counted(str):
+            reads = 0
+
+            def __getitem__(self, key):
+                self.reads += 1
+                return super().__getitem__(key)
+
+        prefix = "[draft](unfinished(part)" * 300
+        text = Counted(prefix + "[ok](guide.md)")
+        self.assertEqual(inline(text, {}), [(len(prefix), "guide.md")])
+        self.assertLess(text.reads, 20 * len(text))
+
+    def test_unfinished_links_preserve_inner_destinations_and_references(self):
+        prefix = "[draft](" * 50
+        for suffix, expected in [
+            (r"[ok](a\)b(c).md)", "a)b(c).md"),
+            ('[ok](guide.md "title")', "guide.md"),
+            ("[ok](<a(b c.md>)", "a(b c.md"),
+            ("[ok](  a.md)", "a.md"),
+            ("[ok](broken\n\n[ok]: ref.md", "ref.md"),
+        ]:
+            with self.subTest(suffix=suffix):
+                self.assertEqual(self.extract(prefix + suffix), [(1, expected)])
+        self.assertEqual(self.extract(prefix + "[ok](\n  guide.md)\n[ok](x)"),
+                         [(1, "guide.md"), (3, "x")])
+
     def test_entities_and_escapes(self):
         self.assertEqual(self.extract(r"[x\]](a&amp;b\(c\) (title))"), [(1, "a&b(c)")])
 

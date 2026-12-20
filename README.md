@@ -896,6 +896,14 @@ It handles balanced parentheses, common fences and a destination starting on the
 [guide]: CONTRIBUTING.md
 ~~~
 
+If a generator leaves a long run of unfinished links on one line, the checker skips repeated scans of bare destinations it already knows cannot close. It still checks complete links inside that text. Try this in the checkout.
+
+~~~sh
+python -c "from check_links import targets; print(list(targets(['[draft](' * 1000 + '[Guide](guide.md)'])))"
+~~~
+
+The result is `[(1, 'guide.md')]`. This example extracts destinations without checking the filesystem.
+
 When you put a code example after a quoted reference definition, leave a blank line before the example. Without it, an indented quotation can still contain a live link. In this example the checker examines `guide.md`.
 
 ~~~md
