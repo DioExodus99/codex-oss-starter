@@ -2,7 +2,35 @@
 
 Try one folder with one Python file. The checker runs offline, reads Markdown and prints its findings locally. It does not edit your documents or send results anywhere. It is free to use and adapt under the [MIT license](LICENSE). You do not need a Codex subscription or API key.
 
-You can also [see an example on GitHub](#try-a-section-move-without-installing-anything) or [build the full reviewer](#run-the-portable-reviewer).
+**See the problem in two clicks.** Open the server instructions [before](examples/before/guide.md#setup) and [after](examples/after/guide.md#setup). The address still ends in `#setup`. The second link now opens the client instructions. [Here is where the server section went](examples/after/guide.md#setup-1).
+
+## Check one folder
+
+[Save check_links.py](https://raw.githubusercontent.com/DioExodus99/codex-oss-starter/be9172cddd11460d407fef50896564267dd98bb2/check_links.py) in a new folder or [inspect the pinned source](https://github.com/DioExodus99/codex-oss-starter/blob/be9172cddd11460d407fef50896564267dd98bb2/check_links.py) first. Use Python 3.10 or newer. Replace the path with your own. On Windows, use `py` in place of `python3`.
+
+~~~sh
+python3 check_links.py "../my-project" --anchors --fail-empty
+~~~
+
+This checks files and headings as they are now. The single file has SHA-256 `4c88fc8b713106543279318681d5a81e7de25b9e4b9020dd337ecb7c6fcac729`.
+
+## Try the full reviewer
+
+To catch a working link that changed meaning, compare two versions. [Download the tested ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/be9172cddd11460d407fef50896564267dd98bb2.zip), extract it and run these commands in the folder containing `build_tool.py`.
+
+~~~sh
+python3 build_tool.py docs.pyz
+python3 docs.pyz review examples/before examples/after --explain --format markdown --fail-on never
+python3 docs.pyz dashboard --demo --output sample.html
+~~~
+
+The builder should print SHA-256 `3ae774e6414924be67702ed3ab2ceb94e51b0ecdb4aa0b7641540748c55c9038` for `docs.pyz`. Use fresh output names. The comparison reports **zero new problems and one possible section move**. Look for `index.md:3` and `review #setup-1`. The last command creates a separate [shareable demo](README.md#share-a-demo-without-sharing-your-files) using invented documents.
+
+**Ready to try one pull request?** [Copy the advisory workflow](examples/review-advisory.yml) or [preview it locally](README.md#review-a-pull-request-in-ci). The workflow reports new problems and possible moves in the run summary. Findings do not fail the job. Setup errors still do. [Tell us about a warning](#tell-us-what-happened) that helped or got in your way.
+
+---
+
+The earlier downloads below keep their original checksums and behavior. Use the versions above for the latest examples on this page.
 
 ## Find links before changing a heading
 
@@ -82,7 +110,7 @@ The demo verifies a repair in temporary files. In the second example, the server
 
 The SHA-256 digest of `docs.pyz` built from the tested ZIP is `ae3555bd918cb8ac6d380daf672f3572c18a3853bbeb906aaf5ce40d0952bab1`. This digest checks the build for that revision only. The archive contains the tools and license. Use the original source folder for the sample guides.
 
-To check a working repository, copy `docs.pyz` to a convenient location and run `python3 docs.pyz check ../my-project --anchors --fail-empty` with your own path. See [all six commands](README.md#carry-the-reviewer-as-one-file) and [the Git instructions](README.md#try-it-on-a-pull-request). Git history commands require a Git checkout with both revisions available locally.
+To check a working repository, copy `docs.pyz` to a convenient location and run `python3 docs.pyz check ../my-project --anchors --fail-empty` with your own path. This older build includes six of the [portable commands](README.md#carry-the-reviewer-as-one-file). It predates `dashboard` and `diagnose`. Git history commands require a Git checkout with both revisions available locally.
 
 Before committing, try `python3 docs.pyz git --repo ../my-project --staged --explain --fail-on new` (use `py` in PowerShell). This compares what you staged with the last commit. A fix you saved but have yet to stage will be absent from the report. For automated reviews, see the [example pull request workflow](examples/review-workflow.yml).
 

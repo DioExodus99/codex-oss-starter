@@ -1,0 +1,24 @@
+name: Preview Markdown changes
+'on': pull_request
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Summarize docs changes without blocking on findings
+        id: docs
+        uses: DioExodus99/codex-oss-starter@be9172cddd11460d407fef50896564267dd98bb2
+        with:
+          base: ${{ github.event.pull_request.base.sha }}
+          head: ${{ github.event.pull_request.head.sha }}
+          fail-on: 'never'
+          check-markers: 'true'
+          find-renames: 'true'

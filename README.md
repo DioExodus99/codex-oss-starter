@@ -2,7 +2,7 @@
 
 A link can still work after a change and send readers to the wrong instructions. Compare two versions of a documentation folder to find those links, check for missing files and flag newly broken headings. Everything runs offline with Python’s standard library.
 
-**[Try the free single-file checker](TRY.md)** · [Build the portable toolkit](#carry-the-reviewer-as-one-file) · [Download the ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/refs/heads/main.zip) · [Share a result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md)
+**[Try it on your docs](TRY.md)** · [Preview a pull request](#review-a-pull-request-in-ci) · [Download the ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/refs/heads/main.zip) · [Share a result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md)
 
 **See the wrong turn in 30 seconds.** Try the [two-click example on GitHub](#why-did-this-link-get-flagged) or open [setup-swap.html](examples/setup-swap.html) from the extracted ZIP. Select **Swap**, then **Repair** to see how the same working link can land on client instructions and how a named anchor fixes it. The offline illustration needs no Python or JavaScript.
 
@@ -215,6 +215,8 @@ docs/guide.md:2: missing: fig.png
 Fix the path or restore the image, then rerun the command. Exit codes are 0 for a clean scan, 1 for reported problems and 2 for invalid arguments. Check the file count to confirm the scan covered your docs.
 
 ### Carry the reviewer as one file
+
+For all eight commands, [build the tested toolkit](TRY.md#try-the-full-reviewer) with the dashboard and staged demo. The older downloads below are available for reproducing earlier results.
 
 For a fixed version with both Git demos, [download the workflow toolkit source](https://github.com/DioExodus99/codex-oss-starter/archive/b465e65f873e0cd84b9c23c7bb47caa920180efd.zip) or [inspect its files](https://github.com/DioExodus99/codex-oss-starter/tree/b465e65f873e0cd84b9c23c7bb47caa920180efd). Extract it and run `python build_tool.py docs.pyz` from the extracted folder. On Windows, you can use `py` instead of `python`.
 
@@ -494,7 +496,17 @@ This check requires the same nonempty text to occur exactly once under the same 
 
 ### Review a pull request in CI
 
-Choose one example and copy it to `.github/workflows/review-docs.yml` in the project you want to check. Both request read-only access, check out full history and pin the actions to specific commits. No separate token is needed. The reviewer runs offline once Actions has fetched the tools and repository.
+**First pull request?** Copy [the advisory workflow](examples/review-advisory.yml) to `.github/workflows/review-docs.yml` in a project with Markdown on both branches. Open the **Preview Markdown changes** run summary to see what changed. Findings leave the job green. A setup error still fails the job. This example uses a [tested revision](https://github.com/DioExodus99/codex-oss-starter/tree/be9172cddd11460d407fef50896564267dd98bb2) and never posts comments.
+
+To preview the same report locally, run this from the reviewer folder with Git installed. Replace the path and base branch with your own. Both revisions must already be available in the target project.
+
+~~~sh
+python review_git.py --repo ../my-project --merge-base main HEAD --format markdown --explain --fail-on never --check-markers --find-renames
+~~~
+
+If the warnings are useful, change `fail-on` to `'new'` to fail on newly broken links. Possible section moves remain advisory. The examples request read-only access, check out full history and pin the actions to specific commits. No separate token is needed. The review runs offline once Actions has fetched the tools and repository.
+
+For projects using earlier pins, choose one of these alternatives.
 
 | Example | When to use it |
 | --- | --- |

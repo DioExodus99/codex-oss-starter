@@ -134,7 +134,11 @@ class ActionTests(unittest.TestCase):
         self.assertIn(self.first[:12], self.summary.read_text(encoding="utf-8"))
 
     def test_review_step_contract(self):
-        example = ROOT / "examples" / "review-with-hints.yml"
+        for name, policy in (("review-with-hints.yml", "new"), ("review-advisory.yml", "never")):
+            with self.subTest(name=name):
+                self.check_workflow(ROOT / "examples" / name, policy)
+
+    def check_workflow(self, example, policy):
         lines = [s.strip() for s in example.read_text(encoding="utf-8").splitlines()
                  if s.strip() and not s.strip().startswith("#")]
         refs = [line.split("@") for line in lines if "uses:" in line]
@@ -143,8 +147,9 @@ class ActionTests(unittest.TestCase):
         for _, revision in refs:
             self.assertRegex(revision.split()[0], r"^[0-9a-f]{40}$")
         self.assertIn(refs[1][1], (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("ref: ${{ github.event.pull_request.head.sha }}", lines)
         for line in ("'on': pull_request", "contents: read", "fetch-depth: 0",
-                     "persist-credentials: false", "fail-on: 'new'", "check-markers: 'true'",
+                     "persist-credentials: false", f"fail-on: '{policy}'", "check-markers: 'true'",
                      "find-renames: 'true'", "base: ${{ github.event.pull_request.base.sha }}",
                      "head: ${{ github.event.pull_request.head.sha }}"):
             self.assertIn(line, lines)
@@ -168,6 +173,10 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(expected.returncode, 1, expected.stderr)
         self.assertIn("review new%20guide.md#setup", expected.stdout)
         self.assertIn("marker conflict", expected.stdout)
+        self.assertEqual(self.summary.read_text(encoding="utf-8"), "Previous step\n" + expected.stdout)
+        advisory = self.invoke(shell=True, policy="never", base=base, markers="true", renames="true")
+        self.assertEqual(advisory.returncode, 0, advisory.stderr)
+        self.assertEqual(advisory.stdout, result.stdout)
         self.assertEqual(self.summary.read_text(encoding="utf-8"), "Previous step\n" + expected.stdout)
 
     def test_optional_workflow_inputs(self):
