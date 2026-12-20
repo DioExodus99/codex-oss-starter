@@ -167,6 +167,31 @@ class StagedTests(unittest.TestCase):
         self.assertIn("unmerged", result.stderr)
         self.assertEqual(result.stdout, "")
 
+    def test_missing_diff_order_file_does_not_block_staged_review(self):
+        self.stage("index.md", "[Start](missing.md)")
+        self.write("index.md", "[Start](guide.md#setup)")
+        self.run_git("config", "diff.orderFile", "old display order.txt")
+        index = self.root / ".git" / "index"
+        before = index.read_bytes()
+        result = self.cli("--staged", "--format", "json")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        finding, = json.loads(result.stdout)["introduced"]
+        self.assertEqual((finding["source"], finding["target"]), ("index.md", "missing.md"))
+        self.assertEqual(index.read_bytes(), before)
+        self.assertEqual(self.run_git("config", "--get", "diff.orderFile").strip(),
+                         b"old display order.txt")
+        self.run_git("add", "index.md")
+        self.assertEqual(self.cli("--staged").returncode, 0)
+
+    def test_unreadable_index_has_a_staged_review_diagnostic(self):
+        # Only damage the disposable repository created for this test.
+        (self.root / ".git" / "index").write_bytes(b"invalid index")
+        result = self.cli("--staged", "--format", "json", "--fail-on", "never")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("git diff --cached", result.stderr)
+        self.assertNotIn("Git -c failed", result.stderr)
+
     def test_nested_directory_and_configured_relative_diff(self):
         folder = self.root / "sub"
         folder.mkdir()

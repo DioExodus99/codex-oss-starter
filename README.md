@@ -307,6 +307,14 @@ This compares the Git index with `HEAD`. If you stage a broken link and fix it o
 
 Use `python docs.pyz git --staged --repo ../my-project --format markdown --fail-on new` from a folder containing the portable tool. To compare with a different local base, use `python review_git.py --staged main`. The staged mode cannot take a second revision or `--merge-base`. It requires a non-bare repository, an existing base commit and a resolved index. In this default mode both versions need at least one Markdown file. It reads the repository's normal index and ignores an alternate `GIT_INDEX_FILE`.
 
+If your Git configuration points `diff.orderFile` at a missing file, staged review still works. The reviewer ignores that display order for its own command and leaves your settings alone. To inspect the staged filenames with the same override, run this in your project.
+
+~~~sh
+git diff --cached -O/dev/null --name-only
+~~~
+
+If Git cannot read the index, the reviewer exits with 2 even with `--fail-on never`. A failed scan cannot confirm that the staged links work.
+
 JSON uses `head_kind` equal to `index` and `head_commit` equal to `null` because staged changes have no commit ID yet. The regular two-commit report is unchanged.
 
 #### Linked worktrees and sparse checkouts

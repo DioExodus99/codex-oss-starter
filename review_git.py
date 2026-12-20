@@ -75,10 +75,16 @@ def staged_entries(repo, base, original):
     """Apply only the index delta, excluding intent-to-add and working tree bytes."""
     if git(repo, "rev-parse", "--is-bare-repository").strip() != b"false":
         raise ValueError("Staged review needs a non-bare Git repository")
-    data = git(repo, "-c", "core.fsmonitor=false", "diff", "--cached", "--raw",
-               "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv",
-               "--no-relative", "--ignore-submodules=none", "--ita-invisible-in-index",
-               "-z", base, "--")
+    # Git's -O/dev/null cancels diff.orderFile for this invocation. The raw
+    # index delta needs no presentation order or access to an external file.
+    try:
+        data = git(repo, "-c", "core.fsmonitor=false", "diff", "--cached", "--raw",
+                   "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv",
+                   "--no-relative", "--ignore-submodules=none", "--ita-invisible-in-index",
+                   "-O/dev/null", "-z", base, "--")
+    except ValueError:
+        raise ReviewInputError("Cannot read staged changes. Check the index and local "
+                               "objects with git diff --cached -O/dev/null --name-only.") from None
     entries = original.copy()
     fields = data.split(b"\0")
     if fields[-1] or len(fields) % 2 != 1:
