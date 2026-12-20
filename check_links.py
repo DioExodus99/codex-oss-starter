@@ -270,7 +270,8 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, m
 
 
 QUOTE = re.compile(r"^ {0,3}>[ \t]?")
-BULLET = re.compile(r"^ {0,3}(?:[*+-]|[0-9]{1,9}[.)])(?:[ \t]+|$)")
+BULLET = re.compile(r"^ {0,3}(?:[*+-]|(?P<number>[0-9]{1,9})[.)])(?:[ \t]+|$)")
+TASK_MARKER = re.compile(r"\[[ xX\t]\](?=[ \t]|$)")
 HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
 RULE = re.compile(r"^ {0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$")
 RAW = re.compile(r"^ {0,3}<(script|pre|style|textarea)(?:[ \t>]|$)", re.I)
@@ -447,6 +448,7 @@ def content(lines, definitions, *, notes=None):
             lazy_quote = False
 
         leading = len(line) - len(line.lstrip(" "))
+        interrupts = paragraph and not lazy_quote and leading >= list_indent
         if leading >= list_indent:
             line = line[list_indent:]
         else:
@@ -461,18 +463,23 @@ def content(lines, definitions, *, notes=None):
         if RULE.fullmatch(line) or (paragraph and not lazy_quote and re.fullmatch(r" {0,3}(?:=+|-+)[ \t]*", line)):
             paragraph = False
             continue
+        task = None
         while bullet := BULLET.match(line):
-            # An empty marker cannot interrupt a paragraph.
+            # A numbered list can interrupt prose only when it starts at 1.
             empty = bullet.end() == len(line)
             if empty and paragraph:
                 break
+            if interrupts and bullet["number"] and int(bullet["number"]) != 1:
+                break
             paragraph = False
+            interrupts = False
             spaces = len(bullet[0]) - len(bullet[0].rstrip())
             width = len(bullet[0].rstrip()) + (1 if empty or spaces > 4 else spaces)
             empty_item = empty
             list_indent += width
             parents.append(list_indent)
             line = "" if empty else line[width:]
+            task = TASK_MARKER.match(line)
             if RULE.fullmatch(line):
                 line = ""
                 break
@@ -521,6 +528,10 @@ def content(lines, definitions, *, notes=None):
         heading = HEADING.match(line)
         if not paragraph or heading:
             group += 1
+        # Only a marker immediately after a list bullet is a checkbox. Leave
+        # later [x] references, including ones on the same line, untouched.
+        if task:
+            line = line[task.end():]
         yield number, line, group
         paragraph = not heading
 

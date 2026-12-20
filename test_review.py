@@ -422,6 +422,19 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual((warning["line"], warning["link_position"], warning["suggested_anchor"]),
                                  (1 + prefix.count("\n"), 2, "go"))
 
+    def test_task_menus_count_only_links_and_keep_checkbox_state(self):
+        self.docs()
+        row = "[One](guide.md#{}) | [Two](guide.md#{})\n\n[x]: unused.md"
+        for prefix in ("- [x] ", "> - [ ] ", "1. [X] "):
+            with self.subTest(prefix=prefix):
+                self.pages(prefix + row.format("go", "go-1"), prefix + row.format("go-1", "go-1"))
+                report = self.result()
+                self.assertEqual(report["current_problems"], 0)
+                warning, = report["possible_retargets"]
+                self.assertEqual((warning["link_position"], warning["suggested_anchor"]), (2, "go"))
+        self.pages("- [ ] " + row.format("go", "go-1"), "- [x] " + row.format("go-1", "go"))
+        self.assertEqual(len(self.result()["possible_retargets"]), 2)
+
     def test_changing_quote_depth_or_note_name_keeps_warnings(self):
         self.docs()
         row = "[One](guide.md#{}) | [Two](guide.md#{})"

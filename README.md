@@ -889,6 +889,20 @@ print(list(targets(text.splitlines())))  # [(1, 'CONTRIBUTING.md')]
 PY
 ~~~
 
+### Links in task lists
+
+A checked box can look like a shortcut reference. Save this as `tasks.md` in an empty folder and run `python check_links.py path/to/folder`.
+
+~~~md
+- [x] Run the tests
+- [X] Read [the checklist][x]
+- [ ] Review [x]
+
+[x]: checklist.md
+~~~
+
+Expect two missing links to `checklist.md` on lines 2 and 3. The checkboxes themselves add no warnings. A marker must follow the list bullet or number, with a space or tab before any following text. `- [x](guide.md)` remains a link. Start a numbered list at 1 or leave a blank line after introductory prose. When comparing menus in task lists, keep the checkbox state unchanged so the reviewer can match the two rows.
+
 ### Links in footnotes
 
 Save this as `notes.md` in an empty folder and run `python check_links.py path/to/folder --anchors` from the checkout.

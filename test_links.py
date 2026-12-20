@@ -775,6 +775,25 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(self.extract("> x\ny\n===\n[id]: a\n\n[id]"), [])
         self.assertEqual(self.extract("> x\n> ===\n[id]: a\n\n[id]"), [(5, "a")])
 
+    def test_task_marker_does_not_use_a_shortcut_definition(self):
+        for marker in ("- [x]", "* [X]", "> + [x]", "1. [X]", "2) [x]", "- [ ]"):
+            with self.subTest(marker=marker):
+                doc = marker + " [manual](guide.md) and [x] [x]\n\n[x]: todo.md"
+                self.assertEqual(self.extract(doc), [(1, "guide.md"), (1, "todo.md"), (1, "todo.md")])
+        self.assertEqual(self.extract("- [x]\n  - [X]\t[manual][x]\n\n[x]: a.md"), [(2, "a.md")])
+
+    def test_task_like_links_still_resolve(self):
+        text = ("- [x](direct.md)\n- [X][guide]\n- [x][]\n- [x].\n- Read\n  [x] next\n\n"
+                "[x]: todo.md\n[guide]: guide.md")
+        self.assertEqual(self.extract(text), [(1, "direct.md"), (2, "guide.md"), (3, "todo.md"),
+                                              (4, "todo.md"), (6, "todo.md")])
+
+    def test_numbered_task_needs_a_list_boundary(self):
+        text = ("Paragraph\n2. [x] still prose\n\n1. [x] first\n2. [x] second\n"
+                "   3. [x] still prose\n\n[x]: real.md")
+        self.assertEqual(self.extract(text), [(2, "real.md"), (6, "real.md")])
+        self.assertEqual(self.extract("Prose\n2. ~~~\n[visible](guide.md)"), [(3, "guide.md")])
+
     def test_empty_marker_does_not_interrupt(self):
         for marker in ("*", "+", "1."):
             with self.subTest(marker=marker):

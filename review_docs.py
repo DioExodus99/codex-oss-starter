@@ -8,9 +8,9 @@ import re
 import sys
 from urllib.parse import unquote, urlsplit
 
-from check_links import (FOOTNOTE, IGNORE, Finding, containers, destination, display_text,
-                         document_content, label_key, local_path, print_output, problem, scan,
-                         section_levels, title_slug)
+from check_links import (BULLET, FOOTNOTE, IGNORE, TASK_MARKER, Finding, containers, destination,
+                         display_text, document_content, label_key, local_path, print_output,
+                         problem, scan, section_levels, title_slug)
 from compare_sections import Move, add_edit_option, compare, index, marker_conflicts
 
 
@@ -158,9 +158,12 @@ ROW_LINK = re.compile(r"\[(?P<label>[\w .:/+#(),-]+)\]"
 
 def inline_row(raw, refs, line, lookup):
     """Recover reading order only when every link is a verified section."""
-    # A leading quote or note label belongs to the layout, not to a link.
+    # The note, quote and checkbox prefixes belong to the row layout.
     note = FOOTNOTE.match(raw)
     _, text = containers(note[2] if note else raw)
+    bullet = BULLET.match(text)
+    if bullet and (task := TASK_MARKER.match(text, bullet.end())):
+        text = text[task.end():]
     prefix = raw[:len(raw) - len(text)]
     if any(c in text for c in "\\!`"):
         return None
