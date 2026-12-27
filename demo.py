@@ -1,4 +1,4 @@
-"""Try offline examples of a section move, staged repairs or bookmark history."""
+"""Try offline examples of missing anchors, a section move, staged repairs or bookmark history."""
 import argparse
 import os
 from pathlib import Path
@@ -42,6 +42,48 @@ def demonstrate():
         if second["current_problems"] or second["possible_retargets"]:
             raise RuntimeError("Expected a clean result after repairing the demonstration")
         return original, repaired
+
+
+def show_anchors():
+    """Reproduce a renamed heading with two local links and one incoming link."""
+    from check_links import Finding, scan
+
+    readme = "[Install](#install)\n[Get started](#install)\n\n## Install\n"
+    security = "See [installation](README.md#install).\n"
+    incoming = Finding("SECURITY.md", 1, "missing anchor", "README.md#install")
+    local = [Finding("README.md", line, "missing anchor", "#install") for line in (1, 2)]
+
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+
+        def check(stage, expected, *, anchors=True):
+            count, findings = scan(root, anchors=anchors)
+            if count != 2 or findings != expected:
+                raise RuntimeError(f"Unexpected findings during {stage}")
+            return findings
+
+        home, policy = root / "README.md", root / "SECURITY.md"
+        home.write_text(readme, encoding="utf-8")
+        policy.write_text(security, encoding="utf-8")
+        check("initial scan", [])
+        renamed = readme.replace("## Install", "## Quick install")
+        home.write_text(renamed, encoding="utf-8")
+        files = check("file check", [], anchors=False)
+        broken = check("section check", [*local, incoming])
+        home.write_text(renamed.replace("#install", "#quick-install"), encoding="utf-8")
+        partial = check("README repair", [incoming])
+        policy.write_text(security.replace("#install", "#quick-install"), encoding="utf-8")
+        fixed = check("cross-file repair", [])
+
+    print("Install became Quick install. Three links still point to #install.")
+    print(f"File check: {len(files)} problems.")
+    print(f"Section check: {len(broken)} missing anchors.")
+    for item in broken:
+        print(" ", item.message())
+    remaining = partial[0]
+    print(f"After fixing both README links: 1 left in {remaining.source}:{remaining.line}.")
+    print(f"After fixing the cross-file link: {len(fixed)} problems.")
+    print("The new destination is #quick-install. Use --anchors to check your own docs.")
 
 
 def history_example():
@@ -169,11 +211,18 @@ def show_staged():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--anchors", action="store_true",
+                       help="find links left behind when a heading changes")
     modes.add_argument("--staged", action="store_true",
                        help="compare staged problems with repairs saved only in the editor")
     modes.add_argument("--history", action="store_true",
                         help="trace a recovered bookmark across six temporary Git commits")
     args = parser.parse_args()
+    if args.anchors:
+        try:
+            return show_anchors()
+        except (OSError, RuntimeError) as exc:
+            parser.error(f"Anchor demo failed. {exc}")
     if args.staged:
         try:
             return show_staged()

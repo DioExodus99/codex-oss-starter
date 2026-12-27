@@ -61,6 +61,36 @@ class BundleTests(unittest.TestCase):
         self.assertIn("guide.md#server", result.stdout)
         self.assertEqual(self.invoke("demo", program=ROOT).stdout, result.stdout)
 
+    def test_anchor_demo_without_git_preserves_caller_files(self):
+        from unittest.mock import patch
+        readme = self.work / "README.md"
+        readme.write_text("[Private](secret.md)", encoding="utf-8")
+        with patch.dict(os.environ, {"PATH": str(self.work)}):
+            archive = self.invoke("demo", "--anchors")
+            source = self.invoke("demo", "--anchors", program=ROOT)
+        for result in (archive, source):
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(source.stdout, archive.stdout)
+        self.assertEqual(archive.stdout.splitlines()[1:8], [
+            "File check: 0 problems.",
+            "Section check: 3 missing anchors.",
+            "  README.md:1: missing anchor: #install",
+            "  README.md:2: missing anchor: #install",
+            "  SECURITY.md:1: missing anchor: README.md#install",
+            "After fixing both README links: 1 left in SECURITY.md:1.",
+            "After fixing the cross-file link: 0 problems.",
+        ])
+        self.assertEqual(readme.read_text(encoding="utf-8"), "[Private](secret.md)")
+        self.assertEqual(set(self.work.iterdir()), {self.archive, readme})
+
+    def test_examples_guide_setup_swap(self):
+        examples = ROOT / "examples"
+        result = self.invoke("review", examples / "before", examples / "after",
+                             "--explain", "--fail-on", "never")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("index.md:3: check guide.md#setup (review #setup-1)", result.stdout)
+        self.assertIn("New problems: 0. No longer reported: 0. Possible retargets: 1.", result.stdout)
+
     def test_review_html_from_archive_with_bookmarks(self):
         examples = ROOT / "examples"
         report = self.invoke("review", examples / "before", examples / "after",
@@ -112,7 +142,9 @@ class BundleTests(unittest.TestCase):
 
     def test_demo_mode_selection(self):
         from unittest.mock import patch
-        self.assertEqual(self.invoke("demo", "--history", "--staged").returncode, 2)
+        for left, right in (("--history", "--staged"), ("--anchors", "--staged"),
+                            ("--anchors", "--history")):
+            self.assertEqual(self.invoke("demo", left, right).returncode, 2)
         with patch.dict(os.environ, {"PATH": str(self.work)}):
             result = self.invoke("demo", "--staged")
             self.assertEqual(result.returncode, 2)

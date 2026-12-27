@@ -133,6 +133,14 @@ class ActionTests(unittest.TestCase):
         self.assertIn("new_problems=0", self.output.read_text())
         self.assertIn(self.first[:12], self.summary.read_text(encoding="utf-8"))
 
+    def test_checkout_default_is_scoped_to_checkout(self):
+        for name in ("review-advisory.yml", "review-with-hints.yml", "review-workflow.yml"):
+            with self.subTest(name=name):
+                workflow = (ROOT / "examples" / name).read_text(encoding="utf-8")
+                checkout = workflow.split("      - uses: actions/checkout@", 1)[1].split("\n      - ", 1)[0]
+                self.assertIn("\n        env:\n          GIT_DEFAULT_HASH: sha1\n", checkout)
+                self.assertEqual(workflow.count("GIT_DEFAULT_HASH"), 1)
+
     def test_review_step_contract(self):
         for name, policy in (("review-with-hints.yml", "new"), ("review-advisory.yml", "never")):
             with self.subTest(name=name):

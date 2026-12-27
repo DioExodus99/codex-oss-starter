@@ -2,7 +2,7 @@
 
 A link can still work after a change and send readers to the wrong instructions. Compare two versions of a documentation folder to find those links, check for missing files and flag newly broken headings. Everything runs offline with Python’s standard library.
 
-**[Try it on your docs](TRY.md)** · [Preview a pull request](#review-a-pull-request-in-ci) · [Download the ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/refs/heads/main.zip) · [Share a result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md)
+**[Try it on your docs](TRY.md)** · [Walk through examples](examples/README.md) · [Preview a pull request](#review-a-pull-request-in-ci) · [Download the ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/refs/heads/main.zip) · [Share a result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md)
 
 **See the wrong turn in 30 seconds.** Try the [two-click example on GitHub](#why-did-this-link-get-flagged) or open [setup-swap.html](examples/setup-swap.html) from the extracted ZIP. Select **Swap**, then **Repair** to see how the same working link can land on client instructions and how a named anchor fixes it. The offline illustration needs no Python or JavaScript.
 
@@ -514,6 +514,8 @@ python review_git.py --repo ../my-project --merge-base main HEAD --format markdo
 
 If the warnings are useful, change `fail-on` to `'new'` to fail on newly broken links. Possible section moves remain advisory. The examples request read-only access, check out full history and pin the actions to specific commits. No separate token is needed. The review runs offline once Actions has fetched the tools and repository.
 
+If checkout fails with `mismatched algorithms: client sha256; server sha1`, the reviewer has not started. The examples set `GIT_DEFAULT_HASH: sha1` only on the checkout step so a fresh local repository matches a SHA-1 remote even on a runner that defaults to SHA-256. Use a clean workspace when retrying. This setting does not convert an existing repository.
+
 For projects using earlier pins, choose one of these alternatives.
 
 | Example | When to use it |
@@ -604,6 +606,8 @@ If a terminal or output pipe cannot display a character, text and Markdown repor
 Paths are relative to the scanned directory, using forward slashes. Lines start at one. File and folder errors have null line and target fields. The count includes Markdown files with invalid UTF-8. The report contains original link destinations, so review it before posting it publicly.
 
 ## Check only section links
+
+Run `python demo.py --anchors` from the project folder or `python docs.pyz demo --anchors` with a freshly built bundle. Watch three links break when a heading changes. Fixing both README links still leaves one in `SECURITY.md`. The [walkthrough](examples/README.md) uses temporary files and needs no Git.
 
 Already have a file checker? Run `python check_links.py . --anchors-only --fail-empty` to report missing and ambiguous section names in existing Markdown files. This also works with a partial copy of a documentation folder. It keeps read errors visible. It counts missing files, files used as directories, invalid paths, symlink paths and links outside the scanned folder separately as omitted path warnings. They do not affect the exit code in this mode. In JSON, see `omitted_path_warnings`.
 
