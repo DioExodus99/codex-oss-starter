@@ -560,6 +560,13 @@ def summary_line(raw):
     return line[:497] + "..." if len(raw) > 500 or len(line) > 500 else line
 
 
+def earlier_problems(result):
+    """Summarize existing problems without disclosing their paths or targets."""
+    introduced = len(result["introduced"])
+    count = result.get("current_problems", introduced) - introduced
+    return f"Earlier problems still present: {count}." if count > 0 else ""
+
+
 def markdown_report(result):
     lines = ["## Documentation review", ""]
     if "base_commit" in result:
@@ -568,6 +575,8 @@ def markdown_report(result):
         lines.extend([f"Comparing {origin} to {label}", ""])
     lines.extend([f"Markdown files before: {result['before_files']}. After: {result['after_files']}. "
                   f"No longer reported: {result['no_longer_reported']}.", ""])
+    if earlier := earlier_problems(result):
+        lines.extend([earlier, ""])
     if "bookmark_count" in result:
         lines.extend([f"Saved bookmarks checked: {result['bookmark_count']}.", ""])
     for label, key in (("New problems", "introduced"), ("Possible section moves", "possible_retargets")):
@@ -599,6 +608,8 @@ def report_result(result, output_format, fail_on="all"):
         for group in ("introduced", "possible_retargets"):
             for item in result[group]:
                 print_output(display_text(finding_line(item)))
+        if earlier := earlier_problems(result):
+            print(earlier)
         print(f"New problems: {len(result['introduced'])}. "
               f"No longer reported: {result['no_longer_reported']}. "
               f"Possible retargets: {len(result['possible_retargets'])}.")

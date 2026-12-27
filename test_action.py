@@ -51,6 +51,8 @@ class ActionTests(unittest.TestCase):
         self.assertTrue(text.startswith("Previous step\n## Documentation review"))
         self.assertIn("review #setup-1", text)
         self.assertIn("same section body on line 3", text)
+        self.assertIn("Earlier problems still present: 1.", text)
+        self.assertNotIn("lost.md", text)
         self.assertEqual(self.invoke(policy="all").returncode, 1)
 
     def test_saved_addresses_from_workflow(self):

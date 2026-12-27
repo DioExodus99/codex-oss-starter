@@ -43,6 +43,28 @@ class ReportTests(unittest.TestCase):
         self.assertIn("New problems (0)", result.stdout)
         self.assertIn("Possible section moves (0)", result.stdout)
 
+    def test_carryover_count_in_text_and_markdown_without_old_targets(self):
+        for fmt in ("text", "markdown"):
+            result = self.cli("--format", fmt)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Earlier problems still present: 1.", result.stdout)
+            self.assertNotIn("old.md", result.stdout)
+        (self.after / "index.md").write_text("[old](old.md) [new](new.md)")
+        for fmt in ("text", "markdown"):
+            result = self.cli("--format", fmt)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("Earlier problems still present: 1.", result.stdout)
+            self.assertIn("new.md", result.stdout)
+            self.assertNotIn("old.md", result.stdout)
+
+    def test_no_carryover_message_when_all_old_links_are_gone(self):
+        for content in ("# Clean", "[new](new.md)"):
+            (self.after / "index.md").write_text(content)
+            for fmt in ("text", "markdown"):
+                result = self.cli("--format", fmt, "--fail-on", "never")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("Earlier problems", result.stdout)
+
     def test_failure_policy_preserves_json(self):
         (self.after / "index.md").write_text("[new](new.md)")
         strict = self.cli("--format", "json", "--fail-on", "new")
