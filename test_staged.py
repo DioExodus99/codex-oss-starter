@@ -21,6 +21,14 @@ class StagedTests(unittest.TestCase):
         self.write(name, text)
         self.run_git("add", "--", name)
 
+    def test_staged_duplicate_above_old_link_uses_index_line(self):
+        self.stage("index.md", "[New](lost.md)\n\n[Old](lost.md)")
+        self.write("index.md", "[Old](lost.md)\n\n[New](lost.md)")
+        result = self.cli("--staged", "--format", "json")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["introduced"], [
+            dict(source="index.md", line=1, reason="missing", target="lost.md")])
+
     def test_staged_heading_needs_the_list_indentation(self):
         self.stage("guide.md", "10. Setup\n    ---\n    Server")
         self.write("guide.md", "10. Setup\n---\nServer")

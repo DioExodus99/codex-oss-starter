@@ -18,14 +18,36 @@ from review_docs import ReviewInputError, add_report_options, report_result, rev
 IGNORED_PARTS = {part.encode("utf-8") for part in IGNORE}
 
 
+def isolate_hook_objects(repo, env, git_dir):
+    """Keep incoming objects available only to the repository receiving them."""
+    keys = ("GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_QUARANTINE_PATH")
+    if not git_dir or not any(key in env for key in keys):
+        return
+    caller = Path(git_dir).resolve()
+    if caller == Path(repo).resolve():
+        return
+    # A receive hook needs both the incoming objects and the ordinary store.
+    # Discover the selected repository without asking Git to use either one.
+    stores = {key: env.pop(key) for key in keys if key in env}
+    result = subprocess.run(["git", "--no-pager", "-C", str(repo), "rev-parse", "--git-common-dir"],
+                            capture_output=True, env=env)
+    if not result.returncode:
+        # Linked worktrees share their incoming objects through the common dir.
+        selected = Path(repo) / os.fsdecode(result.stdout.removesuffix(b"\n"))
+        if selected.resolve() == caller:
+            env.update(stores)
+
+
 def git(repo, *args, data=None, check_revision=False):
     # Never fetch missing objects, run a pager or use a replacement ref.
     env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_NO_LAZY_FETCH="1",
                GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1")
-    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+    git_dir = env.pop("GIT_DIR", None)
+    for key in ("GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
                 "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS",
                 "GIT_ICASE_PATHSPECS"):
         env.pop(key, None)
+    isolate_hook_objects(repo, env, git_dir)
     config = ()
     if check_revision:
         # rev-parse --verify can succeed while choosing a tag over a branch.

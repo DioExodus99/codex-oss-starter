@@ -97,6 +97,40 @@ class ReviewTests(unittest.TestCase):
         self.pages("[x](gone)", "[x](gone) [y](gone)")
         self.assertEqual(len(self.result()["introduced"]), 1)
 
+    def test_link_added_above_existing_warning_points_to_new_line(self):
+        old = "## Archive\n\n[Old notes](lost.md)\n"
+        self.pages(old, "[New guide](lost.md)\n\n" + old)
+        report = self.result()
+        self.assertEqual(report["introduced"], [
+            dict(source="README.md", line=1, reason="missing", target="lost.md")])
+        self.assertEqual(report["no_longer_reported"], 0)
+        self.assertEqual((report["previous_problems"], report["current_problems"]), (1, 2))
+
+    def test_reserve_unchanged_lines_before_matching_edited_duplicates(self):
+        old = "[Edit](lost.md)\n[Old](lost.md)\n[Gone](gone.md)"
+        self.pages(old, "[Reworded](lost.md)\n[New](lost.md) [Other](a.md)\n[Old](lost.md)")
+        report = self.result()
+        self.assertEqual([(row["line"], row["target"]) for row in report["introduced"]],
+                         [(2, "lost.md"), (2, "a.md")])
+        self.assertEqual(report["no_longer_reported"], 1)
+
+    def test_match_repeated_warnings_by_physical_line(self):
+        old = "[Old](#missing) [More](#missing)"
+        self.pages(old, "New [Guide](#missing)\u2028[Also](#missing)\n" + old)
+        self.assertEqual([item["line"] for item in self.result()["introduced"]], [1, 1])
+
+    def test_only_read_source_for_extra_copies_of_existing_problems(self):
+        from unittest.mock import patch
+        self.pages("[Past](lost.md)", "[Changed](lost.md)\n[New](new.md)\n[More](new.md)")
+        with patch("review_docs.finding_lines", side_effect=AssertionError("unexpected reread")):
+            self.assertEqual(len(self.result()["introduced"]), 2)
+
+    def test_extra_link_survives_a_failed_line_reread(self):
+        from unittest.mock import patch
+        self.pages("[Old](lost.md)", "[Old](lost.md)\n[New](lost.md)")
+        with patch("review_docs.finding_lines", side_effect=OSError("file changed")):
+            self.assertEqual([row["line"] for row in self.result()["introduced"]], [2])
+
     def test_removed_link(self):
         self.pages("[x](gone)", "fixed")
         self.assertEqual(self.result()["no_longer_reported"], 1)

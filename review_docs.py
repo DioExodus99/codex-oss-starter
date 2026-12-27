@@ -97,11 +97,51 @@ def signature(finding):
     return finding.source, finding.reason, finding.target
 
 
-def compare_findings(previous, current):
-    """Return unmatched findings with multiplicity, ignoring source line shifts."""
+def unchanged_occurrences(before, after, previous, current, candidates):
+    """Reserve matching source lines before pairing up edited warnings in order."""
+    old_rows = defaultdict(list)
+    new_rows = defaultdict(list)
+    for item in previous:
+        if signature(item) in candidates:
+            old_rows[item.source].append(item)
+    for position, item in enumerate(current):
+        if signature(item) in candidates:
+            new_rows[item.source].append((position, item))
+    for source, rows in new_rows.items():
+        try:
+            old = finding_lines(before, source, old_rows[source])
+            new = finding_lines(after, source, (item for _, item in rows))
+        except (ValueError, OSError, RuntimeError):
+            # A partial or changing file still has findings from the scan.
+            # Fall back to the original count-based pairing for this file.
+            continue
+        matches = Counter((signature(item), old[item.line])
+                          for item in old_rows[source] if item.line in old)
+        for position, item in rows:
+            if item.line in new:
+                key = signature(item), new[item.line]
+                if matches[key]:
+                    matches[key] -= 1
+                    yield position
+
+
+def compare_findings(previous, current, *, before=None, after=None):
+    """Count extra occurrences by signature and locate them using unchanged lines."""
     remaining = Counter(map(signature, previous))
+    reserved = set()
+    if remaining and before is not None and after is not None:
+        counts = Counter(map(signature, current))
+        candidates = {key for key, count in counts.items()
+                      if 0 < remaining[key] < count and key[0] != BOOKMARK_SOURCE
+                      and key[2] is not None}
+        if candidates:
+            for position in unchanged_occurrences(before, after, previous, current, candidates):
+                reserved.add(position)
+                remaining[signature(current[position])] -= 1
     introduced = []
-    for item in current:
+    for position, item in enumerate(current):
+        if position in reserved:
+            continue
         key = signature(item)
         if remaining[key]:
             remaining[key] -= 1
@@ -110,11 +150,29 @@ def compare_findings(previous, current):
     return introduced, sum(remaining.values())
 
 
-def read_document(root, document):
+def document_path(root, document):
     path, reason = local_path(root, root, document)
     if reason or not path.is_file():
         raise ValueError("Referenced document changed during review")
-    return path.read_text(encoding="utf-8-sig")
+    return path
+
+
+def read_document(root, document):
+    return document_path(root, document).read_text(encoding="utf-8-sig")
+
+
+def finding_lines(root, document, items):
+    """Keep only physical source lines that could disambiguate a duplicate."""
+    wanted = {item.line for item in items}
+    lines = {}
+    with document_path(root, document).open(encoding="utf-8-sig") as handle:
+        for number, line in enumerate(handle, 1):
+            if number in wanted:
+                lines[number] = line.removesuffix("\n")
+                wanted.remove(number)
+                if not wanted:
+                    break
+    return lines
 
 
 def heading_paths(lines):
@@ -354,7 +412,7 @@ def review(before, after, *, explain=False, follow_edits=False, bookmarks=None,
                                              allow_empty=allow_empty_base, resolve_path=resolve_path)
     new_count, current, links = collect(after, saved, tracked=tracked_after, previous_links=old_links,
                                         resolve_path=resolve_path)
-    introduced, cleared = compare_findings(previous, current)
+    introduced, cleared = compare_findings(previous, current, before=before, after=after)
     explain = explain or follow_edits or check_markers
     moves = {}
     alternatives = {}

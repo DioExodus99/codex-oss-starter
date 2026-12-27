@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -305,6 +306,47 @@ class GitReviewTests(unittest.TestCase):
         self.assertEqual(self.cli("no-such-ref").returncode, 2)
         with self.assertRaises(ValueError):
             review_commits(self.root, "--help")
+
+    def test_foreign_hook_stores_cannot_redirect_a_staged_review(self):
+        from unittest.mock import patch
+        other = self.root.parent / "other project"
+        self.run_git("init", "-q", str(other))
+        (other / "secret.md").write_text("Unrelated", encoding="utf-8")
+        self.run_git("-C", str(other), "add", "secret.md")
+        self.run_git("-C", str(other), "commit", "-qm", "Unrelated")
+        foreign = self.run_git("-C", str(other), "rev-parse", "HEAD").decode().strip()
+        self.write("index.md", "[Broken](gone.md)")
+        self.run_git("add", "index.md")
+        store = other / ".git" / "objects"
+        incoming = store / "incoming"
+        incoming.mkdir()
+        hook = dict(GIT_DIR=str(other / ".git"), GIT_OBJECT_DIRECTORY=str(incoming),
+                    GIT_QUARANTINE_PATH=str(incoming), GIT_ALTERNATE_OBJECT_DIRECTORIES=str(store))
+        with patch.dict(os.environ, hook):
+            result = self.cli("--staged")
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("gone.md", result.stdout)
+            self.assertEqual(self.cli(foreign, foreign).returncode, 2)
+            self.assertEqual(os.environ["GIT_OBJECT_DIRECTORY"], str(incoming))
+
+    def test_same_repository_can_use_incoming_objects_and_alternates(self):
+        from unittest.mock import patch
+        linked = self.root.parent / "linked worktree"
+        self.run_git("worktree", "add", "-q", "--detach", str(linked), "HEAD")
+        store = self.root / ".git" / "objects"
+        incoming = store / "incoming"
+        incoming.mkdir()
+        hook = dict(GIT_DIR=str(self.root / ".git"), GIT_OBJECT_DIRECTORY=str(incoming),
+                    GIT_QUARANTINE_PATH=str(incoming), GIT_ALTERNATE_OBJECT_DIRECTORIES=str(store))
+        with patch.dict(os.environ, hook):
+            tree = self.run_git("rev-parse", "HEAD^{tree}").decode().strip()
+            proposed = self.run_git("commit-tree", tree, "-p", "HEAD", "-m", "Incoming").decode().strip()
+            self.assertEqual(self.cli("HEAD", proposed).returncode, 0)
+            result = review_commits(linked, "HEAD", proposed)
+            self.assertEqual(result["head_commit"], proposed)
+        self.assertEqual(self.cli("HEAD", proposed).returncode, 2)
+        with patch.dict(os.environ, {"GIT_ALTERNATE_OBJECT_DIRECTORIES": str(incoming)}):
+            self.assertEqual(self.cli("HEAD", proposed).returncode, 0)
 
     def test_branch_tag_collision_requires_a_qualified_revision(self):
         name = "private-release"

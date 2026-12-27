@@ -315,6 +315,8 @@ This compares the Git index with `HEAD`. If you stage a broken link and fix it o
 
 Use `python docs.pyz git --staged --repo ../my-project --format markdown --fail-on new` from a folder containing the portable tool. To compare with a different local base, use `python review_git.py --staged main`. The staged mode cannot take a second revision or `--merge-base`. It requires a non-bare repository, an existing base commit and a resolved index. In this default mode both versions need at least one Markdown file. It reads the repository's normal index and ignores an alternate `GIT_INDEX_FILE`.
 
+From a receive hook, use `python review_git.py --repo ../other-project --staged` to review a separate checkout. Git can give the hook temporary access to incoming objects. The reviewer keeps those available when reviewing the receiving repository and ignores the hook’s object directories when checking a different project.
+
 If your Git configuration points `diff.orderFile` at a missing file, staged review still works. The reviewer ignores that display order for its own command and leaves your settings alone. To inspect the staged filenames with the same override, run this in your project.
 
 ~~~sh
@@ -758,6 +760,8 @@ python review_docs.py examples/before examples/after --explain
 The second command runs the included section swap. Expect one possible retarget and exit status 1. The reviewer reuses each verified file path and decoded heading ID when comparing sections. For example, two links to `guide.md?tab=1#%73etup` both refer to `setup`. The report keeps each occurrence, its line number and the original link spelling.
 
 [The review command](review_docs.py) checks headings and file paths in both trees. Moving an old warning to a new line does not make it a new problem. Warnings are matched by source file, reason and link target, counting repeated occurrences. If the source file is renamed or the target is spelled differently, it can count as new. A warning can disappear because a link was removed.
+
+If you add `[New guide](lost.md)` above an existing `[Old notes](lost.md)`, the review reports the **new guide** line. It matches unchanged source lines first, then pairs remaining warnings in reading order. Identical copies can still be indistinguishable. Run `python -m unittest -v test_review.ReviewTests.test_link_added_above_existing_warning_points_to_new_line` to try the example in temporary folders.
 
 The reviewer still checks file paths and anchors in both snapshots when a guide stays unchanged. It skips rebuilding the section comparison indexes for identical decoded text. A linked document with invalid UTF-8 is reported as a file problem. The reviewer skips move suggestions that depend on the unreadable document and continues with other guides. A previously reported encoding problem that persists is included in the current problem count. Use `python check_links.py . --anchors` to list all existing issues.
 
