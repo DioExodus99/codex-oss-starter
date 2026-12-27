@@ -10,7 +10,7 @@ from urllib.parse import unquote, urlsplit
 
 from check_links import (BULLET, FOOTNOTE, IGNORE, TASK_MARKER, Finding, containers, destination,
                          display_text, document_content, label_key, local_path, print_output,
-                         problem, scan, section_levels, title_slug)
+                         problem, scan, section_levels, strip_underscore_emphasis, title_slug)
 from compare_sections import Move, add_edit_option, compare, index, marker_conflicts
 
 
@@ -210,7 +210,7 @@ def scoped_contexts(headings, groups, repeated, ambiguous):
     return contexts
 
 
-ROW_LINK = re.compile(r"\[(?P<label>[\w .:/+#(),-]+)\]"
+ROW_LINK = re.compile(r"\[(?P<label>(?P<tick>`?)[\w .:/+#(),-]+(?P=tick))\]"
                       r"(?:(?P<inline>\([ \t]*)|\[(?P<ref>[\w .:/+#(),-]*)\])?")
 
 
@@ -223,18 +223,27 @@ def inline_row(raw, refs, line, lookup):
     if bullet and (task := TASK_MARKER.match(text, bullet.end())):
         text = text[task.end():]
     prefix = raw[:len(raw) - len(text)]
-    if any(c in text for c in "\\!`"):
+    if any(c in text for c in "\\!"):
         return None
     # The scan groups links by anchor, so the input order may differ from the row.
     anchors = {target: (doc, anchor) for doc, anchor, target in refs}
     labels = set()
     documents, parts, ordered = [], [], []
-    start = end = angled_count = 0
+    start = end = angled_count = code_count = 0
     expected_openings = len(refs)
     for match in ROW_LINK.finditer(text):
         if match.start() < end:
             return None
-        label = label_key(match["label"])
+        raw_label = match["label"]
+        # Require distinct visible labels. Code delimiters still matter for
+        # a shortcut or collapsed reference and for matching the row layout.
+        if match["tick"]:
+            code_count += 1
+            label = label_key(raw_label[1:-1])
+        elif "_" in raw_label:
+            label = label_key(strip_underscore_emphasis(raw_label))
+        else:
+            label = label_key(raw_label)
         if not label or label in labels:
             return None
         if match["inline"]:
@@ -254,7 +263,7 @@ def inline_row(raw, refs, line, lookup):
         else:
             # Retain both the visible label and the reference name in the layout.
             expected_openings += int(match["ref"] is not None)
-            target = lookup(label_key(match["ref"]) if match["ref"] else label)
+            target = lookup(label_key(match["ref"] or raw_label))
             end = match.end()
         if target not in anchors:
             return None
@@ -262,8 +271,8 @@ def inline_row(raw, refs, line, lookup):
         doc, anchor = anchors[target]
         documents.append(doc)
         ordered.append((anchor, line, target))
-    # Extra brackets could introduce a nested link, HTML or an autolink.
-    if (text.count("[") != expected_openings
+    # Reject other code spans, nested links, HTML and autolinks.
+    if (text.count("[") != expected_openings or text.count("`") != 2 * code_count
             or text.count("<") != angled_count or text.count(">") != angled_count):
         return None
     if Counter(target for _, _, target in ordered) != Counter(target for _, _, target in refs):

@@ -495,6 +495,44 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual(len(warnings), 2)
                 self.assertTrue(all("link_position" not in w for w in warnings))
 
+    def test_code_labels_keep_only_the_stale_api_link(self):
+        self.docs()
+        for row in ('[`serve()`](<guide.md#{}> "Run") | [`stop()`](guide.md#{})',
+                    '[`serve()`][s] | [Stop](guide.md#{1})\n\n[s]: guide.md#{0}',
+                    '[`serve()`][] | [`stop()`]\n\n[`serve()`]: guide.md#{}\n[`stop()`]: guide.md#{}'):
+            with self.subTest(row=row):
+                before = row.format("go", "go-1")
+                self.pages(before, row.format("go-1", "go"))
+                self.assertEqual(self.result()["possible_retargets"], [])
+                self.pages(before, row.format("go-1", "go-1"))
+                warning, = self.result()["possible_retargets"]
+                self.assertEqual((warning["line"], warning["link_position"], warning["suggested_anchor"]),
+                                 (1, 2, "go"))
+
+    def test_code_reference_keys_keep_their_backticks(self):
+        self.docs()
+        row = ("[`run()`][] | [`stop()`]\n\n[`run()`]: guide.md#go\n[`stop()`]: guide.md#go-1\n"
+               "[run()]: guide.md#{}\n[stop()]: guide.md#{}")
+        self.pages(row.format("go", "go-1"), row.format("go-1", "go"))
+        warnings = self.result()["possible_retargets"]
+        self.assertEqual(sorted((w["link_position"], w["suggested_anchor"]) for w in warnings),
+                         [(1, "go-1"), (2, "go")])
+
+    def test_code_labels_need_distinct_names_and_stable_markup(self):
+        self.docs()
+        row = "[`run()`](guide.md#{}) | [Stop](guide.md#{})"
+        for pattern in (row.replace("Stop", "RUN()"), row.replace("Stop", "_run()_"),
+                        row.replace("Stop", "` RUN() `"), row.replace("Stop", "` `"),
+                        row.replace("Stop", "Do `stop`"), row.replace("Stop", "``stop``"),
+                        row + " `extra`", row + " [`extra`](other.md)"):
+            with self.subTest(pattern=pattern):
+                self.pages(pattern.format("go", "go-1"), pattern.format("go-1", "go"))
+                warnings = self.result()["possible_retargets"]
+                self.assertEqual(len(warnings), 2)
+                self.assertTrue(all("link_position" not in w for w in warnings))
+        self.pages(row.format("go", "go-1"), row.format("go-1", "go").replace("`", ""))
+        self.assertEqual(len(self.result()["possible_retargets"]), 2)
+
     def test_titled_api_menu_keeps_the_position_of_a_stale_link(self):
         for folder, text in ((self.before, "# Go\nOne\n# Go\nTwo"),
                              (self.after, "# Go\nTwo\n# Go\nOne")):

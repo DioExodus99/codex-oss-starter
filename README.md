@@ -854,6 +854,14 @@ with TemporaryDirectory() as temp:
 PY
 ~~~
 
+For function names, try this replacement for the `menu =` line. Keep one pair of backticks around each complete name in both versions.
+
+~~~python
+        menu = f'[`serve()`](<API guide.md#{first}>) | [`connect()`](<API guide.md#setup-1>)'
+~~~
+
+The result `2 setup` points to `connect()`. The reviewer recognizes the repair to `serve()`. Identical visible names, changed formatting and extra code on the line can still leave warnings without positions.
+
 To try the same swap with references, replace the `menu =` line above with these lines and run the example again.
 
 ~~~python
