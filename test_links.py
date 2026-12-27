@@ -435,6 +435,39 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(self.extract(prefix + "[ok](\n  guide.md)\n[ok](x)"),
                          [(1, "guide.md"), (3, "x")])
 
+    def test_only_complete_markdown_entities_change_a_destination(self):
+        for token, expected in [
+            ("&copycat;", "&copycat;"), ("&notebook;", "&notebook;"),
+            ("&copy", "&copy"), ("&copy;", "©"), ("&amp;copy;", "&copy;"),
+            (r"\&copy;", "&copy;"), ("&#169;", "©"), ("&#xA9;", "©"),
+        ]:
+            with self.subTest(token=token):
+                text = f"[a](a{token}.md) [b][ref]\n\n[ref]: a{token}.md"
+                self.assertEqual(self.extract(text), [(1, f"a{expected}.md")] * 2)
+
+    def test_query_words_do_not_collapse_two_distinct_heading_ids(self):
+        from check_links import sections
+        text = ("## Search ?q=blue&copy=1\n"
+                "## Search ?q=blue&not=1\n"
+                "## Search ?q=blue&copy=1\n")
+        self.assertEqual([s.anchor for s in sections(text.splitlines())],
+                         ["search-qbluecopy1", "search-qbluenot1", "search-qbluecopy1-1"])
+
+    def test_decode_heading_entities_once_outside_literal_code(self):
+        from check_links import slug
+        for title, expected in [
+            ("Use &copy; now", "use--now"),
+            ("Use &copycat; now", "use-copycat-now"),
+            (r"Use \&copy; now", "use-copy-now"),
+            (r"Use \\&copy; now", "use--now"),
+            ("Use &amp;copy; now", "use-copy-now"),
+            ("Use &#65; and &#x42;", "use-a-and-b"),
+            ("Use &#65 and &#00000066;", "use-65-and-00000066"),
+            (r"Use `\_init` and `\&copy;`", "use-_init-and-copy"),
+        ]:
+            with self.subTest(title=title):
+                self.assertEqual(slug(title), expected)
+
     def test_entities_and_escapes(self):
         self.assertEqual(self.extract(r"[x\]](a&amp;b\(c\) (title))"), [(1, "a&b(c)")])
 

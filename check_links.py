@@ -24,6 +24,21 @@ TICKS = re.compile(r"`+")
 ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])|&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]+);")
 
 
+def markdown_unescape(value):
+    """Decode punctuation escapes and complete Markdown entities once."""
+    def replace(match):
+        if match[1]:
+            return match[1]
+        token = match[0]
+        if token.startswith("&#"):
+            return html.unescape(token)
+        # HTML also accepts some shorter names without a semicolon. That
+        # would change the literal Markdown filename &notebook;.md.
+        return html.entities.html5.get(token[1:], token)
+
+    return ESCAPE.sub(replace, value) if "&" in value or "\\" in value else value
+
+
 def destination(line, start, *, as_definition=False, unfinished=None):
     """Read one destination, respecting balanced parentheses and backslashes."""
     while start < len(line) and line[start] in " \t\n":
@@ -68,7 +83,7 @@ def destination(line, start, *, as_definition=False, unfinished=None):
     end = terminator.match(line, i + int(angled))
     if end:
         raw = line[start:i]
-        return ESCAPE.sub(lambda m: m[1] or html.unescape(m[0]), raw), end.end()
+        return markdown_unescape(raw), end.end()
 
 
 def copyable_destination(target):
@@ -676,8 +691,8 @@ class AnchorCounts(Counter):
     """Anchor frequencies plus the headings that produced generated IDs."""
 
 
-# Protect literal syntax until the heading's single HTML decoding pass.
-CODE_ESCAPES = str.maketrans({c: f"&#{ord(c)};" for c in "&<>[]()_"})
+# Protect literal syntax until the heading's single Markdown decoding pass.
+CODE_ESCAPES = str.maketrans({c: f"&#{ord(c)};" for c in "&<>[]()_\\"})
 
 
 def protect_heading_code(title):
@@ -726,7 +741,7 @@ def title_slug(text):
         text = protect_heading_code(text)
     if "_" in text:
         text = strip_underscore_emphasis(text)
-    text = html.unescape(text).strip().lower()
+    text = markdown_unescape(text).strip().lower()
     return "".join("-" if char == " " else char for char in text
                    if char in " -_" or unicodedata.category(char)[0] in "LMN")
 

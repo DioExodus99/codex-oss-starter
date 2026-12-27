@@ -710,6 +710,18 @@ Connect the client.
 
 Both headings display “Setup”, so the second gets `#setup-1`. The checker still checks each link destination. Change the last line to `[install]: gone.md` to see a missing file on the first heading’s line. An undefined reference stays literal.
 
+Query parameters in a heading can look like HTML entities. In this example, `&copy=1` contributes the word `copy` to the ID. The complete entity `&copy;` renders as ©. Save this as `api.md` in an empty folder and run `python check_links.py path/to/folder --anchors`. Both links should pass.
+
+~~~md
+[Copy](#search-qbluecopy1) and [Exclude](#search-qbluenot1)
+
+## Search ?q=blue&copy=1
+
+## Search ?q=blue&not=1
+~~~
+
+The same rule protects filenames. A Markdown link to `a&notebook;.md` keeps its literal spelling because `&notebook;` is not a named entity. Raw HTML uses its own parsing rules.
+
 For API guides, the checker preserves underscores inside code spans, escaped underscores and the middle of identifiers. It removes paired emphasis around a name. Save this as `api.md` in an empty folder and run `python check_links.py path/to/folder --anchors`. All five links should pass. Change `#user_id` to `#__user_id__` to see a missing anchor.
 
 ~~~md

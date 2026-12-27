@@ -29,6 +29,15 @@ class StagedTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["introduced"], [
             dict(source="index.md", line=1, reason="missing", target="lost.md")])
 
+    def test_staged_query_parameter_keeps_its_heading_id(self):
+        self.stage("guide.md", "## Search ?q=blue&copy=1")
+        self.stage("index.md", "[Find](guide.md#search-qbluecopy1)")
+        self.write("guide.md", "## Search ?q=blue&not=1")
+        self.assertEqual(review_commits(self.root, self.first, staged=True)["introduced"], [])
+        self.run_git("add", "guide.md")
+        issue, = review_commits(self.root, self.first, staged=True)["introduced"]
+        self.assertEqual((issue["target"], issue["reason"]), ("guide.md#search-qbluecopy1", "missing anchor"))
+
     def test_staged_heading_needs_the_list_indentation(self):
         self.stage("guide.md", "10. Setup\n    ---\n    Server")
         self.write("guide.md", "10. Setup\n---\nServer")
