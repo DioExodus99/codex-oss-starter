@@ -988,6 +988,18 @@ It handles balanced parentheses, common fences and a destination starting on the
 [guide]: CONTRIBUTING.md
 ~~~
 
+In long paragraphs, the checker jumps to Markdown punctuation and keeps the original line numbers. It also skips the extra pass for HTML anchors when a page contains no `<`. Try a long generated paragraph with a code example in the middle and one real link at the end.
+
+~~~sh
+python - <<'PY'
+from check_links import targets
+
+prose = "Plain text. " * 5000
+lines = [prose + "`[example](ignore.md)`", prose + "[Read](guide.md)"]
+print(list(targets(lines)))  # [(2, 'guide.md')]
+PY
+~~~
+
 If a generator leaves a long run of unfinished links on one line, the checker skips repeated scans of bare destinations it already knows cannot close. It still checks complete links inside that text. Try this in the checkout.
 
 ~~~sh

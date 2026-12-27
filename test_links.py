@@ -406,6 +406,32 @@ class ParserTests(unittest.TestCase):
     def test_balanced(self):
         self.assertEqual(self.extract("![a [b]](x(y(z)).png 't')"), [(1, "x(y(z)).png")])
 
+    def test_inline_skips_prose_and_keeps_exact_link_offsets(self):
+        from check_links import inline
+
+        class Counted(str):
+            reads = 0
+
+            def __getitem__(self, key):
+                self.reads += 1
+                return super().__getitem__(key)
+
+        prose = "A long introduction. " * 500
+        prefix = prose + r"\[escaped](skip) " + "`[example](skip)` " + prose
+        text = Counted(prefix + "![Map](map.png) " + prose + '[Read](guide.md)')
+        self.assertEqual(inline(text, {}), [(len(prefix) + 1, "map.png"), (text.index("[Read]"), "guide.md")])
+        self.assertLess(text.reads, 500)
+
+    def test_heading_only_page_needs_no_second_block_parse(self):
+        from unittest.mock import patch
+        from check_links import anchor_counts, content
+
+        lines = ["# Setup", "Read [this](#setup)", "## Setup"]
+        with patch("check_links.content", wraps=content) as parse:
+            self.assertEqual(anchor_counts(iter(lines)), {"setup": 1, "setup-1": 1})
+            self.assertEqual(parse.call_count, 1)
+        self.assertEqual(anchor_counts(lines + ['<a id="setup"></a>']), {"setup": 2, "setup-1": 1})
+
     def test_unfinished_links_do_not_rescan_the_entire_suffix(self):
         from check_links import inline
 

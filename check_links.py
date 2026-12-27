@@ -21,6 +21,7 @@ TAIL = r"""(?:[ \t\n]+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\
 END = re.compile(TAIL + r"\)")
 DEFINITION_END = re.compile(TAIL + r"\Z")
 TICKS = re.compile(r"`+")
+INLINE_MARK = re.compile(r"[\[\]\\!`<]")
 ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])|&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]+);")
 
 
@@ -205,6 +206,8 @@ def raw_links(text, anchors=None):
 def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, markup=None,
            note_refs=None):
     """Return destination offsets in reading order for a single paragraph."""
+    if code_spans is None and "[" not in line and "<" not in line:
+        return []
     # Pair equal-length runs. Skipping code in place keeps text on either
     # side separate, so a code span cannot join a label to a destination.
     runs = list(TICKS.finditer(line))
@@ -225,7 +228,10 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, m
     active_image = 0
     last_link = -1
     unfinished = set()
-    while i < len(line):
+    # Jump between syntax characters in the original string. Keeping the
+    # offsets intact matters for wrapped labels and links after code spans.
+    while mark := INLINE_MARK.search(line, i):
+        i = mark.start()
         if i in closing:
             if code_spans is not None:
                 start = TICKS.match(line, i).end()
@@ -823,6 +829,9 @@ def anchor_counts(source, headings=None):
     headings = list(headings)
     anchors = AnchorCounts(item.anchor for item in headings)
     anchors.heading_sections = {item.anchor: item for item in headings}
+    # Only literal HTML can add an explicit anchor to the generated IDs.
+    if not any("<" in line for line in source):
+        return anchors
     definitions = {}
     image_paragraphs = []
     body = (document_content(source, definitions) if any("[^" in line for line in source)
