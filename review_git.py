@@ -4,6 +4,7 @@ from bisect import bisect_left
 from functools import lru_cache
 import os
 from pathlib import Path, PureWindowsPath
+import re
 import shutil
 import subprocess
 import sys
@@ -17,7 +18,7 @@ from review_docs import ReviewInputError, add_report_options, report_result, rev
 IGNORED_PARTS = {part.encode("utf-8") for part in IGNORE}
 
 
-def git(repo, *args, data=None):
+def git(repo, *args, data=None, check_revision=False):
     # Never fetch missing objects, run a pager or use a replacement ref.
     env = dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_NO_LAZY_FETCH="1",
                GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1")
@@ -25,17 +26,36 @@ def git(repo, *args, data=None):
                 "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS",
                 "GIT_ICASE_PATHSPECS"):
         env.pop(key, None)
-    p = subprocess.run(["git", "--no-pager", "-C", str(repo), *args],
+    config = ()
+    if check_revision:
+        # rev-parse --verify can succeed while choosing a tag over a branch.
+        # Make this Git diagnostic consistent without touching user settings.
+        env["LC_ALL"] = "C"
+        config = ("-c", "core.warnAmbiguousRefs=true")
+    p = subprocess.run(["git", "--no-pager", "-C", str(repo), *config, *args],
                        input=data, capture_output=True, env=env)
     if p.returncode:
         raise ValueError(f"Git {args[0]} failed. Check the repository and local history.")
+    if check_revision:
+        for line in p.stderr.splitlines():
+            match = re.fullmatch(rb"warning: refname '(.+)' is ambiguous\.?", line)
+            if not match:
+                continue
+            # Git ignores a same-named ref for a full object ID. A shorter
+            # prefix can resolve to that ref instead. Use this repo's ID size.
+            name = match[1]
+            if len(name) == len(p.stdout.strip()) and re.fullmatch(rb"[0-9a-fA-F]+", name):
+                continue
+            raise ReviewInputError("Ambiguous revision. Use refs/heads/<branch>, "
+                                   "refs/tags/<tag> or a full commit ID.")
     return p.stdout
 
 
 def commit(repo, ref):
     if not ref or ref.startswith("-") or any(c in ref for c in "\r\n\0"):
         raise ValueError("Invalid revision")
-    return git(repo, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}").decode().strip()
+    return git(repo, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}",
+               check_revision=True).decode().strip()
 
 
 def relative_path(name):
@@ -253,12 +273,16 @@ def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
     else:
         try:
             first = commit(repo, base)
+        except ReviewInputError:
+            raise
         except ValueError:
             hint = " Before a first commit use --staged --empty-base." if staged and base == "HEAD" else ""
             raise ReviewInputError("Cannot resolve the base commit. Check the repository, "
                                    "revision and local history." + hint) from None
     try:
         last = None if staged else commit(repo, "HEAD" if head is None else head)
+    except ReviewInputError:
+        raise
     except ValueError:
         raise ReviewInputError("Cannot resolve the head commit. Check the proposed revision "
                                "and local checkout history.") from None

@@ -273,6 +273,14 @@ This compares the common ancestor with the proposed commit. It leaves the curren
 python review_git.py HEAD~1 HEAD --format json
 ~~~
 
+If a tag and a branch both use `release`, Git can silently choose the tag when warnings are disabled. The reviewer and bookmark tracer stop with exit code 2 when Git reports a name collision, even with `--fail-on never` on a review. Choose a full commit ID or spell out the ref. For example, to compare the release branch with the current commit, run
+
+~~~sh
+python review_git.py --repo ../my-project refs/heads/release HEAD
+~~~
+
+Use `refs/tags/release` for the tag. To try both outcomes in a temporary repository, run `python -m unittest -v test_git.GitReviewTests.test_branch_tag_collision_requires_a_qualified_revision` from this checkout.
+
 The JSON includes both resolved commit IDs, new problems, possible section moves and the number of findings that disappeared. By default, exit 0 means no new warnings, 1 means review the changes, and 2 means the comparison could not run. Start with an advisory check. A move can be intentional, and a missing warning may mean someone deleted the link.
 
 The reviewer writes only the scanned Markdown documents to temporary directories. It checks other files against Git's in-memory list of paths. For example, a link to `assets/my%20plot.png` requires the tracked file `assets/my plot.png` with that exact spelling. A link to `assets/` needs at least one tracked regular file below it. No image bytes or empty asset placeholders are needed. The reviewer skips symlinks and submodules and does not download missing history. Both revisions need at least one scanned Markdown file. Large trees still need memory for the two inventories. Use [the folder comparison](#review-a-documentation-change) for uncommitted edits.
@@ -887,6 +895,16 @@ The checker reads each paragraph as a unit. Labels, code spans and link titles c
 ~~~md
 [![Preview](thumb.png)](guide.md)
 ~~~
+
+There is one trap with badges. Save this as `guide.md` in an empty folder and run `python check_links.py path/to/folder`.
+
+~~~md
+[![Build [CI]](badge.svg)](build.md)
+
+[CI]: ci.md
+~~~
+
+Only `badge.svg` is missing. The reference inside the image description resolves, so the surrounding link cannot form and `(build.md)` stays literal. The description contributes no clickable link of its own. Remove the definition and the checker also reports `build.md`.
 
 HTML inside a resolved image description contributes no destination. To see this, save the following as `guide.md` beside a file named `thumb.png` and run `python check_links.py path/to/folder --anchors`.
 

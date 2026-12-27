@@ -306,6 +306,50 @@ class GitReviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             review_commits(self.root, "--help")
 
+    def test_branch_tag_collision_requires_a_qualified_revision(self):
+        name = "private-release"
+        self.run_git("branch", name, self.first)
+        self.write("index.md", "[New](gone.md)")
+        head = self.save()
+        self.run_git("tag", name, head)
+        self.run_git("config", "core.warnAmbiguousRefs", "false")
+        for args in (("--staged", name), ("--merge-base", name, "HEAD"),
+                     (self.first, name), (name + "~0", head)):
+            with self.subTest(args=args):
+                result = self.cli(*args, "--format", "json", "--fail-on", "never")
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("Ambiguous revision", result.stderr)
+                self.assertIn("refs/heads/", result.stderr)
+                self.assertIn("refs/tags/", result.stderr)
+                self.assertNotIn(name, result.stderr)
+        branch = self.cli("--staged", "refs/heads/" + name)
+        self.assertEqual(branch.returncode, 1, branch.stderr)
+        self.assertIn("gone.md", branch.stdout)
+        self.assertEqual(self.cli("--staged", "refs/tags/" + name).returncode, 0)
+        self.assertEqual(self.run_git("config", "--get", "core.warnAmbiguousRefs").strip(), b"false")
+
+    def test_short_object_name_can_collide_but_full_id_still_works(self):
+        self.write("index.md", "[New](gone.md)")
+        self.save()
+        self.run_git("tag", self.first[:12], "HEAD")
+        self.run_git("tag", self.first, "HEAD")
+        short = self.cli(self.first[:12], "HEAD")
+        self.assertEqual(short.returncode, 2, short.stderr)
+        self.assertIn("Ambiguous revision", short.stderr)
+        full = self.cli(self.first, "HEAD")
+        self.assertEqual(full.returncode, 1, full.stderr)
+        self.assertIn("gone.md", full.stdout)
+
+    def test_unrelated_git_diagnostics_do_not_reject_a_revision(self):
+        from unittest.mock import patch
+        from review_git import commit
+        warnings = (b"warning: message mentions warning: refname 'release' is ambiguous.\n"
+                    b"warning: refname 'release' is ambiguous. More details\n")
+        result = subprocess.CompletedProcess([], 0, self.first.encode() + b"\n", warnings)
+        with patch("subprocess.run", return_value=result):
+            self.assertEqual(commit(self.root, "release"), self.first)
+
     def test_git_symlink_is_not_followed(self):
         oid = subprocess.check_output(["git", "-C", str(self.root), "hash-object", "-w", "--stdin"],
                                       input=b"guide.md").decode().strip()

@@ -614,6 +614,24 @@ class ParserTests(unittest.TestCase):
     def test_linked_image(self):
         self.assertEqual(self.extract("[![alt](pic.png)](guide)"), [(1, "guide"), (1, "pic.png")])
 
+    def test_image_description_link_disables_outer_link_but_not_other_badges(self):
+        doc = ("[![Build [CI]](badge.svg)](build.md) [![Tests](tests.svg)](tests.md)\n"
+               "[![See [terms](license.md)](icon.svg)](release.md) [Guide](guide.md)")
+        expected = [(1, "badge.svg"), (1, "tests.md"), (1, "tests.svg"),
+                    (2, "icon.svg"), (2, "guide.md")]
+        self.assertEqual(self.extract(doc + "\n\n[CI]: ci.md"), expected)
+        self.assertEqual(self.extract(doc), [(1, "build.md"), *expected])
+
+    def test_only_resolved_description_links_disable_outer_links(self):
+        doc = (r"[![Build \[CI\]](one.svg)](one.md) [![Build `[CI]`](two.svg)](two.md)"
+               "\n[![Build [CI]][badge]][report]\n\n"
+               "[CI]: ci.md\n[badge]: three.svg\n[report]: report.md")
+        # The last [report] still resolves as a standalone shortcut after the image.
+        self.assertEqual(self.extract(doc), [
+            (1, "one.md"), (1, "one.svg"), (1, "two.md"), (1, "two.svg"),
+            (2, "three.svg"), (2, "report.md"),
+        ])
+
     def test_alt_label_hides_link(self):
         self.assertEqual(self.extract("![example [alt](a)](pic.png)"), [(1, "pic.png")])
 

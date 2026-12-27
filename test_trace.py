@@ -139,6 +139,17 @@ class TraceTests(unittest.TestCase):
         self.assertIsNone(data["first_change"])
         self.assertEqual(data["anchor"], "café")
 
+    def test_ambiguous_base_cannot_hide_a_section_move(self):
+        self.run_git("branch", "release", self.first)
+        self.change("# Setup\nClient\n# Setup\nServer")
+        self.run_git("tag", "release", "HEAD")
+        result = self.cli("guide.md", "setup", "release", "--format", "json")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("Ambiguous revision", result.stderr)
+        report = trace(self.root, "guide.md", "setup", "refs/heads/release")
+        self.assertEqual(report["events"][-1]["status"], "moved")
+
     def test_disjoint_branch(self):
         base = self.change("# Setup\nUnrelated")
         self.run_git("checkout", "-q", "--detach", self.first)

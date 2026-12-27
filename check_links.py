@@ -230,20 +230,21 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, m
             continue
         if line[i] == "!" and line.startswith("![", i):
             active_image += 1
-            brackets.append((i + 1, True, len(found), active_image))
+            brackets.append((i + 1, True, len(found)))
             i += 2
             continue
         if line[i] == "[":
-            brackets.append((i, False, len(found), active_image))
+            brackets.append((i, False, len(found)))
         elif line[i] == "]" and brackets:
-            opening, image, start, level = brackets.pop()
+            opening, image, start = brackets.pop()
             if (note_refs is not None and not brackets and not image
                     and i - opening <= 1000 and line.startswith("[^", opening)):
                 note_refs.add(label_key(line[opening + 2:i]))
             if image:
                 active_image -= 1
-            elif opening < last_link and level == 0:
-                # A link cannot contain another link.
+            elif opening < last_link:
+                # Even a link in an image description disables earlier link
+                # openers. The image itself can still resolve and hide its alt links.
                 i += 1
                 continue
             parsed = None
@@ -270,7 +271,7 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, m
                     del found[start:]
                     while pending_anchors and pending_anchors[-1][0] > opening:
                         pending_anchors.pop()
-                elif level == 0:
+                else:
                     last_link = opening
                 found.append((opening, target))
                 continue
