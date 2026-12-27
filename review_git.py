@@ -11,7 +11,7 @@ import sys
 from tempfile import TemporaryDirectory
 from urllib.parse import quote, unquote, urlsplit
 
-from check_links import IGNORE, local_path, problem
+from check_links import IGNORE, copyable_destination, local_path, problem
 from review_docs import ReviewInputError, add_report_options, report_result, review, write_html_report
 
 
@@ -273,8 +273,8 @@ def suggest_renames(report, root, before, after):
             target = "/" + replacement
         else:
             target = Path(os.path.relpath(root / replacement, source.parent)).as_posix()
-        candidate = url._replace(path=quote(target)).geturl()
-        if problem(root, source, candidate, cache):
+        candidate = copyable_destination(url._replace(path=quote(target)).geturl())
+        if candidate is None or problem(root, source, candidate, cache):
             continue
         if not url.fragment or cache.get(root / replacement) is not None:
             item["suggested_target"] = candidate

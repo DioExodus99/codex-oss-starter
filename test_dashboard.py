@@ -90,6 +90,38 @@ class DashboardTests(unittest.TestCase):
         self.run_report(1, ".")
         self.assertNotIn("Suggested destination", self.out.read_text(encoding="utf-8"))
 
+    def test_pasted_preview_reaches_the_same_file_and_one_verified_heading(self):
+        from check_links import scan
+
+        page = self.root / "index.md"
+        for name, target in [
+            ("guide).md", r"guide\).md?v=2&lang=en#instal"),
+            ("guide(.md", r"guide\(.md#instal"),
+            ("guide (1).md", "<guide (1).md#instal>"),
+            ("guide&amp;.md", "guide&amp;amp;.md#instal"),
+            ("guide one).md", r"guide%20one\).md#instal"),
+        ]:
+            with self.subTest(target=target):
+                guide = self.root / name
+                guide.write_text("## Install")
+                page.write_text(f"[Read]({target})")
+                previews = {}
+                _, (issue,), _ = scan_report(self.root, True, previews)
+                proposal = previews[issue].destination
+                page.write_text(f"[Read]({proposal})")
+                verified = []
+                _, errors = scan(self.root, anchors=True, on_valid_anchor=lambda *args: verified.append(args))
+                self.assertEqual(errors, [])
+                self.assertEqual(verified, [("index.md", 1, proposal, guide.resolve(), "install")])
+
+    def test_preview_skips_a_query_that_would_close_the_link(self):
+        (self.root / "guide.md").write_text("## Install")
+        (self.root / "index.md").write_text(r"[Read](guide.md?v=2\)#instal)")
+        previews = {}
+        _, (issue,), _ = scan_report(self.root, False, previews)
+        self.assertEqual(issue.reason, "missing anchor")
+        self.assertEqual(previews, {})
+
     def test_heading_preview_leaves_out_editor_comments(self):
         (self.root / "guide.md").write_text("## Install<!-- internal note -->\n\n[use](#instal)")
         self.run_report(1, ".", "--preview", archive=True)

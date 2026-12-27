@@ -85,7 +85,32 @@ In the demo report, search for `Quick install` or `#quick-install` and expand th
 python . dashboard ../my-project --preview --map --output repairs.html
 ~~~
 
-For your own scan, add `--preview` to include suggested destinations. You can omit `--map`. For generated heading IDs, the preview includes the heading text and source line so you can check the proposed fragment in context. Custom HTML anchors have no heading context to display. The preview preserves the path and query and replaces only the fragment. It skips missing files, duplicate IDs, weak matches and close ties. It also rejects character-similar but structurally different IDs: for example, `#server` does not suggest `#observer`, and `#install` does not suggest `#uninstall`. Clear typos such as `#instal` → `#install` and whole-word additions such as `#install` → `#quick-install` can still appear. Repeated references to the same broken ID share a single lookup. No project files are edited and the original finding still counts.
+For your own scan, add `--preview` to include suggested destinations. You can omit `--map`. For generated heading IDs, the preview includes the heading text and source line so you can check the proposed fragment in context. Custom HTML anchors have no heading context to display. The preview points to the same file and keeps the query. It can percent-encode a filename so the suggestion works inside Markdown parentheses. It skips missing files, duplicate IDs, weak matches and close ties. It also rejects character-similar but structurally different IDs: for example, `#server` does not suggest `#observer`, and `#install` does not suggest `#uninstall`. Clear typos such as `#instal` → `#install` and whole-word additions such as `#install` → `#quick-install` can still appear. Repeated references to the same broken ID share a single lookup. No project files are edited and the original finding still counts.
+
+Try a filename with an escaped closing parenthesis. This example copies the suggestion into a temporary page and checks that one link still reaches the heading.
+
+~~~sh
+python - <<'PY'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from check_links import scan
+from dashboard import scan_report
+
+with TemporaryDirectory() as folder:
+    root = Path(folder)
+    (root / "guide).md").write_text("## Install")
+    page = root / "index.md"
+    page.write_text(r"[Read](guide\).md#instal)")
+    previews = {}
+    _, (issue,), _ = scan_report(root, False, previews)
+    target = previews[issue].destination
+    print(target)  # guide%29.md#install
+    page.write_text(f"[Read]({target})")
+    hits = []
+    _, errors = scan(root, anchors=True, on_valid_anchor=lambda *args: hits.append(args[2]))
+    assert hits == [target] and not errors
+PY
+~~~
 
 The preview keeps numbers intact. If `#api-v2` is missing and the page has only `#api-v1`, the warning stays visible without suggesting a different version. The same applies to numbered duplicate headings such as `#setup-2` and `#setup-1`. A shared word alone is insufficient for a suggestion. For example, `#disable-cache` will not suggest `#enable-cache`, while `#api-v2-instal` can still suggest `#api-v2-install`.
 
@@ -391,7 +416,7 @@ python review_git.py --repo ../my-project --merge-base main HEAD --find-renames 
 
 A new missing link in a root document can now include the suggestion `manual/quick%20start.md#setup`. Check the destination before replacing anything. In JSON, look for `suggested_target` on the finding. The original failure still counts toward the exit status. The command leaves files untouched. Combine it with [saved bookmarks](#check-readers-saved-bookmarks) to check addresses shared outside the project.
 
-The reviewer requires one eligible Markdown path with those exact bytes on each side. The old file must disappear and the new path must be newly added. Rewrites, duplicate copies and missing or ambiguous target headings suppress the suggestion. A unique file match cannot establish intent.
+The reviewer requires one eligible Markdown path with those exact bytes on each side. The old file must disappear and the new path must be newly added. Rewrites, duplicate copies and missing or ambiguous target headings suppress the suggestion. Both the dashboard and Git review skip a suggestion if the query would break the pasted Markdown link. The warning stays visible. A unique file match cannot establish intent.
 
 What if `guide.md` becomes a folder? Folder and Git comparisons report `expected Markdown file` when the same source still links to a section verified in the old file. A deliberate folder link like `guide.md/` stays valid. Git can suggest the moved page for both links and saved bookmarks. Try this disposable staged and committed example from the checkout.
 

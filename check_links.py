@@ -13,7 +13,7 @@ from html.parser import HTMLParser
 from itertools import chain, groupby
 from pathlib import Path
 from typing import NamedTuple
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 IGNORE = {".git", ".venv", "node_modules", "__pycache__"}
@@ -69,6 +69,26 @@ def destination(line, start, *, as_definition=False, unfinished=None):
     if end:
         raw = line[start:i]
         return ESCAPE.sub(lambda m: m[1] or html.unescape(m[0]), raw), end.end()
+
+
+def copyable_destination(target):
+    """Return a local URL that survives pasting into [text](...), or None."""
+    def intact(value):
+        return (value.isprintable() and "\\" not in value and "`" not in value
+                and destination(value + ")", 0) == (value, len(value) + 1))
+
+    if intact(target):
+        return target
+    # Markdown has already consumed escapes and entities. Re-encode only
+    # the components we decode locally, keeping existing % escapes intact.
+    # urlsplit strips some raw whitespace. Don't turn it into filename bytes.
+    if (target and ord(target[0]) <= 32) or any(c in target for c in "\r\n\t"):
+        return None
+    address, marker, fragment = target.partition("#")
+    path, question, query = address.partition("?")
+    candidate = (quote(path, safe="/%") + question + query
+                 + marker + quote(fragment, safe="%"))
+    return candidate if intact(candidate) else None
 
 
 LABEL = re.compile(r"\[((?:\\.|[^\\\[\]\n]){0,999})\]")

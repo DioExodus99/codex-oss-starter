@@ -19,6 +19,17 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(count, 1)
         return [s.replace("\\", "/") for s in errors]
 
+    def test_pasted_url_keeps_safe_spelling_and_protects_existing_escapes(self):
+        from check_links import copyable_destination, targets
+
+        safe = "v(2)/my%20guide.md?print=1&lang=en#setup"
+        self.assertEqual(copyable_destination(safe), safe)
+        encoded = copyable_destination("v%202/guide).md?print=1&lang=en#setup")
+        self.assertEqual(encoded, "v%202/guide%29.md?print=1&lang=en#setup")
+        self.assertEqual(list(targets([f'[read]({encoded} "title")'])), [(1, encoded)])
+        self.assertIsNone(copyable_destination("guide.md?x=1&amp;y=2#setup"))
+        self.assertIsNone(copyable_destination(" guide.md#setup"))
+
     def test_folder_lookup_cost_depends_on_path_depth(self):
         from check_links import enters_watched_folder
 

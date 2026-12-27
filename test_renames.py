@@ -69,6 +69,19 @@ class RenameTests(unittest.TestCase):
         self.assertCountEqual([item["suggested_target"] for item in report["introduced"]],
                               ["../" + path + "#setup-1", "../" + path, "/" + path + "?print=1#setup"])
 
+    def test_skip_rename_if_pasting_would_truncate_query_and_drop_anchor(self):
+        self.write("index.md", r"[Go](guide.md?print=1\)#setup)")
+        base = self.save()
+        self.move()
+        self.assertEqual(self.suggestions(base), [None])
+
+    def test_copyable_rename_for_escaped_anchor(self):
+        self.write("guide.md", '<a id="setup)"></a>')
+        self.write("index.md", r"[Go](guide.md?print=1#setup\))")
+        base = self.save()
+        self.move()
+        self.assertEqual(self.suggestions(base), ["new.md?print=1#setup%29"])
+
     def test_no_suggestion_for_broken_fragment(self):
         self.write("index.md", "[Wrong](guide.md#unknown)")
         base = self.save()

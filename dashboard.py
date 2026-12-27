@@ -11,7 +11,7 @@ from pathlib import Path
 from string import Template
 from tempfile import TemporaryDirectory
 
-from check_links import Finding, display_text, scan
+from check_links import Finding, copyable_destination, display_text, scan
 from diagnose import compatible_slug
 
 
@@ -415,10 +415,13 @@ def scan_report(root, include_map, previews=None):
             matches[key] = suggested_id(fragment, counts)
         replacement = matches[key]
         if replacement:
-            # Preserve the original encoded path and query, including same-page links.
+            address = item.target.partition("#")[0]
+            target = copyable_destination(address + "#" + quote(replacement, safe=""))
+            if target is None:
+                return
             section = getattr(counts, "heading_sections", {}).get(replacement)
             previews[item] = RepairPreview(
-                item.target.partition("#")[0] + "#" + quote(replacement, safe=""),
+                target,
                 section.title if section else None,
                 section.line if section else None,
             )
