@@ -116,6 +116,12 @@ The preview keeps numbers intact. If `#api-v2` is missing and the page has only 
 
 For example, put `## API v1 install` and `## API v2 install` on separate lines in `api.md`. Add `[Install](#api-v2-instal)` and run the preview. It suggests `#api-v2-install` even with v1 on the same page. Add `## API v2 installs` and the two close v2 matches leave the choice to you.
 
+For a generated API reference with many numbered headings, the dashboard groups IDs once per destination page during a preview. The grouping lasts for one scan. A leading zero matters, so `#error-01-respons` can suggest `#error-01-response` but never `#error-1-response`. Run this example to check 120 individual repairs and a second scan with duplicate headings.
+
+~~~sh
+python -m unittest -v test_dashboard.DashboardTests.test_numbered_previews_index_each_page_once_and_keep_all_findings
+~~~
+
 Check the suggested section before copying the destination. Spelling cannot establish the writer's intent. If the section moved to another page, use the two-version reviewer instead. Regenerate your report from a current checkout or newly built archive to see previews.
 
 ### Which pages depend on a guide?

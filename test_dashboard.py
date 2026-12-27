@@ -224,6 +224,38 @@ class DashboardTests(unittest.TestCase):
             with self.subTest(counts=counts):
                 self.assertIsNone(suggested_id("api-v2-instal", counts))
 
+    def test_numbered_previews_index_each_page_once_and_keep_all_findings(self):
+        import re
+
+        size = 120
+        page = self.root / "index.md"
+        links = [f"[Read](api.md#error-{i}-respons)" for i in range(size)]
+        page.write_text("\n".join(links + ["[Other](other.md#error-1-respons)"]))
+        api = self.root / "api.md"
+        api.write_text("\n".join(f"## Error {i} response" for i in range(size)))
+        (self.root / "other.md").write_text("## Error 2 response")
+        previews = {}
+        with patch("dashboard.re.findall", wraps=re.findall) as find:
+            _, issues, _ = scan_report(self.root, False, previews)
+        self.assertEqual(len(issues), size + 1)
+        self.assertEqual([previews[item].destination for item in issues[:-1]],
+                         [f"api.md#error-{i}-response" for i in range(size)])
+        self.assertNotIn(issues[-1], previews)
+        self.assertLess(find.call_count, 10 * size)
+
+        # A second scan must see new headings, including close duplicate ties.
+        api.write_text("## Error 1 response\n## Error 1 response")
+        page.write_text("[Read](api.md#error-1-respons)")
+        previews = {}
+        _, (issue,), _ = scan_report(self.root, False, previews)
+        self.assertNotIn(issue, previews)
+
+    def test_numbered_preview_keeps_sequence_and_leading_zeroes(self):
+        counts = {"v1-error-02-response": 1, "v02-error-1-response": 1, "v1-error-2-response": 1}
+        self.assertEqual(suggested_id("v1-error-02-respons", counts), "v1-error-02-response")
+        self.assertIsNone(suggested_id("v1-error-002-respons", counts))
+        self.assertIsNone(suggested_id("error-1-respons", {"error-response": 1, "error-1-response": 1}))
+
     def test_repeated_fragment_uses_one_match_and_no_new_file_reads(self):
         page = self.root / "guide.md"
         page.write_text("## Café guide\n\n[one](#caf-guide)\n[two](#caf-guide)", encoding="utf-8")

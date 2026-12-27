@@ -5,6 +5,7 @@ import re
 from collections import Counter
 from difflib import get_close_matches, SequenceMatcher
 from html import escape
+from itertools import chain
 from typing import NamedTuple
 from urllib.parse import quote
 from pathlib import Path
@@ -378,25 +379,36 @@ aria-describedby="page-help" placeholder="Type a filename">
 </script>"""
 
 
-def suggested_id(fragment, counts):
+def numbered_ids(counts):
+    """Group eligible IDs by number count, then by the exact numbers in order."""
+    groups = {}
+    for key in counts:
+        if 0 < len(key) <= 128:
+            numbers = tuple(re.findall(r"\d+", key))
+            groups.setdefault(len(numbers), {}).setdefault(numbers, []).append(key)
+    return groups
+
+
+def suggested_id(fragment, counts, *, groups=None):
     """Conservative spelling hint. A matching ID does not prove the reader's intent."""
     if not 3 <= len(fragment) <= 128:
         return None
-    numbers = re.findall(r"\d+", fragment)
+    numbers = tuple(re.findall(r"\d+", fragment))
+    if numbers:
+        if groups is None:
+            groups = numbered_ids(counts)
+        same = groups.get(len(numbers), {}).get(numbers)
+        if not same:
+            return None  # compatible_slug requires an exact sequence of numbers.
+        # Retain possible ties with extra or missing numbers, such as a
+        # duplicate heading suffix. Only exclude different versions.
+        other = (key for size, group in groups.items() if size != len(numbers)
+                 for keys in group.values() for key in keys)
+        candidates = chain(same, other)
+    else:
+        candidates = (key for key in counts if 0 < len(key) <= 128)
 
-    def candidates():
-        for key in counts:
-            if not 0 < len(key) <= 128:
-                continue
-            if numbers:
-                # A different version should not cause a tie. Keep IDs with
-                # extra or missing numbers as possible duplicate-heading ties.
-                other = re.findall(r"\d+", key)
-                if len(other) == len(numbers) and other != numbers:
-                    continue
-            yield key
-
-    best = get_close_matches(fragment, candidates(), n=2, cutoff=0.60)
+    best = get_close_matches(fragment, candidates, n=2, cutoff=0.60)
     if not best or counts[best[0]] != 1:
         return None
     scores = [SequenceMatcher(None, key, fragment).ratio() for key in best]
@@ -408,11 +420,14 @@ def suggested_id(fragment, counts):
 
 def scan_report(root, include_map, previews=None):
     matches = {}
+    groups = {}
 
     def preview(item, dest, fragment, counts):
         key = (dest, fragment)
         if key not in matches:
-            matches[key] = suggested_id(fragment, counts)
+            if dest not in groups and 3 <= len(fragment) <= 128 and re.search(r"\d", fragment):
+                groups[dest] = numbered_ids(counts)
+            matches[key] = suggested_id(fragment, counts, groups=groups.get(dest))
         replacement = matches[key]
         if replacement:
             address = item.target.partition("#")[0]
