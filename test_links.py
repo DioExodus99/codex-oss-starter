@@ -622,6 +622,22 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(self.extract('<img srcset=" ,, small.png 1x, a.png f(x,y), b.png 3x, ">'),
                          [(1, "small.png"), (1, "a.png"), (1, "b.png")])
 
+    def test_repeated_anchor_attributes_use_the_first_value_per_name(self):
+        from check_links import anchor_counts
+
+        tag = '<a ID="one" id="two" name="three" NAME="four" href="a" href="b"></a>'
+        for line, doc in [(1, "See " + tag), (2, "<div>\n" + tag + "\n</div>")]:
+            with self.subTest(doc=doc):
+                self.assertEqual(anchor_counts(doc.splitlines()), {"one": 1, "three": 1})
+                self.assertEqual(self.extract(doc), [(line, "a")])
+
+    def test_empty_first_anchor_attribute_still_counts_as_present(self):
+        from check_links import anchor_counts
+
+        for attr in ('id="" id="other"', 'name NAME="other"'):
+            with self.subTest(attr=attr):
+                self.assertEqual(anchor_counts([f'<a {attr}></a>']), {})
+
     def test_only_first_attribute(self):
         self.assertEqual(self.extract('<img srcset="first.png" srcset="other.png" src="last.png">'),
                          [(1, "first.png"), (1, "last.png")])

@@ -772,6 +772,18 @@ A fragment with more than one recognized destination produces an `ambiguous anch
 
 Two plain headings called Server get separate generated names. An identical `name` and `id` on the same anchor tag count as one location. The checker skips unused names and ignores code samples. Host-specific HTML handling can change how a browser resolves these links.
 
+If a template repeats an attribute on one `<a>` tag, the checker uses the first `id` and the first `name`, even if empty. Try this in `guide.md` in an empty folder and run `python check_links.py path/to/folder --anchors` from the checkout.
+
+~~~md
+## Setup
+
+<a id="current" id="setup" name="legacy" name="old"></a>
+
+[Start](#setup) [Previous](#old)
+~~~
+
+Only `#old` is missing. The second `id` adds no competing destination for `#setup`. Remove the repeated attributes and put `<a id="old"></a>` on a separate line to restore the old link.
+
 See [the section rename experiment](research/SECTIONS.md) for a small reproducible example.
 
 ## Find valid links that lead to the wrong section

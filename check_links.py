@@ -175,8 +175,13 @@ class RawLinks(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         if tag == "a":
-            # The same name and id on one tag still identify one location.
-            self.anchors.update({value for name, value in attrs if name in ("id", "name") and value})
+            # HTML keeps the first occurrence of each attribute, even if
+            # empty. A matching name and id still identify just one location.
+            first = {}
+            for name, value in attrs:
+                if name in ("id", "name"):
+                    first.setdefault(name, value)
+            self.anchors.update({value for value in first.values() if value})
         if tag not in ("a", "img", "source"):
             return
         keys = {"href"} if tag == "a" else {"src", "srcset"}

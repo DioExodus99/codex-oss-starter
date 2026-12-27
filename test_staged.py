@@ -29,6 +29,16 @@ class StagedTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["introduced"], [
             dict(source="index.md", line=1, reason="missing", target="lost.md")])
 
+    def test_staged_duplicate_attributes_neither_hide_nor_invent_a_destination(self):
+        self.stage("index.md", "[Start](guide.md#setup) [Old](guide.md#old)")
+        self.stage("guide.md", '## Setup\n\n<a id="current" id="setup" name="legacy" name="old"></a>')
+        self.write("guide.md", '## Setup\n\n<a id="current" name="old"></a>')
+        result = review_commits(self.root, self.first, staged=True)
+        self.assertEqual(result["introduced"], [
+            dict(source="index.md", line=1, reason="missing anchor", target="guide.md#old")])
+        self.run_git("add", "guide.md")
+        self.assertEqual(review_commits(self.root, self.first, staged=True)["introduced"], [])
+
     def test_staged_query_parameter_keeps_its_heading_id(self):
         self.stage("guide.md", "## Search ?q=blue&copy=1")
         self.stage("index.md", "[Find](guide.md#search-qbluecopy1)")
