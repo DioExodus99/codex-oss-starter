@@ -302,6 +302,34 @@ class GitReviewTests(unittest.TestCase):
         self.assertEqual(report["base_commit"], self.first)
         self.assertEqual(report["introduced"], [])
 
+    def test_multiple_merge_bases_require_an_explicit_comparison(self):
+        self.write("index.md", "[Read](removed.md)")
+        broken = self.save()
+        self.run_git("checkout", "-q", "--detach", self.first)
+        self.write("index.md", "[Read](guide.md)")
+        fixed = self.save()
+
+        # The two branches independently merge the same tips, resolving the
+        # link differently. Neither common ancestor is better than the other.
+        def merge(left, right):
+            return self.run_git("commit-tree", left + "^{tree}", "-p", left, "-p", right,
+                                "-m", "Crossed merge").decode().strip()
+
+        base, head = merge(fixed, broken), merge(broken, fixed)
+        self.run_git("branch", "review-base", base)
+        self.run_git("branch", "review-head", head)
+        self.assertEqual(self.cli(broken, head).returncode, 0)
+        self.assertEqual(self.cli(fixed, head).returncode, 1)
+        result = self.cli("--merge-base", "review-base", "review-head",
+                          "--fail-on", "never", "--format", "json")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("Multiple merge bases", result.stderr)
+        self.assertIn("git merge-base --all <base> <head>", result.stderr)
+        self.assertIn("without --merge-base", result.stderr)
+        for value in (base, head, "review-base", "review-head"):
+            self.assertNotIn(value, result.stderr)
+
     def test_bad_revision(self):
         self.assertEqual(self.cli("no-such-ref").returncode, 2)
         with self.assertRaises(ValueError):

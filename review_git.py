@@ -310,10 +310,15 @@ def review_commits(repo, base, head=None, *, merge_base=False, explain=False,
                                "and local checkout history.") from None
     if merge_base:
         try:
-            first = git(repo, "merge-base", first, last).decode().strip()
+            bases = git(repo, "merge-base", "--all", first, last).decode("ascii").splitlines()
         except ValueError:
             raise ReviewInputError("Cannot find a common ancestor. Check for unrelated branches "
                                    "or a shallow checkout. In Actions use fetch-depth: 0.") from None
+        if len(bases) != 1:
+            raise ReviewInputError(
+                "Multiple merge bases. Run git merge-base --all <base> <head> "
+                "to list them. Compare an explicit base commit with the head without --merge-base.")
+        first = bases[0]
     with TemporaryDirectory(prefix="review-docs-") as temp:
         before, after = Path(temp) / "before", Path(temp) / "after"
         original = {} if first is None else tree_entries(repo, first)
@@ -350,7 +355,7 @@ def main():
                         help="with --staged, check the entire index, including before a first commit")
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--merge-base", action="store_true",
-                        help="compare from the common ancestor of base and head")
+                        help="compare from the unique best common ancestor of base and head")
     add_report_options(parser)
     add_rename_option(parser)
     args = parser.parse_args()

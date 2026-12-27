@@ -353,7 +353,7 @@ def block_body(line, depth, indent, inner_depth):
     return rest if seen == inner_depth else None
 
 
-def read_definition(line, depth, remaining, position):
+def read_definition(line, prefix, remaining, position):
     """Return (key, path, lines consumed) without committing a failed parse."""
     if not line.lstrip(" \t").startswith("["):
         return None
@@ -373,10 +373,24 @@ def read_definition(line, depth, remaining, position):
             return best
         if position + extra >= len(remaining):
             break
-        level, below = containers(remaining[position + extra].rstrip("\r\n"))
-        if (level > depth or not below.strip() or HEADING.match(below)
-                or RULE.fullmatch(below) or FENCE.match(below) or BULLET.match(below)
-                or re.fullmatch(r" {0,3}=+[ \t]*", below) or html_block_end(below) is not None):
+        raw = expand_indent(remaining[position + extra].rstrip("\r\n"))
+        below = block_body(raw, *prefix)
+        if below is None:
+            # Lazy continuation can omit a prefix, but a new list outside
+            # the original container cannot continue a reference title.
+            level, below = containers(raw)
+            depth, _, inner_depth = prefix
+            if level > depth + inner_depth or BULLET.match(below):
+                break
+        if (not below.strip() or QUOTE.match(below) or HEADING.match(below)
+                or RULE.fullmatch(below) or FENCE.match(below)
+                or SETEXT.fullmatch(below) or html_block_end(below) is not None):
+            break
+        # As in prose, only a nonempty bullet or a list starting at 1
+        # interrupts a paragraph. A later numbered step can be title text.
+        bullet = BULLET.match(below)
+        if (bullet and bullet.end() < len(below)
+                and (not bullet["number"] or int(bullet["number"]) == 1)):
             break
         # Only the first title line needs an opening delimiter. Keep the
         # complete destination as a fallback while the title is unfinished.
@@ -563,7 +577,8 @@ def content(lines, definitions, *, notes=None, underlines=None):
             number += len(body) - 1
             paragraph = False
             continue
-        if not paragraph and (entry := read_definition(line, depth + inner_depth, source, number)):
+        prefix = depth, list_indent, inner_depth
+        if not paragraph and (entry := read_definition(line, prefix, source, number)):
             key, target, consumed = entry
             definitions.setdefault(key, target)
             number += consumed
@@ -573,7 +588,7 @@ def content(lines, definitions, *, notes=None, underlines=None):
         heading = HEADING.match(line)
         if not paragraph or heading:
             group += 1
-            paragraph_prefix = depth, list_indent, inner_depth
+            paragraph_prefix = prefix
         # Only a marker immediately after a list bullet is a checkbox. Leave
         # later [x] references, including ones on the same line, untouched.
         if task:

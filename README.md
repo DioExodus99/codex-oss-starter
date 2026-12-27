@@ -273,6 +273,12 @@ This compares the common ancestor with the proposed commit. It leaves the curren
 python review_git.py HEAD~1 HEAD --format json
 ~~~
 
+When branches merge each other's changes independently, Git can find two equally good starting commits. A broken link can look new against one and pre-existing against the other. In that case `--merge-base` stops with exit code 2. For a branch based on `main`, run `git merge-base --all main HEAD` in the project. Inspect the candidates, then replace `BASE_ID` in `python review_git.py BASE_ID HEAD` with the chosen commit ID. To try both outcomes in a temporary repository, run this from the checker folder.
+
+~~~sh
+python -m unittest -v test_git.GitReviewTests.test_multiple_merge_bases_require_an_explicit_comparison
+~~~
+
 If a tag and a branch both use `release`, Git can silently choose the tag when warnings are disabled. The reviewer and bookmark tracer stop with exit code 2 when Git reports a name collision, even with `--fail-on never` on a review. Choose a full commit ID or spell out the ref. For example, to compare the release branch with the current commit, run
 
 ~~~sh
@@ -559,6 +565,7 @@ A setup error leaves the review incomplete, even under `--fail-on never`. The cu
 | --- | --- |
 | Cannot resolve the base or head commit | Check the two full commit IDs and whether the local checkout contains both. Before a first commit, use [the empty base](#before-the-first-commit). |
 | Cannot find a common ancestor | Use `fetch-depth: 0` and check that the branches share history. |
+| Multiple merge bases | [Inspect the candidate commits](#try-it-on-a-pull-request) and compare an explicit base with the head without `--merge-base`. |
 | A Markdown path is not valid UTF-8 | Inspect quoted filenames with `git -c core.quotePath=true ls-files` for the index or `git -c core.quotePath=true ls-tree -r --name-only HEAD` for a commit. Replace `HEAD` with the revision you are checking. |
 | Bookmark line fails in the base version | Check that line against the merge base. The list needs local UTF-8 paths and fragments, such as `guide.md#setup`. |
 | No Markdown files in the base or proposed version | Check the selected directories or revisions. A file in the editor must be staged to appear in index review. |
@@ -971,6 +978,17 @@ text = '''See [instructions][guide].
 print(list(targets(text.splitlines())))  # [(1, 'CONTRIBUTING.md')]
 PY
 ~~~
+
+Numbered instructions can also appear in a tooltip. Save the following as `notes.md` in an empty folder and run `python check_links.py path/to/folder`.
+
+~~~md
+[Read][steps]
+
+[steps]: guide.md "1. Read [example](example.md)
+  2. Open the app"
+~~~
+
+Expect one missing file on line 1, `guide.md`. The second step continues the title, so `example.md` is just text. Change `2.` to `1.` and the list interrupts the title. The example link on line 3 now needs checking.
 
 ### Quoted examples in lists
 

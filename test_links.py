@@ -772,6 +772,34 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(anchor_ids(doc.splitlines()), set())
         self.assertEqual(self.extract(doc), [(5, "guide.md")])
 
+    def test_numbered_steps_in_reference_titles_are_not_links(self):
+        for marker in ("2.", "0)", "02)"):
+            for start in (" ", "\n  "):
+                with self.subTest(marker=marker, start=start):
+                    text = (f'[Read][a]\n\n[a]: guide.md{start}"1. Read [example](example.md)\n'
+                            f'  {marker} Open the app"\n[next]: other.md\n\n[next]')
+                    self.assertEqual(self.extract(text),
+                                     [(1, "guide.md"), (len(text.splitlines()), "other.md")])
+                    self.assertIn((3 + start.count("\n"), "example.md"),
+                                  self.extract(text.replace('app"', 'app')))
+
+    def test_list_markers_in_titles_respect_containers(self):
+        for prefix, continuation in (("> ", "> "), ("- ", "  "), ("1. ", "   "), ("- > ", "  > ")):
+            with self.subTest(prefix=prefix):
+                first = f'[Read][a]\n\n{prefix}[a]: guide.md "Read [example](example.md)\n'
+                self.assertEqual(self.extract(first + continuation + '2. Open"'), [(1, "guide.md")])
+                self.assertEqual(self.extract(first + '2. Open"'), [(3, "example.md")])
+
+    def test_reference_titles_end_at_actual_lists(self):
+        first = '[Read][a]\n\n[a]: guide.md\n  "Read [example](example.md)\n'
+        for marker in ("1.", "1)", "01.", "+", "-", "*"):
+            with self.subTest(marker=marker):
+                self.assertEqual(self.extract(first + marker + ' Open"'),
+                                 [(1, "guide.md"), (4, "example.md")])
+        for marker in ("1.", "+", "*"):
+            self.assertEqual(self.extract(first + marker + '\n  Open"'), [(1, "guide.md")])
+        self.assertEqual(self.extract(first + '-\n  Open"'), [(1, "guide.md"), (4, "example.md")])
+
     def test_unclosed_wrapped_title_preserves_the_following_link(self):
         text = '[read][api]\n\n[api]: guide.md\n  "[demo](gone.md)\n  footer'
         self.assertEqual(self.extract(text), [(1, "guide.md"), (4, "gone.md")])
