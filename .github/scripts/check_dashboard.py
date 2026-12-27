@@ -35,6 +35,17 @@ const repairable = document.getElementById('repairable');
 repairable.checked = true;
 repairable.dispatchEvent(new Event('change'));
 expect(visible() === 1, "suggested repairs only");
+for (const term of ['#QUICK-install', 'Quick install']) {
+  search.value = term;
+  search.dispatchEvent(new Event('input'));
+  expect(visible() === 1 && document.querySelector('summary').textContent.includes('README.md'),
+         'search closed repair preview by ' + term);
+}
+for (const term of ['line 1guide.md', 'installQuick', 'verify its text']) {
+  search.value = term;
+  search.dispatchEvent(new Event('input'));
+  expect(!visible(), 'ignore joined fields and generic guidance: ' + term);
+}
 repairable.checked = false;
 repairable.dispatchEvent(new Event('change'));
 search.value = 'readme';
@@ -154,6 +165,11 @@ COMPARISON_PROBE = """
   select.value = 'possible section move';
   select.dispatchEvent(new Event('change'));
   if (rows().length !== 1) throw new Error('comparison filter');
+  for (const term of ['API%20guide.md', 'API guide.md', '#setup-1']) {
+    input.value = term;
+    input.dispatchEvent(new Event('input'));
+    if (rows().length !== 1) throw new Error('comparison search: ' + term);
+  }
   document.querySelector('summary').click();
   const lines = Array.from(document.querySelectorAll('.route dd'), element => element.textContent);
   if (lines.join() !== 'Line 1,Line 1,Line 5' || !document.querySelector('.route').offsetHeight)
@@ -239,10 +255,14 @@ with TemporaryDirectory() as tmp:
     check_in_chrome(page, "Dashboard")
 
     # Exercise both kinds of change without touching the checked-in examples.
+    before = copytree("examples/before", Path(tmp) / "before")
     after = copytree("examples/after", Path(tmp) / "after")
+    for folder in (before, after):
+        (folder / "guide.md").rename(folder / "API guide.md")
+        (folder / "index.md").write_text("[Go](API%20guide.md#setup)", encoding="utf-8")
     (after / "new.md").write_text("[broken](missing.md)", encoding="utf-8")
     page = Path(tmp) / "changes.html"
-    subprocess.run([sys.executable, ".", "review", "examples/before", after, "--explain",
+    subprocess.run([sys.executable, ".", "review", before, after, "--explain",
                     "--fail-on", "never", "--html", page], check=True)
     html = page.read_text(encoding="utf-8").replace("</body>", COMPARISON_PROBE + "</body>")
     page.write_text(html, encoding="utf-8")

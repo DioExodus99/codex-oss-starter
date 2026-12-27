@@ -98,6 +98,16 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("#install</code>", page)
         self.assertNotIn("internal note", page)
 
+    def test_searchable_preview_separates_line_number_and_target(self):
+        (self.root / "index.md").write_text("[Help](2fa.md#instal)")
+        (self.root / "2fa.md").write_text("## Install")
+        self.run_report(1, ".", "--preview", archive=True)
+        page = self.out.read_text(encoding="utf-8")
+        self.assertIn("Files, targets or suggestions", page)
+        self.assertIn("index.md · line 1\n<code>2fa.md#instal</code>", page)
+        self.assertIn("Matching heading</dt><dd><code>Install · line 1</code>", page)
+        self.assertIn("Suggested destination</dt><dd><code>2fa.md#install</code>", page)
+
     def test_heading_preview_uses_link_label(self):
         (self.root / "guide.md").write_text(
             "## [Install][ref]\n\n[use](#instal)\n\n[ref]: guide.md")

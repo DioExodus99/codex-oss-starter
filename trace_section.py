@@ -17,7 +17,8 @@ def history(repo, start, end, limit):
     """Require the exact start commit, including when it is a merge base."""
     if not 1 <= limit <= 1000:
         raise ValueError("Choose a limit of 1 to 1000 commits including the base")
-    revisions = git(repo, "rev-list", "--first-parent", f"--max-count={limit}", end)
+    # A build folder can share the resolved commit ID. Supply an empty path list.
+    revisions = git(repo, "rev-list", "--first-parent", f"--max-count={limit}", end, "--")
     newer = revisions.decode("ascii").splitlines()
     if start not in newer:
         raise ValueError("Base not found within this first-parent history. "

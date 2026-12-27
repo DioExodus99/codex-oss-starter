@@ -50,7 +50,9 @@ python review_git.py --repo ../my-project --merge-base main HEAD --explain --htm
 python review_git.py --repo ../my-project --staged --find-renames --explain --html staged.html
 ~~~
 
-Search by source or target, or filter by issue type. The report lists new problems and possible moves. It counts older problems that still exist without listing them again. Add `--explain` for heading lines and match details. The HTML comes from the same comparison as the terminal output, so you can also use `--format json` or `--format markdown`. The usual `--fail-on` policy still applies.
+Search by source, target or suggestion, or filter by issue type. Try `#setup-1` in `changes.html` to find the proposed anchor before expanding the row. Search also looks inside destination document names and suggested rename paths.
+
+The report lists new problems and possible moves. It counts older problems that still exist without listing them again. Add `--explain` for heading lines and match details. The HTML comes from the same comparison as the terminal output, so you can also use `--format json` or `--format markdown`. The usual `--fail-on` policy still applies.
 
 Use a new `.html` filename each time. An existing or unwritable output returns 2. The report works offline and includes paths and link targets. Review it before sharing. For a single folder with all existing problems, use the [snapshot dashboard](#explore-findings-in-a-browser).
 
@@ -77,7 +79,7 @@ Choose a new HTML filename each time. Only the requested report is written. The 
 
 ### Preview a heading repair
 
-In the demo report, expand the missing anchor in `README.md`. The current link ends in `guide.md#install`. The preview shows the matching heading, **Quick install · line 1**, and suggests `guide.md#quick-install` because that ID exists once on the same page and has a similar spelling.
+In the demo report, search for `Quick install` or `#quick-install` and expand the missing anchor in `README.md`. The current link ends in `guide.md#install`. The preview shows the matching heading, **Quick install · line 1**, and suggests `guide.md#quick-install` because that ID exists once on the same page and has a similar spelling.
 
 ~~~sh
 python . dashboard ../my-project --preview --map --output repairs.html
@@ -449,6 +451,8 @@ python trace_section.py --repo ../my-project --find-renames -- "-start/demo/READ
 ~~~
 
 Quote the whole path to protect spaces and wildcard characters from the shell. A move with an edit can leave the path unavailable without a suggestion. See [the path checks on 22 public READMEs](research/HISTORY.md#what-if-the-path-looks-like-an-option).
+
+An untracked build folder named after the head commit's full ID can make Git interpret that ID as a path. The tracer separates the revision from the path list. Try `python -m unittest -v test_trace.TraceTests.test_untracked_build_named_after_head_cannot_block_history` from the checker folder to reproduce this case in a temporary repository.
 
 For a self-contained demonstration, run `python research/history_replay.py`. See [the 1,000-commit replay](research/HISTORY.md).
 

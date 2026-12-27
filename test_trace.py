@@ -157,6 +157,18 @@ class TraceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "first-parent"):
             trace(self.root, "guide.md", "setup", base)
 
+    def test_untracked_build_named_after_head_cannot_block_history(self):
+        moved = self.change("# Setup\nClient\n# Setup\nServer")
+        build = self.root / moved
+        build.mkdir()
+        (build / "guide.md").write_text("# Setup\nServer")
+        result = self.cli("guide.md", "setup", self.first, "--format", "json")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["first_change"], moved)
+        self.assertEqual([e["status"] for e in report["events"]], ["same", "moved"])
+        self.assertEqual((build / "guide.md").read_text(), "# Setup\nServer")
+
     def test_merge_reports_integration_commit(self):
         self.run_git("checkout", "-qb", "other-docs")
         side = self.change("# Setup\nClient\n# Setup\nServer")

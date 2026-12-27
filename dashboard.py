@@ -108,7 +108,9 @@ const results = document.getElementById('results');
 const rows = Array.from(results.children, element => ({
   element, reason: element.dataset.reason,
   preview: element.dataset.preview === 'true',
-  summary: element.querySelector('summary').textContent.toLowerCase()
+  // Index closed previews once. Keep search terms inside one field and skip generic advice.
+  searchable: Array.from(element.querySelectorAll('summary, .preview code'), field => field.textContent)
+    .join('\\n').toLowerCase()
 }));
 const search = document.querySelector('input'), category = document.querySelector('select');
 const repairable = document.getElementById('repairable');
@@ -134,7 +136,7 @@ function filterRows() {
   const query = search.value.trim().toLowerCase();
   const reason = category.value;
   filtered = !reason && !query && !repairable?.checked ? rows : rows.filter(row =>
-    (!reason || row.reason === reason) && row.summary.includes(query) &&
+    (!reason || row.reason === reason) && row.searchable.includes(query) &&
     (!repairable?.checked || row.preview));
   showResults(0);
 }
@@ -444,7 +446,7 @@ def detail(source, line, reason, target, hint, extra="", *, repair=False, positi
     location = escape(display_text(source)) + (f" · line {line}" if line else "")
     if position is not None:
         location += f" · link {position:d}"
-    address = f"<code>{escape(display_text(target))}</code>" if target else ""
+    address = f"\n<code>{escape(display_text(target))}</code>" if target else ""
     return (f'<details data-reason="{label}" data-preview="{str(repair).lower()}">'
             f'<summary><span class="tag">{label}</span> '
             f'{location}{address}</summary>{extra}<p>{escape(hint)}</p></details>')
@@ -475,7 +477,7 @@ def results_panel(kinds, rows, *, repairs=False):
                      'Suggested repairs only</label>' if repairs else '')
     return f"""<h2>Explore findings</h2>
 <form onsubmit="return false">
-<input type="search" aria-label="Search findings" placeholder="Search files or targets">
+<input type="search" aria-label="Search findings" placeholder="Files, targets or suggestions">
 <select aria-label="Filter by issue"><option value="">All issue types</option>{options}</select>
 {repair_filter}<button type="button">Reset</button></form>
 <p id="status" role="status">Expand a row for repair guidance.</p>
