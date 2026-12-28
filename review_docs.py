@@ -525,11 +525,14 @@ def add_report_options(parser):
 def write_html_report(result, path):
     if path is None:
         return
-    if path.suffix.lower() != ".html":
-        raise ReviewInputError("Choose a new .html filename for --html.")
     from dashboard import render_review
 
-    page = render_review(result)
+    write_html_page(render_review(result), path)
+
+
+def write_html_page(page, path):
+    if path.suffix.lower() != ".html":
+        raise ReviewInputError("Choose a new .html filename for --html.")
     try:
         with path.open("x", encoding="utf-8") as handle:
             handle.write(page)

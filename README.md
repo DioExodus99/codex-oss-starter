@@ -14,7 +14,7 @@ python . review examples/before examples/after --explain --fail-on never --html 
 
 Open `changes.html`. Look for **0 new problems** and **1 possible move**. Both guides have two headings named Setup. The link at `index.md:3` still opens the first one. The reviewer found the original instructions under the second. Check the suggested destination before editing. Use a fresh report name for each run.
 
-**[Check your docs](TRY.md)** · [Review staged files](#check-what-you-are-about-to-commit) · [Add a PR check](#review-a-pull-request-in-ci) · [Share feedback](https://github.com/DioExodus99/codex-oss-starter/issues/1)
+**[Try the repair challenge](#which-link-survives-the-next-edit)** · [Check your docs](TRY.md) · [Review staged files](#check-what-you-are-about-to-commit) · [Add a PR check](#review-a-pull-request-in-ci) · [Share feedback](https://github.com/DioExodus99/codex-oss-starter/issues/1)
 
 <details>
 <summary>Browse all commands and examples</summary>
@@ -57,7 +57,7 @@ Try the included example with Python 3.10 or newer. From the extracted project f
 python . review examples/before examples/after --explain --html changes.html
 ~~~
 
-Open `changes.html`. A single explained move opens automatically. Follow the dashed line to **Now opens**. Line 1 of `guide.md` now describes the client. The solid line leads to **Check instead**, where the server instructions moved to line 5. Check the suggested `#setup-1` against the page before editing. The command returns 1 because it found the intended warning.
+Open `changes.html`. When an explained move is the only finding, its details open automatically. Follow the dashed line to **Now opens**. Line 1 of `guide.md` now describes the client. The solid line leads to **Check instead**, where the server instructions moved to line 5. Check the suggested `#setup-1` against the page before editing. The command returns 1 because it found the intended warning.
 
 Run the same review on two folders, a branch or the files you have staged for commit.
 
@@ -306,16 +306,27 @@ Add `--help` after a command to see its arguments. A bundle built from this chec
 
 You can choose a new filename, for example `python build_tool.py "Review docs 東京.pyz"`. If your terminal cannot print a character, the builder escapes it on the checksum line. The actual filename stays as typed. Open it with `python "Review docs 東京.pyz" demo --staged`.
 
-### Share a demo without sharing your files
+### Which link survives the next edit?
 
-Build the archive from this checkout, then copy just `docs.pyz` to a new folder. Run these commands there. The second example needs Git.
+Two links reach the server instructions today. Tomorrow someone swaps the two Setup sections back. Which link would you put in a pull request?
 
 ~~~sh
+python . demo --html challenge.html
+~~~
+
+Open `challenge.html` and choose `guide.md#setup-1` or `guide.md#server`. Try the other link to compare outcomes. Unlike the first example, these sample guides include a named marker inside each section. The demo runs both repairs against temporary guides before writing the answers to one offline, script-free file. It exits 0 when the checks match expectations. Use a fresh filename each time.
+
+### Share a demo without sharing your files
+
+Build the archive from this checkout, then copy just `docs.pyz` to a new folder. Run these commands there. Only the staged example needs Git.
+
+~~~sh
+python docs.pyz demo --html challenge.html
 python docs.pyz dashboard --demo --output sample.html
 python docs.pyz demo --staged
 ~~~
 
-You can send a teammate `sample.html` to explore five synthetic findings and the page map. It contains no scan of your project. Both demos show a command starting with `python docs.pyz` for trying your own project. If you renamed the archive, substitute its filename. Reports generated from real files can contain private paths and destinations.
+Send a teammate `challenge.html` to try both repairs or `sample.html` to explore five synthetic findings and the page map. Neither file includes a scan of your project. The dashboard and staged demos show a command starting with `python docs.pyz` for trying your own project. If you renamed the archive, substitute its filename. Reports generated from real files can contain private paths and destinations.
 
 ## Try it on a pull request
 

@@ -38,8 +38,8 @@ class RepairPreview(NamedTuple):
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Documentation review · Codex OSS Starter</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src $scripts; base-uri 'none'; form-action 'none'">
+<title>$title · Codex OSS Starter</title>
 <style>
 :root{
   color-scheme:light dark;
@@ -161,12 +161,12 @@ border-radius:12px;background:var(--well);overflow-anchor:none}
 #impact{min-height:3.2em}
 .caption{color:var(--muted);font-size:14px}
 @media(max-width:700px){.flow{grid-template-columns:minmax(0,1fr)}.focus{grid-row:1}.links{height:200px}}
-</style></head><body><main>
+$extra_style</style></head><body><main>
 <header><div class="brand">
 <svg aria-hidden="true" width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5">
 <path d="M6 9v14m0-3C6 10 25 20 25 9"/><circle cx="6" cy="5" r="3.5"/>
 <circle cx="6" cy="27" r="3.5"/><circle cx="25" cy="5" r="3.5"/></svg>
-Codex OSS Starter · $mode</div><h1>Documentation review</h1>
+Codex OSS Starter · $mode</div><h1>$title</h1>
 <div class="stats">$stats</div></header>
 $body
 <footer>Offline snapshot · Local links and anchors only. Review paths and targets before sharing this file.</footer>
@@ -625,9 +625,10 @@ def results_panel(kinds, rows, *, repairs=False):
 """ + "\n".join(rows) + "</div>" + SCRIPT
 
 
-def report_page(mode, stats, body):
+def report_page(mode, stats, body, *, title="Documentation review", scripts=True, extra_style=""):
     cards = "".join(f"<div><strong>{value}</strong>{escape(label)}</div>" for label, value in stats)
-    return Template(PAGE).substitute(mode=escape(mode), stats=cards, body=body)
+    return Template(PAGE).substitute(mode=escape(mode), stats=cards, body=body, title=escape(title),
+                                     scripts="'unsafe-inline'" if scripts else "'none'", extra_style=extra_style)
 
 
 def render(count, findings, demo=False, network=None, previews=None):

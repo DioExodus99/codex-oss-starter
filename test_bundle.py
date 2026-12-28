@@ -61,6 +61,39 @@ class BundleTests(unittest.TestCase):
         self.assertIn("guide.md#server", result.stdout)
         self.assertEqual(self.invoke("demo", program=ROOT).stdout, result.stdout)
 
+    def test_html_demo_checks_both_fixes_without_git_or_local_input(self):
+        from unittest.mock import patch
+        private = self.work / "index.md"
+        private.write_text("[Private](secret.md)", encoding="utf-8")
+        pages = []
+        with patch.dict(os.environ, {"PATH": str(self.work)}):
+            for program, name in ((ROOT, "source.html"), (self.archive, "portable tour.html")):
+                result = self.invoke("demo", "--html", name, program=program)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(name, result.stdout)
+                pages.append((self.work / name).read_text(encoding="utf-8"))
+        self.assertEqual(*pages)
+        page = pages[0]
+        for item in ("Synthetic demo", "guide.md#setup-1", "guide.md#server",
+                     "Line 6", "1 possible move", "0 possible moves", "default-src 'none'"):
+            self.assertIn(item, page)
+        for item in ("secret.md", str(self.work), "<script", "script-src 'unsafe-inline'"):
+            self.assertNotIn(item, page)
+        self.assertEqual(private.read_text(encoding="utf-8"), "[Private](secret.md)")
+
+    def test_html_demo_requires_a_fresh_html_path_and_its_own_mode(self):
+        keep = self.work / "keep.html"
+        keep.write_bytes(b"leave alone")
+        for target in (keep, self.work / "tour.md", self.work / "absent" / "tour.html"):
+            result = self.invoke("demo", "--html", target)
+            self.assertEqual(result.returncode, 2)
+            self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(keep.read_bytes(), b"leave alone")
+        self.assertFalse((self.work / "tour.md").exists())
+        for mode in ("--anchors", "--staged", "--history"):
+            self.assertEqual(self.invoke("demo", mode, "--html", "new.html").returncode, 2)
+        self.assertFalse((self.work / "new.html").exists())
+
     def test_anchor_demo_without_git_preserves_caller_files(self):
         from unittest.mock import patch
         readme = self.work / "README.md"

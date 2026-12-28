@@ -33,6 +33,21 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(demonstrate(), ("[Start the server](guide.md#setup)",
                                          "[Start the server](guide.md#server)"))
 
+    def test_demo_does_not_claim_success_if_the_second_swap_is_unverified(self):
+        from unittest.mock import patch
+        from demo import demonstrate
+
+        def missed_move(before, after, **options):
+            result = review(before, after, **options)
+            if "#setup-1" in (after / "index.md").read_text(encoding="utf-8"):
+                result["possible_retargets"] = []
+            return result
+
+        path = self.after / "tour.html"
+        with patch("demo.review", side_effect=missed_move), self.assertRaises(RuntimeError):
+            demonstrate(path)
+        self.assertFalse(path.exists())
+
     def test_collect_reuses_verified_paths_without_resolving_links_twice(self):
         from unittest.mock import patch
         from check_links import local_path

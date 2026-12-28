@@ -228,6 +228,30 @@ COMPARISON_PROBE = """
 </script>
 """
 
+CHALLENGE_PROBE = """
+<script nonce="test-only">
+const visibleAnswers = () => Array.from(document.querySelectorAll('.choices article'))
+                                 .filter(answer => answer.offsetHeight);
+if (visibleAnswers().length) throw new Error('answer visible before choosing');
+for (const [id, expected] of [['position', '1 possible move'], ['marker', '0 possible moves'],
+                              ['position', '1 possible move']]) {
+  const choice = document.getElementById(id);
+  choice.labels[0].click();
+  const shown = visibleAnswers();
+  if (!choice.checked || shown.length !== 1 || shown[0].id !== choice.getAttribute('aria-controls') ||
+      !shown[0].textContent.includes(expected) ||
+      !shown[0].querySelector('code').textContent.includes(choice.labels[0].textContent))
+    throw new Error('incorrect result for ' + id);
+  if (document.documentElement.scrollWidth > innerWidth) throw new Error('challenge overflow');
+}
+document.querySelector('summary').click();
+if (!document.querySelector('details[open] code').offsetHeight ||
+    document.documentElement.scrollWidth > innerWidth || performance.getEntriesByType('resource').length)
+  throw new Error('offline replay commands');
+document.body.dataset.passed = 'yes';
+</script>
+"""
+
 SWAP_PROBE = """
 <script nonce="test-only">
 const stages = ['original', 'swapped', 'repaired', 'original'];
@@ -309,6 +333,12 @@ with TemporaryDirectory() as tmp:
     html = page.read_text(encoding="utf-8").replace("</body>", COMPARISON_PROBE + "</body>")
     page.write_text(html, encoding="utf-8")
     check_in_chrome(page, "Comparison")
+
+    page = Path(tmp) / "challenge.html"
+    subprocess.run([sys.executable, ".", "demo", "--html", page], check=True)
+    html = page.read_text(encoding="utf-8").replace("script-src 'none'", "script-src 'nonce-test-only'")
+    page.write_text(html.replace("</body>", CHALLENGE_PROBE + "</body>"), encoding="utf-8")
+    check_in_chrome(page, "Repair challenge")
 
     # Allow only the test probe in this disposable copy. The shipped example has no script.
     page = Path(tmp) / "swap.html"

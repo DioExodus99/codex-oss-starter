@@ -1,11 +1,13 @@
 """Try offline examples of missing anchors, a section move, staged repairs or bookmark history."""
 import argparse
+from html import escape
+import json
 import os
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from review_docs import review
+from review_docs import review, write_html_page
 
 
 SERVER = """## Setup
@@ -19,7 +21,7 @@ CLIENT = """## Setup
 Connect the client."""
 
 
-def demonstrate():
+def demonstrate(html=None):
     with TemporaryDirectory() as directory:
         before, after = (Path(directory) / name for name in ("before", "after"))
         original = "[Start the server](guide.md#setup)"
@@ -29,7 +31,7 @@ def demonstrate():
         (before / "guide.md").write_text(SERVER + "\n\n" + CLIENT, encoding="utf-8")
         edited = SERVER.replace("Start the server.", "Launch the updated server.")
         (after / "guide.md").write_text(CLIENT + "\n\n" + edited, encoding="utf-8")
-        first = review(before, after)
+        first = review(before, after, explain=html is not None)
         warnings = first["possible_retargets"]
         if first["current_problems"] or len(warnings) != 1:
             raise RuntimeError("Expected one redirected link and no broken addresses")
@@ -41,7 +43,106 @@ def demonstrate():
         second = review(before, after)
         if second["current_problems"] or second["possible_retargets"]:
             raise RuntimeError("Expected a clean result after repairing the demonstration")
+        if html is not None:
+            # Swap only the order this time, keeping the updated wording.
+            (before / "guide.md").write_text(edited + "\n\n" + CLIENT, encoding="utf-8")
+            page = check_second_swap(before, after, warnings[0], original, repaired)
+            write_html_page(page, html)
         return original, repaired
+
+
+def check_second_swap(before, after, warning, original, repaired):
+    """Compare the edited guide to its original order with each candidate held fixed."""
+    def replay(link):
+        for folder in (after, before):
+            (folder / "index.md").write_text(link, encoding="utf-8")
+        result = review(after, before, explain=True)
+        if result["previous_problems"] or result["current_problems"]:
+            raise RuntimeError("Both addresses must resolve in both versions")
+        return result["possible_retargets"]
+
+    positional = original.replace("#setup)", "#setup-1)")
+    moves = replay(positional)
+    if len(moves) != 1 or replay(repaired):
+        raise RuntimeError("Only the numbered link should change destinations")
+    first, restored = warning["evidence"], moves[0]["evidence"]
+    if (moves[0]["suggested_anchor"] != "server" or restored["match"] != "explicit_anchor"
+            or restored["before_line"] != first["matched_line"]
+            or restored["matched_line"] != first["before_line"]):
+        raise RuntimeError("Expected the original server marker to explain the move")
+    return render_challenge(original, positional, repaired, first, restored)
+
+
+CHALLENGE_STYLE = """
+.tour{margin:20px auto;overflow-wrap:anywhere}
+.tour code{margin:0;color:inherit;white-space:pre-wrap}
+.tour p{margin:6px 0 16px}
+.tour .current{padding:14px 18px;border-radius:12px;background:var(--well);margin-bottom:12px}
+.tour .current code{font-weight:600}
+.tour .current b{font-size:13px;color:var(--muted)}
+.tour .route{border-radius:12px}
+.tour .route div{display:block}
+.tour .route dt{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.tour .route dd{margin-top:6px;font:600 17px/1.4 system-ui,sans-serif}
+.tour fieldset{border:none;padding:0;margin:24px 0;min-width:0}
+.tour legend{font-size:21px;font-weight:700;letter-spacing:-.025em;padding:0}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;position:relative}
+.choices input{position:absolute;opacity:0;width:1px;height:1px}
+.choices label{cursor:pointer;background:var(--surface);color:var(--accent);padding:14px;
+  border:1px solid var(--control);border-radius:10px;font:600 16px/1.4 ui-monospace,monospace}
+.choices label:hover{background:var(--well)}
+.choices label::after{content:"→";float:right}
+.choices input:focus-visible+label{outline:3px solid var(--focus);outline-offset:2px}
+.choices input:checked+label{color:var(--surface);background:var(--accent);border-color:var(--accent)}
+.choices article{display:none;grid-column:1/-1;padding:18px;border-radius:12px}
+#position:checked~#drift{display:block;background:var(--alert);color:var(--amber)}
+#marker:checked~#stable{display:block;background:var(--soft);color:var(--ink)}
+.choices article code{padding:8px 12px;background:var(--surface);color:var(--text);border-radius:6px}
+.tour details{padding:0 16px 12px}
+.tour details summary{padding:12px 0 0}
+.tour details code{padding:8px 0;color:var(--muted);user-select:all}
+@media(max-width:620px){.choices{grid-template-columns:minmax(0,1fr)}.choices label{padding:12px}}
+"""
+
+
+def render_challenge(original, positional, repaired, first, restored):
+    """Only the built-in example prints section text. Ordinary reviews retain line numbers."""
+    from dashboard import report_page
+
+    body = f"""<section class="tour">
+<h2>The address works. Where did the server go?</h2>
+<p>Two sections share the heading “Setup”. An editor swaps them and updates the server instructions.</p>
+<div class="current"><b>index.md · line 1</b><code>{escape(original)}</code></div>
+<dl class="route">
+<div><dt>Before · Line {first['before_line']}</dt><dd>Start the server.</dd></div>
+<div><dt>Now opens · Line {first['landing_line']}</dt><dd>Connect the client.</dd></div>
+<div><dt>Server moved · Line {first['matched_line']}</dt><dd>Launch the updated server.</dd></div>
+</dl>
+<fieldset><legend>Pick a repair. Then swap the sections back.</legend>
+<p>Both links reach the server now. Choose one to see what happens when the original order returns.</p>
+<div class="choices">
+<input type="radio" name="repair" id="position" aria-controls="drift" aria-describedby="drift">
+<label for="position">guide.md#setup-1</label>
+<input type="radio" name="repair" id="marker" aria-controls="stable" aria-describedby="stable">
+<label for="marker">guide.md#server</label>
+<article id="drift"><strong>Client instructions · 1 possible move</strong>
+<p>The numbered link still opens the second Setup on line {restored['landing_line']}.
+The server is back on line {restored['matched_line']}. Try the named link.</p>
+<code>{escape(positional)}</code></article>
+<article id="stable"><strong>Server instructions · 0 possible moves</strong>
+<p>The unique marker <b>&lt;a name="server"&gt;&lt;/a&gt;</b> moved with the server text.
+Keep them together when editing the guide.</p>
+<code>{escape(repaired)}</code></article>
+</div></fieldset>
+<details><summary>Reproduce these results</summary>
+<p>The reviewer checked both links in temporary sample guides when it built this file.
+Your choice reveals those results offline. No project files were scanned.</p>
+From the current source folder<code>python . demo --html replay.html</code>
+With a freshly built portable archive<code>python docs.pyz demo --html replay.html</code>
+<a href="https://github.com/DioExodus99/codex-oss-starter#readme" rel="noreferrer">Get the project on GitHub</a>
+</details></section>"""
+    return report_page("Synthetic demo", [("Sections", 2), ("Broken links", 0), ("Repairs to try", 2)],
+                       body, title="Which link survives the next edit?", scripts=False, extra_style=CHALLENGE_STYLE)
 
 
 def show_anchors():
@@ -211,6 +312,8 @@ def show_staged():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--html", type=Path, metavar="FILE",
+                       help="test two repairs across a second swap and save a new offline .html demo")
     modes.add_argument("--anchors", action="store_true",
                        help="find links left behind when a heading changes")
     modes.add_argument("--staged", action="store_true",
@@ -233,7 +336,10 @@ def main():
             return show_history()
         except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
             parser.error(f"History demo needs Git and a writable temporary directory. {exc}")
-    original, repaired = demonstrate()
+    try:
+        original, repaired = demonstrate(args.html)
+    except (OSError, ValueError, RuntimeError) as exc:
+        parser.error(f"Section demo failed. {exc}")
     print("1. Two sections called Setup describe the server and the client.")
     print(f"   {original}")
     print("2. Swap the sections and edit the server instructions.")
@@ -241,6 +347,8 @@ def main():
     print("3. Follow the permanent name that moved with the server instructions.")
     print(f"   {repaired}")
     print("4. The new link passes both the path check and the section review.")
+    if args.html is not None:
+        print(f"Try both repairs after a second swap in {json.dumps(str(args.html))}.")
 
 
 if __name__ == "__main__":
