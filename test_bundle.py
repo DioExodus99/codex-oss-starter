@@ -81,6 +81,50 @@ class BundleTests(unittest.TestCase):
             self.assertNotIn(item, page)
         self.assertEqual(private.read_text(encoding="utf-8"), "[Private](secret.md)")
 
+    def test_portable_review_demo_without_example_folders_or_git(self):
+        from unittest.mock import patch
+        private = self.work / "index.md"
+        private.write_text("[Private](secret.md)", encoding="utf-8")
+        self.assertIn("--report", self.invoke("demo", "--help").stdout)
+        pages = []
+        with patch.dict(os.environ, {"PATH": str(self.work)}):
+            for program, name in ((ROOT, "source.html"), (self.archive, "first review.html")):
+                result = self.invoke("demo", "--report", name, program=program)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("index.md:1", result.stdout)
+                pages.append((self.work / name).read_text(encoding="utf-8"))
+        self.assertEqual(*pages)
+        page = pages[0]
+        for item in ('id="results" data-demo', 'data-location="index.md:1"', "Possible moves: 1",
+                     "Codex OSS Starter · Synthetic demo", "Check instead</dt><dd>Line 6",
+                     "Suggested destination</dt><dd><code>guide.md#server", "Share this finding"):
+            self.assertIn(item, page)
+        self.assertNotIn("secret.md", page)
+        self.assertNotIn(str(self.work), page)
+        self.assertEqual(private.read_text(encoding="utf-8"), "[Private](secret.md)")
+        # Run the next step printed in the demo with actual folders.
+        for folder in ("before", "after"):
+            root = self.work / folder
+            root.mkdir()
+            (root / "index.md").write_text("# Start")
+        args = page.split("<code>python docs.pyz ", 1)[1].split("</code>", 1)[0].split()
+        result = self.invoke(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        real = (self.work / "review.html").read_text(encoding="utf-8")
+        self.assertIn("Folder comparison", real)
+        self.assertNotIn("Which Setup opens now?", real)
+
+    def test_report_demo_preserves_files_and_rejects_conflicting_modes(self):
+        keep = self.work / "keep.html"
+        keep.write_bytes(b"unchanged")
+        for args in (("keep.html",), ("report.md",), ("tour.html", "--html", "game.html"),
+                     ("tour.html", "--staged"), ("tour.html", "--anchors"), ("tour.html", "--history")):
+            result = self.invoke("demo", "--report", *args)
+            self.assertEqual(result.returncode, 2)
+            self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(keep.read_bytes(), b"unchanged")
+        self.assertEqual(set(self.work.iterdir()), {keep, self.archive})
+
     def test_html_demo_requires_a_fresh_html_path_and_compatible_mode(self):
         keep = self.work / "keep.html"
         keep.write_bytes(b"leave alone")

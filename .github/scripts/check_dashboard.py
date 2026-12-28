@@ -69,7 +69,7 @@ preview.querySelector('.select-destination').click();
 expect(window.getSelection().toString() === 'guide.md#quick-install', 'select only the suggested URL');
 document.querySelector('#results .share-finding').click();
 const note = document.getElementById('markdown').value;
-expect(note.includes('README.md:1') && note.includes('Target: guide.md#install') &&
+expect(note.startsWith('**Synthetic demo') && note.includes('README.md:1') && note.includes('Target: guide.md#install') &&
        note.includes('Suggested destination: guide.md#quick-install') &&
        !note.includes('Quick install') && !note.includes('Select destination'), 'one repair without heading text');
 document.getElementById('close-share').click();
@@ -242,7 +242,8 @@ COMPARISON_PROBE = r"""
   trigger.click();
   const dialog = document.getElementById('share');
   const box = document.getElementById('markdown');
-  if (!dialog.open || !box.readOnly || !box.offsetHeight || dialog.scrollWidth > dialog.clientWidth ||
+  if (!box.value.startsWith('**Documentation review') || !dialog.open || !box.readOnly ||
+      !box.offsetHeight || dialog.scrollWidth > dialog.clientWidth ||
       !box.value.includes('index.md:1') || !box.value.includes('Suggested destination: ' + proposed) ||
       !box.value.includes('Now opens: Line 1') || !box.value.includes('Check instead: Line 5') ||
       box.value.includes('missing.md')) throw new Error('single move preview');
@@ -282,6 +283,31 @@ COMPARISON_PROBE = r"""
   document.getElementById('close-share').click();
   if (document.documentElement.scrollWidth > innerWidth || performance.getEntriesByType('resource').length)
     throw new Error('comparison viewport or external resource');
+  document.body.dataset.passed = 'yes';
+})();
+</script>
+"""
+
+REPORT_PROBE = """
+<script>
+(() => {
+  const input = document.querySelector('input[type="search"]');
+  input.value = 'index.md:1';
+  input.dispatchEvent(new Event('input'));
+  const row = document.querySelector('#results details[open]');
+  if (!row || row.querySelector('.preview dd:last-child code').textContent !== 'guide.md#server' ||
+      Array.from(row.querySelectorAll('.route dd'), cell => cell.textContent).join() !== 'Line 1,Line 1,Line 6')
+    throw new Error('synthetic route');
+  row.querySelector('.share-finding').click();
+  const text = document.getElementById('markdown').value;
+  if (!document.getElementById('share').open || !text.startsWith('**Synthetic demo') ||
+      !text.includes('Suggested destination: guide.md#server') ||
+      !document.getElementById('counts').value.includes('Synthetic demo')) throw new Error('demo labeling');
+  document.getElementById('close-share').click();
+  document.querySelector('.index-note summary').click();
+  if (!document.querySelector('.index-note code').offsetHeight ||
+      document.documentElement.scrollWidth > innerWidth || performance.getEntriesByType('resource').length)
+    throw new Error('portable review instructions');
   document.body.dataset.passed = 'yes';
 })();
 </script>
@@ -391,7 +417,7 @@ with TemporaryDirectory() as tmp:
                     f'issue-{i}</summary></details>' for i in range(10, 1005))
     extra += ('<details data-reason="missing"><summary data-location="last.md:1001">'
               'last.md<code>unique-final-link</code></summary><p><span class="hint">Check the path.</span></p></details>')
-    boundary = html.index('</div>', html.index('<div id="results">'))
+    boundary = html.index('</div>', html.index('<div id="results"'))
     html = html[:boundary] + extra + html[boundary:]
     # Stress the map without changing the sample findings or the shipped report.
     start = html.index('id="network">') + len('id="network">')
@@ -421,6 +447,12 @@ with TemporaryDirectory() as tmp:
     html = page.read_text(encoding="utf-8").replace("</body>", COMPARISON_PROBE + "</body>")
     page.write_text(html, encoding="utf-8")
     check_in_chrome(page, "Comparison")
+
+    page = Path(tmp) / "report.html"
+    subprocess.run([sys.executable, ".", "demo", "--report", page], check=True)
+    html = page.read_text(encoding="utf-8").replace("</body>", REPORT_PROBE + "</body>")
+    page.write_text(html, encoding="utf-8")
+    check_in_chrome(page, "Review demo")
 
     for name, flags, probe in (("Repair challenge", [], CHALLENGE_PROBE),
                                ("Staged demo", ["--staged"], STAGED_PROBE)):

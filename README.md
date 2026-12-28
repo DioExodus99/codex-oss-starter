@@ -14,7 +14,7 @@ python . review examples/before examples/after --explain --fail-on never --html 
 
 Open `changes.html`. Look for **0 new problems** and **1 possible move**. Search for `index.md:3` from the terminal output. The link still opens the first Setup heading, but the server instructions moved to the second. Check the suggested destination before editing. Use a fresh report name for each run.
 
-**[Try the repair challenge](#which-link-survives-the-next-edit)** · [Check your docs](TRY.md) · [Review staged files](#check-what-you-are-about-to-commit) · [Add a PR check](#review-a-pull-request-in-ci) · [Share feedback](https://github.com/DioExodus99/codex-oss-starter/issues/1)
+**[Only have docs.pyz?](#try-a-review-without-example-folders)** · [Try the repair challenge](#which-link-survives-the-next-edit) · [Check your docs](TRY.md) · [Review staged files](#check-what-you-are-about-to-commit) · [Add a PR check](#review-a-pull-request-in-ci) · [Share feedback](https://github.com/DioExodus99/codex-oss-starter/issues/1)
 
 <details>
 <summary>Browse all commands and examples</summary>
@@ -327,6 +327,18 @@ Copy just `docs.pyz` wherever you need it and run it with Python 3.10 or later. 
 Add `--help` after a command to see its arguments. A bundle built from this checkout also supports `python docs.pyz demo --staged` and `python docs.pyz demo --history`. The [earlier download](TRY.md) predates the staged and history demos, marker tracing, summaries and rename hints. [The builder](build_tool.py) takes only the nine named Python files and the MIT license. It prints a SHA-256 digest, refuses to overwrite an existing file and skips unrelated workspace files by design. Use a new output name when rebuilding. Inspect the archive with `python -m zipfile -l docs.pyz`.
 
 You can choose a new filename, for example `python build_tool.py "Review docs 東京.pyz"`. If your terminal cannot print a character, the builder escapes it on the checksum line. The actual filename stays as typed. Open it with `python "Review docs 東京.pyz" demo --staged`.
+
+### Try a review without example folders
+
+With just a freshly built archive and Python, run
+
+~~~sh
+python docs.pyz demo --report first-review.html
+~~~
+
+From the source folder, use `python . demo --report first-review.html` instead. Choose a fresh filename. The demo creates temporary guides, checks the original warning and verifies the repair. It needs no Git or project files.
+
+Open `first-review.html` and search for `index.md:1`. In this example the server section has a named marker. The old link opens client instructions on line 1. **Check instead** points to the server on line 6. Choose **Share this finding** to preview a Markdown note labeled **Synthetic demo**. The original warning stays visible so you can inspect it after the test passes.
 
 ### Which link survives the next edit?
 

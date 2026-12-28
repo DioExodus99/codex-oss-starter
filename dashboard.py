@@ -276,7 +276,8 @@ function findingMarkdown(row) {
   for (const run of text.matchAll(/`{3,}/g)) {
     if (run[0].length >= fence.length) fence = run[0] + '`';
   }
-  return ['**Documentation review · ' + row.dataset.reason + '**', '',
+  const title = results.hasAttribute('data-demo') ? 'Synthetic demo' : 'Documentation review';
+  return ['**' + title + ' · ' + row.dataset.reason + '**', '',
           fence + 'text', text, fence, '', row.querySelector('.hint').textContent].join('\n');
 }
 document.getElementById('select-markdown').onclick = () => {
@@ -698,7 +699,7 @@ def finding_row(item, previews):
     return detail(item.source, item.line, item.reason, item.target, hint, diff, repair=bool(diff))
 
 
-def results_panel(kinds, rows, *, repairs=False):
+def results_panel(kinds, rows, *, repairs=False, demo=False):
     options = "".join(f'<option value="{escape(k)}">{escape(k)} ({n})</option>'
                       for k, n in sorted(kinds.items()))
     repair_filter = ('<label class="check"><input type="checkbox" id="repairable">'
@@ -714,7 +715,7 @@ def results_panel(kinds, rows, *, repairs=False):
 <button type="button" id="previous-results">Previous</button>
 <span role="status" id="range"></span>
 <button type="button" id="next-results">Next</button></nav>
-<div id="results">
+<div id="results"{' data-demo' if demo else ''}>
 """ + "\n".join(rows) + "</div>" + SCRIPT
 
 
@@ -750,7 +751,7 @@ def render(count, findings, demo=False, network=None, previews=None):
     if findings:
         body = results_panel(kinds,
                              (finding_row(item, previews) for item in findings),
-                             repairs=previews and any(previews.values()))
+                             repairs=previews and any(previews.values()), demo=demo)
     elif count:
         body = "<h2>No local link or anchor problems found</h2>"
     else:
@@ -834,12 +835,12 @@ def change_row(item, *, expanded=False):
                   position=item.get("link_position"), repair=True, expanded=expanded)
 
 
-def render_review(result):
+def render_review(result, *, demo=False):
     """Present the comparison already made by review_docs or review_git, without a rescan."""
     problems, moves = result["introduced"], result["possible_retargets"]
     stats = [("New problems", len(problems)), ("Possible moves", len(moves)),
              ("No longer reported", result["no_longer_reported"])]
-    mode = "Folder comparison"
+    mode = "Synthetic demo" if demo else "Folder comparison"
     feedback_mode = mode
     if "base_commit" in result:
         feedback_mode = "Staged comparison" if result.get("head_kind") == "index" else "Git comparison"
@@ -854,7 +855,14 @@ def render_review(result):
         body += f' · Saved bookmarks checked <b>{result["bookmark_count"]}</b>'
         totals.append(("Saved bookmarks checked", result["bookmark_count"]))
     kinds = Counter(item["reason"] for item in problems)
-    body += "</p>" + feedback_panel(feedback_mode, totals, kinds, comparison=True)
+    body += "</p>"
+    if demo:
+        body += """<section class="quickstart"><h2>Which Setup opens now?</h2>
+<p>A server link now opens client instructions. The server’s named marker moved with its text.
+The demo checked the suggested repair in temporary files. This report shows the original warning.</p>
+<p>Find <b>index.md:1</b> below. Follow the solid line to <b>Check instead</b>.
+Choose <b>Share this finding</b> to preview a comment with JavaScript enabled.</p></section>"""
+    body += feedback_panel(feedback_mode, totals, kinds, comparison=True)
     if result.get("head_kind") == "index":
         body += """<details class="index-note"><summary>Staged snapshot · Why is my fix missing?</summary>
 <p>This report reads the Git index. It skips unstaged edits and untracked files.
@@ -868,11 +876,19 @@ Stage the intended fixes, then rerun the review with a new HTML filename.</p></d
         suggested = len(moves) + sum("suggested_target" in item for item in problems)
         single = not problems and len(moves) == 1 and bool(moves[0].get("evidence"))
         rows = (change_row(item, expanded=single) for item in chain(problems, moves))
-        body += results_panel(kinds, rows, repairs=0 < suggested < len(problems) + len(moves))
+        body += results_panel(kinds, rows, repairs=0 < suggested < len(problems) + len(moves), demo=demo)
     else:
         body += "<h2>No new problems or possible section moves</h2>"
     if result["current_problems"] > len(problems):
         body += "<p>Earlier problems still exist. This comparison lists only new problems and possible moves.</p>"
+    if demo:
+        body += """<details class="index-note"><summary>Try the same review on your own folders</summary>
+<p>Replace <b>before/</b> and <b>after/</b> with two documentation folders.
+Choose a new HTML filename. The review reads both folders offline.
+A warning returns exit code 1 even when the report was saved.</p>
+<p>From the source folder<br><code>python . review before/ after/ --explain --html review.html</code></p>
+<p>Beside the portable file<br><code>python docs.pyz review before/ after/ --explain --html review.html</code></p>
+</details>"""
     return report_page(mode, stats, body)
 
 

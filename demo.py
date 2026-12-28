@@ -21,7 +21,7 @@ CLIENT = """## Setup
 Connect the client."""
 
 
-def demonstrate(html=None):
+def demonstrate(html=None, *, report=None):
     with TemporaryDirectory() as directory:
         before, after = (Path(directory) / name for name in ("before", "after"))
         original = "[Start the server](guide.md#setup)"
@@ -31,7 +31,7 @@ def demonstrate(html=None):
         (before / "guide.md").write_text(SERVER + "\n\n" + CLIENT, encoding="utf-8")
         edited = SERVER.replace("Start the server.", "Launch the updated server.")
         (after / "guide.md").write_text(CLIENT + "\n\n" + edited, encoding="utf-8")
-        first = review(before, after, explain=html is not None)
+        first = review(before, after, explain=html is not None or report is not None)
         warnings = first["possible_retargets"]
         if first["current_problems"] or len(warnings) != 1:
             raise RuntimeError("Expected one redirected link and no broken addresses")
@@ -43,6 +43,11 @@ def demonstrate(html=None):
         second = review(before, after)
         if second["current_problems"] or second["possible_retargets"]:
             raise RuntimeError("Expected a clean result after repairing the demonstration")
+        if report is not None:
+            from dashboard import render_review
+
+            # Keep the original evidence, but only offer the fix after verifying it.
+            write_html_page(render_review(first, demo=True), report)
         if html is not None:
             # Swap only the order this time, keeping the updated wording.
             (before / "guide.md").write_text(edited + "\n\n" + CLIENT, encoding="utf-8")
@@ -417,6 +422,8 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     parser.add_argument("--html", type=Path, metavar="FILE",
                         help="save a new offline .html demo of a second swap or --staged repairs")
+    modes.add_argument("--report", type=Path, metavar="FILE",
+                       help="try the interactive comparison in a new .html file without project folders or Git")
     modes.add_argument("--anchors", action="store_true",
                        help="find links left behind when a heading changes")
     modes.add_argument("--staged", action="store_true",
@@ -424,6 +431,8 @@ def main():
     modes.add_argument("--history", action="store_true",
                         help="trace a recovered bookmark across six temporary Git commits")
     args = parser.parse_args()
+    if args.html is not None and args.report is not None:
+        parser.error("Choose --report for the interactive review or --html for the repair challenge.")
     if args.html is not None and (args.anchors or args.history):
         parser.error("--html supports the default and --staged demos only")
     if args.anchors:
@@ -444,7 +453,7 @@ def main():
         except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
             parser.error(f"History demo needs Git and a writable temporary directory. {exc}")
     try:
-        original, repaired = demonstrate(args.html)
+        original, repaired = demonstrate(args.html, report=args.report)
     except (OSError, ValueError, RuntimeError) as exc:
         parser.error(f"Section demo failed. {exc}")
     print("1. Two sections called Setup describe the server and the client.")
@@ -456,6 +465,8 @@ def main():
     print("4. The new link passes both the path check and the section review.")
     if args.html is not None:
         print(f"Try both repairs after a second swap in {json.dumps(str(args.html))}.")
+    if args.report is not None:
+        print(f"Open {json.dumps(str(args.report))} to review the original warning at index.md:1.")
 
 
 if __name__ == "__main__":
