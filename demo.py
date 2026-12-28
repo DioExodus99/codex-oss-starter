@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from review_docs import review, write_html_page
+from review_docs import ReviewInputError, review, write_html_page
 
 
 SERVER = """## Setup
@@ -240,8 +240,98 @@ def show_history():
     print(format_summary(result, markdown=False))
 
 
-def staged_example():
+STAGE_STYLE = """
+.stage{margin-top:20px;overflow-wrap:anywhere}
+.stage code{margin:0;color:inherit;user-select:all}
+.stage fieldset{padding:0;border:none;min-width:0;margin:24px 0 18px}
+.stage legend{font-size:21px;font-weight:700;letter-spacing:-.025em;padding:0 0 12px}
+.stage-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;position:relative}
+.stage-grid input{position:absolute;opacity:0;width:1px;height:1px}
+.stage-grid label{border:1px solid var(--control);border-radius:10px;background:var(--surface);
+  padding:12px 16px;font-weight:600;cursor:pointer;text-align:center}
+.stage-grid label:hover{background:var(--well)}
+.stage-grid input:focus-visible+label{outline:3px solid var(--focus);outline-offset:2px}
+.stage-grid input:checked+label{color:var(--surface);background:var(--accent);border-color:var(--accent)}
+.stage-grid input:checked+label::before{content:"✓ ";font-weight:700}
+.stage-grid article{display:none;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));
+  background:radial-gradient(#8295af26 1px,transparent 1px) 0 0 / 16px 16px,#101b2d;color:white;
+  border-radius:14px;padding:20px;gap:14px;margin-top:4px}
+#saved:checked~#index-saved,#link:checked~#index-link,#both:checked~#index-both{display:grid}
+.stage-grid h3,.stage-grid p{grid-column:1/-1;margin:0}
+.stage-grid h3{font-size:18px}
+.stage-grid p{color:#dae8fa;min-height:3em}
+.stage-grid div{border-radius:10px;border:1px solid #b8754e;background:#352825;color:#ffc095;padding:14px}
+.stage-grid div.clear{background:#103634;color:#8af2d4;border-color:#37967f}
+.stage-grid strong{display:block;font-size:14px;margin-bottom:6px}
+.stage-grid code{font-size:16px;color:white}
+.stage details{padding:0 16px 12px}
+.stage summary{padding:12px 0 0}
+.stage details code{margin:10px 0 0;padding:10px 12px;border-radius:8px;background:var(--well)}
+.stage table{width:100%;border-collapse:collapse;margin-top:10px}
+.stage th,.stage td{padding:8px;text-align:left;border-top:1px solid var(--line)}
+.stage td{font-variant-numeric:tabular-nums;text-align:center}
+@media(max-width:620px){
+  .stage-grid,.stage-grid article{grid-template-columns:minmax(0,1fr)}
+  .stage-grid label{padding:9px;text-align:left}
+  .stage-grid article{padding:14px;gap:10px}
+  .stage table{font-size:14px}.stage td,.stage th{padding:6px 3px}
+}
+"""
+
+
+def render_staged(scores, snapshots):
+    """Replay the verified index snapshots without Git or scripts in the browser."""
+    from dashboard import report_page
+
+    choices = (
+        ("saved", "Save only", "Git would still commit a broken help link. The server link opens client instructions."),
+        ("link", "Stage index.md", "The help link works, but #server still opens client instructions. Stage the guide too."),
+        ("both", "Stage both files", "Both fixes would ship. The server link opens the right instructions again."),
+    )
+    controls, panels = [], []
+    for choice, score, snapshot in zip(choices, scores[2:], snapshots, strict=True):
+        key, label, note = choice
+        problems, moves = score
+        help_link, server = snapshot
+        checked = " checked" if key == "saved" else ""
+        controls.append(
+            f'<input type="radio" name="stage" id="{key}" aria-controls="index-{key}" '
+            f'aria-describedby="index-{key}"{checked}><label for="{key}">{label}</label>')
+        panels.append(f"""<article id="index-{key}">
+<h3>New problems · {problems} &nbsp; Possible moves · {moves}</h3>
+<div class="{'warning' if problems else 'clear'}">
+<strong>index.md · Help link · {'Missing' if problems else 'Found'}</strong><code>{escape(help_link)}</code></div>
+<div class="{'warning' if moves else 'clear'}">
+<strong>guide.md · #server · {'Check' if moves else 'Restored'}</strong><code>{escape(server)}</code></div>
+<p>{note}</p></article>""")
+
+    steps = ("First staged files", "Rename and swap", "Save both fixes", "Stage index.md", "Stage both files")
+    rows = "".join(f'<tr><th scope="row">{step}</th><td>{problems}</td><td>{moves}</td></tr>'
+                   for step, (problems, moves) in zip(steps, scores, strict=True))
+    body = f"""<section class="stage">
+<h2>Two fixes saved. What would ship?</h2>
+<p>A teammate staged a rename from <b>help.md</b> to <b>help desk.md</b> and swapped the server and client
+instructions. In your editor you fixed the help link and restored the instructions under <b>#server</b>.</p>
+<p>Switch between snapshots of a temporary Git repository. Your own files stay untouched.</p>
+<fieldset><legend>Which fixes will you stage?</legend>
+<div class="stage-grid">{''.join(controls)}{''.join(panels)}</div></fieldset>
+<details><summary>Compare all five checks</summary>
+<table aria-label="Staged review results"><thead><tr><th scope="col">Step</th><th scope="col">New problems</th>
+<th scope="col">Possible moves</th></tr></thead><tbody>{rows}</tbody></table></details>
+<details><summary>Try it in your project</summary>
+<p>Run one command from the tool folder, replacing <b>../my-project</b> with your checkout.
+Use a fresh report name. The reviewer reads staged files and leaves your index unchanged.</p>
+<code>python . git --repo ../my-project --staged --find-renames --check-markers --html review.html</code>
+<code>python docs.pyz git --repo ../my-project --staged --find-renames --check-markers --html review.html</code>
+</details></section>"""
+    stats = [("Index checks", len(scores)), ("Files to fix", 2), ("Choices", len(choices))]
+    return report_page("Synthetic Git demo", stats, body, title="Saved or staged?",
+                       scripts=False, extra_style=STAGE_STYLE)
+
+
+def staged_example(html=None):
     """Stage two mistakes, leave repairs in an editor and check the index at each step."""
+    from check_links import targets
     from review_git import review_commits
 
     env = {key: val for key, val in os.environ.items() if not key.startswith("GIT_")}
@@ -250,16 +340,25 @@ def staged_example():
                GIT_COMMITTER_NAME="Demo", GIT_COMMITTER_EMAIL="demo@example.invalid")
     with TemporaryDirectory() as temp:
         repo = Path(temp)
+        snapshots = []
 
         def git(*args):
-            subprocess.run(["git", "-C", str(repo), *args], env=env, check=True, capture_output=True)
+            return subprocess.run(["git", "-C", str(repo), *args], env=env, check=True,
+                                  capture_output=True).stdout
 
-        def inspect(base="HEAD"):
+        def inspect(base="HEAD", *, capture=False):
             index = repo / ".git" / "index"
             previous = index.read_bytes()
             report = review_commits(repo, base, staged=True, check_markers=True, find_renames=True)
             if previous != index.read_bytes():
                 raise RuntimeError("The reviewer changed the demonstration index")
+            if html is not None and capture:
+                # Read only the two staged fixtures, even when both editor copies are fixed.
+                links = git("show", ":index.md").decode("utf-8").splitlines()
+                _, (_, help_link) = targets(links)
+                guide_lines = git("show", ":guide.md").decode("utf-8").splitlines()
+                marker = guide_lines.index('<a name="server"></a>')
+                snapshots.append((help_link, guide_lines[marker + 1]))
             return report
 
         git("init", "-q", "--template=")
@@ -279,22 +378,24 @@ def staged_example():
         # Repair both files without staging either repair.
         home.write_text("[Server](guide.md#server) [Help](help%20desk.md#faq)", encoding="utf-8")
         guide.write_text(original, encoding="utf-8")
-        editor = inspect()
+        editor = inspect(capture=True)
         git("add", "index.md")
-        partial = inspect()
+        partial = inspect(capture=True)
         git("add", "guide.md")
-        fixed = inspect()
+        fixed = inspect(capture=True)
         reports = [initial, broken, editor, partial, fixed]
         scores = [(len(r["introduced"]), len(r["possible_retargets"])) for r in reports]
         if (scores != [(0, 0), (1, 1), (1, 1), (0, 1), (0, 0)] or broken != editor
                 or broken["introduced"][0].get("suggested_target") != "help%20desk.md#faq"
                 or partial["possible_retargets"][0]["evidence"]["match"] != "marker_conflict"):
             raise RuntimeError("Unexpected staged review result")
+        if html is not None:
+            write_html_page(render_staged(scores, snapshots), html)
         return scores
 
 
-def show_staged():
-    scores = staged_example()
+def show_staged(html=None):
+    scores = staged_example(html)
     steps = ("Check the first staged files against an empty tree.",
              "Rename help.md and swap the instructions under two markers.",
              "Fix both in the editor. Leave the repairs unstaged.",
@@ -307,13 +408,15 @@ def show_staged():
     print("Choose one command and replace ../my-project with your Git checkout.")
     print("From the source folder: python review_git.py", options)
     print("Beside the portable file: python docs.pyz git", options)
+    if html is not None:
+        print(f"Compare staged snapshots in {json.dumps(str(html))}.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--html", type=Path, metavar="FILE",
-                       help="test two repairs across a second swap and save a new offline .html demo")
+    parser.add_argument("--html", type=Path, metavar="FILE",
+                        help="save a new offline .html demo of a second swap or --staged repairs")
     modes.add_argument("--anchors", action="store_true",
                        help="find links left behind when a heading changes")
     modes.add_argument("--staged", action="store_true",
@@ -321,6 +424,8 @@ def main():
     modes.add_argument("--history", action="store_true",
                         help="trace a recovered bookmark across six temporary Git commits")
     args = parser.parse_args()
+    if args.html is not None and (args.anchors or args.history):
+        parser.error("--html supports the default and --staged demos only")
     if args.anchors:
         try:
             return show_anchors()
@@ -328,7 +433,9 @@ def main():
             parser.error(f"Anchor demo failed. {exc}")
     if args.staged:
         try:
-            return show_staged()
+            return show_staged(args.html)
+        except ReviewInputError as exc:
+            parser.error(str(exc))
         except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
             parser.error(f"Staged demo needs Git and a writable temporary directory. {exc}")
     if args.history:

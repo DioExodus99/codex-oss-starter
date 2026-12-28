@@ -280,6 +280,34 @@ document.body.dataset.passed = 'yes';
 </script>
 """
 
+STAGED_PROBE = """
+<script nonce="test-only">
+const stages = [
+  ['saved', 'help.md#faq', 'Connect the client.', 0],
+  ['link', 'help%20desk.md#faq', 'Connect the client.', 1],
+  ['both', 'help%20desk.md#faq', 'Start the server.', 2],
+];
+if (!document.getElementById('saved').checked) throw new Error('initial staged selection');
+for (const [id, help, server, clear] of [...stages, stages[0]]) {
+  const choice = document.getElementById(id);
+  choice.labels[0].click();
+  choice.focus();
+  const shown = Array.from(document.querySelectorAll('.stage-grid article')).filter(row => row.offsetHeight);
+  if (!choice.checked || document.activeElement !== choice || shown.length !== 1 ||
+      shown[0].id !== choice.getAttribute('aria-controls') ||
+      shown[0].querySelectorAll('.clear').length !== clear ||
+      Array.from(shown[0].querySelectorAll('code'), code => code.textContent).join() !== [help, server].join())
+    throw new Error('staged contents for ' + id);
+  if (document.documentElement.scrollWidth > innerWidth) throw new Error('staged demo overflow');
+}
+for (const summary of document.querySelectorAll('summary')) summary.click();
+if (document.querySelectorAll('tbody tr').length !== 5 || !document.querySelector('table').offsetHeight ||
+    !document.querySelector('details code').offsetHeight || document.documentElement.scrollWidth > innerWidth ||
+    performance.getEntriesByType('resource').length) throw new Error('staged replay details');
+document.body.dataset.passed = 'yes';
+</script>
+"""
+
 SWAP_PROBE = """
 <script nonce="test-only">
 const stages = ['original', 'swapped', 'repaired', 'original'];
@@ -362,11 +390,13 @@ with TemporaryDirectory() as tmp:
     page.write_text(html, encoding="utf-8")
     check_in_chrome(page, "Comparison")
 
-    page = Path(tmp) / "challenge.html"
-    subprocess.run([sys.executable, ".", "demo", "--html", page], check=True)
-    html = page.read_text(encoding="utf-8").replace("script-src 'none'", "script-src 'nonce-test-only'")
-    page.write_text(html.replace("</body>", CHALLENGE_PROBE + "</body>"), encoding="utf-8")
-    check_in_chrome(page, "Repair challenge")
+    for name, flags, probe in (("Repair challenge", [], CHALLENGE_PROBE),
+                               ("Staged demo", ["--staged"], STAGED_PROBE)):
+        page = Path(tmp) / (name + ".html")
+        subprocess.run([sys.executable, ".", "demo", *flags, "--html", page], check=True)
+        html = page.read_text(encoding="utf-8").replace("script-src 'none'", "script-src 'nonce-test-only'")
+        page.write_text(html.replace("</body>", probe + "</body>"), encoding="utf-8")
+        check_in_chrome(page, name)
 
     # Allow only the test probe in this disposable copy. The shipped example has no script.
     page = Path(tmp) / "swap.html"

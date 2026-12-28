@@ -380,7 +380,15 @@ Git reviews skip Markdown inside `node_modules`, `.venv`, `__pycache__` and `.gi
 
 ### Check what you are about to commit
 
-**Try it without touching your checkout.** Run `python demo.py --staged` with Git installed, or `python docs.pyz demo --staged` with a bundle built from this checkout. The demo creates and removes a temporary Git repository. It needs no account, global Git identity or remote.
+**Try it without touching your checkout.** With Git installed, run this in the extracted project folder.
+
+~~~sh
+python . demo --staged --html staged-tour.html
+~~~
+
+Open `staged-tour.html`. Start with **Save only**. Both repairs are in the editor, yet the staged help link is broken and `#server` still opens the client instructions. Choose **Stage index.md** to fix the help link, then **Stage both files** to restore the server instructions. Use the arrow keys to switch choices. **Compare all five checks** shows what the reviewer measured at each step.
+
+The demo creates and removes a temporary Git repository. It needs no account, global Git identity or remote. The HTML works offline without JavaScript or Git once built. Run `python docs.pyz demo --staged --html portable-tour.html` with a bundle built from this checkout. Omit `--html` and the filename for terminal output alone.
 
 | What you see in the demo | New problems | Possible moves |
 | --- | ---: | ---: |

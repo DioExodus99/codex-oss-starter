@@ -81,7 +81,7 @@ class BundleTests(unittest.TestCase):
             self.assertNotIn(item, page)
         self.assertEqual(private.read_text(encoding="utf-8"), "[Private](secret.md)")
 
-    def test_html_demo_requires_a_fresh_html_path_and_its_own_mode(self):
+    def test_html_demo_requires_a_fresh_html_path_and_compatible_mode(self):
         keep = self.work / "keep.html"
         keep.write_bytes(b"leave alone")
         for target in (keep, self.work / "tour.md", self.work / "absent" / "tour.html"):
@@ -90,7 +90,7 @@ class BundleTests(unittest.TestCase):
             self.assertNotIn("Traceback", result.stderr)
         self.assertEqual(keep.read_bytes(), b"leave alone")
         self.assertFalse((self.work / "tour.md").exists())
-        for mode in ("--anchors", "--staged", "--history"):
+        for mode in ("--anchors", "--history"):
             self.assertEqual(self.invoke("demo", mode, "--html", "new.html").returncode, 2)
         self.assertFalse((self.work / "new.html").exists())
 
@@ -192,6 +192,42 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(index.read_bytes(), b"untouched")
         self.assertEqual(set(self.work.iterdir()), {self.archive, index})
 
+    @unittest.skipUnless(shutil.which("git"), "Git required")
+    def test_staged_html_replays_the_same_checks_outside_the_checkout(self):
+        from unittest.mock import patch
+        from re import findall
+
+        index = self.work / "my-index"
+        index.write_bytes(b"keep")
+        (self.work / "guide.md").write_text("[Private](secret.md)")
+        pages = []
+        with patch.dict(os.environ, {"GIT_INDEX_FILE": str(index)}):
+            for program, name in ((ROOT, "source.html"), (self.archive, "staged tour.html")):
+                result = self.invoke("demo", "--staged", "--html", name, program=program)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(name, result.stdout)
+                page = (self.work / name).read_text(encoding="utf-8")
+                self.assertEqual(findall(r"<td>(\d+)</td><td>(\d+)</td>", page),
+                                 findall(r"New problems: (\d+)\. Possible moves: (\d+)\.", result.stdout))
+                pages.append(page)
+        self.assertEqual(*pages)
+        self.assertEqual(page.count('<tr><th scope="row">'), 5)
+        self.assertIn("help%20desk.md#faq", page)
+        self.assertEqual(findall(r"<code>([^<]*)</code>", page)[:6],
+                         ["help.md#faq", "Connect the client.", "help%20desk.md#faq",
+                          "Connect the client.", "help%20desk.md#faq", "Start the server."])
+        self.assertIn("python docs.pyz git --repo", page)
+        self.assertIn("script-src 'none'", page)
+        for private in ("<script", str(self.work), "secret.md"):
+            self.assertNotIn(private, page)
+        self.assertEqual(index.read_bytes(), b"keep")
+        self.assertEqual((self.work / "guide.md").read_text(), "[Private](secret.md)")
+        existing = self.invoke("demo", "--html", "source.html", "--staged")
+        self.assertEqual(existing.returncode, 2)
+        self.assertIn("already exists", existing.stderr)
+        self.assertNotIn("needs Git", existing.stderr)
+        self.assertEqual((self.work / "source.html").read_text(encoding="utf-8"), page)
+
     def test_demo_mode_selection(self):
         from unittest.mock import patch
         for left, right in (("--history", "--staged"), ("--anchors", "--staged"),
@@ -201,6 +237,10 @@ class BundleTests(unittest.TestCase):
             result = self.invoke("demo", "--staged")
             self.assertEqual(result.returncode, 2)
             self.assertIn("Staged demo needs Git", result.stderr)
+            result = self.invoke("demo", "--staged", "--html", "missing.html")
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Staged demo needs Git", result.stderr)
+            self.assertFalse((self.work / "missing.html").exists())
 
     def test_bad_commands(self):
         for args in ((), ("unknown",), ("demo", "--unexpected")):
