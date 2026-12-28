@@ -85,6 +85,24 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn("old.md", page)
         self.assertNotIn('id="results"', page)
 
+    def test_single_explained_move_opens_on_the_evidence_without_section_text(self):
+        for folder, bodies in ((self.before, ("Private A", "Private B")),
+                               (self.after, ("Private B", "Private A"))):
+            (folder / "index.md").write_text("[go](guide.md#go)")
+            (folder / "guide.md").write_text("# Go\n{}\n# Go\n{}".format(*bodies))
+        path = self.before.parent / "move.html"
+        result = self.cli("--explain", "--html", path)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        page = path.read_text(encoding="utf-8")
+        self.assertIn('data-reason="possible section move" data-preview="true" open>', page)
+        self.assertIn('Now opens</dt><dd>Line 1</dd>', page)
+        self.assertIn('Check instead</dt><dd>Line 3</dd>', page)
+        self.assertNotIn("Private", page)
+        self.assertNotIn('id="repairable"', page)
+        basic = path.with_name("basic.html")
+        self.assertEqual(self.cli("--html", basic).returncode, 1)
+        self.assertNotIn(' open>', basic.read_text(encoding="utf-8"))
+
     def test_html_and_json_show_the_same_changes_and_keep_exit_policy(self):
         path = self.before.parent / "review.html"
         (self.before / "guide.md").write_text("# Setup\nServer\n# Setup\nClient")
@@ -98,6 +116,9 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result.stdout, plain.stdout)
         page = path.read_text(encoding="utf-8")
         self.assertEqual(page.count("<details "), 2)
+        self.assertIn('id="repairable"', page)
+        self.assertEqual(page.count('data-preview="true"'), 1)
+        self.assertNotIn(' open>', page)
         for expected in ("#setup-1", "guide.md#setup", "deleted.md",
                          "Check instead</dt><dd>Line 3", "possible section move"):
             self.assertIn(expected, page)
@@ -130,6 +151,8 @@ class ReportTests(unittest.TestCase):
         self.assertIn("&lt;img", page)
         self.assertIn("default-src 'none'", page)
         self.assertIn("--explain", page)
+        self.assertEqual(page.count('data-preview="true"'), 2)
+        self.assertNotIn('id="repairable"', page)
         self.assertEqual(page.count("</script>"), 1)
 
     def test_advisory_still_reports_input_errors(self):

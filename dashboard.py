@@ -41,65 +41,132 @@ PAGE = """<!doctype html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Documentation review · Codex OSS Starter</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#172940;font:16px/1.55 system-ui,sans-serif}
-main{width:min(960px,92%);margin:4vh auto}header{background:#142941;color:white;border-radius:18px;padding:clamp(20px,4vw,40px)}
-.brand{color:#88e5cf;letter-spacing:.14em;text-transform:uppercase;font-size:12px;font-weight:700}
-h1{font-size:clamp(26px,5vw,40px);letter-spacing:-.04em;margin:12px 0 24px;line-height:1.1}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;overflow-wrap:anywhere;
-border-top:1px solid #496077;padding-top:18px;color:#cfdfed;font-size:14px}
-strong{display:block;color:white;font-size:28px}h2{font-size:20px;margin:24px 0 10px}
-html{scrollbar-gutter:stable}form{display:flex;gap:10px;flex-wrap:wrap}input,select,button{border:1px solid #b7c4cf;border-radius:9px;background:white;
-padding:11px 14px;font:inherit;color:inherit;min-width:0;max-width:100%}input{flex:1 1 260px}button{background:#096454;color:white;cursor:pointer}
-.check{display:flex;align-items:center;gap:8px;padding:0 8px}.check input{flex:none;width:18px;height:18px;margin:0}
-:focus-visible{outline:3px solid #2885ce;outline-offset:2px}
-details{background:white;border:1px solid #dce2e9;border-radius:12px;margin-bottom:10px;overflow-wrap:anywhere}
-summary{cursor:pointer;padding:16px;font-weight:600}summary::marker{color:#087968}
-.tag{display:inline-block;background:#fff0db;color:#813806;padding:3px 10px;border-radius:7px;font-size:14px;margin-right:12px}
-code{display:block;margin:6px 0 0 20px;color:#455c76;white-space:pre-wrap;font-weight:400}
-.preview{margin:0;padding:16px 24px;background:#f7f9fc}
-.preview dt{font-size:13px;font-weight:600;color:#465b75}
+:root{
+  color-scheme:light dark;
+  --paper:#f3f6fa;--surface:#fff;--text:#152338;--muted:#4b607a;--line:#d6e0ec;
+  --control:#b3c2d5;--well:#edf2f8;--accent:#086752;--soft:#ddf6ed;--ink:#0a5548;
+  --alert:#fff0dc;--amber:#823d08;--error:#ffede9;--red:#8e382b;--focus:#2179cf;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --paper:#0b111c;--surface:#131e2e;--text:#f2f6ff;--muted:#afc1da;--line:#2f4058;
+    --control:#516784;--well:#1c2a40;--accent:#73e7c1;--soft:#123933;--ink:#8af0d3;
+    --alert:#3c2b22;--amber:#ffc496;--error:#402729;--red:#ffb4a6;--focus:#79caff;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{width:min(960px,92%);margin:clamp(14px,4vh,44px) auto}
+header{color:white;overflow-wrap:anywhere;border-radius:18px;padding:clamp(18px,3vw,32px);
+  border:1px solid #30425c;background:radial-gradient(ellipse at 100% 100%,#13595377,transparent 65%),
+  radial-gradient(#7798ae30 1px,transparent 1px) 0 0 / 18px 18px,linear-gradient(120deg,#172338,#0b1220)}
+.brand{display:flex;align-items:center;gap:10px;color:#88e5cf;letter-spacing:.1em;
+  text-transform:uppercase;font:700 12px/1.5 ui-monospace,monospace}
+.brand svg{flex:none}
+h1{font-size:clamp(26px,5vw,40px);letter-spacing:-.04em;margin:12px 0 20px;line-height:1.1}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+  border-top:1px solid #40516b;padding-top:16px;color:#d7e3f2;font-size:14px;line-height:1.3}
+.stats div+div{border-left:1px solid #40516b;padding-left:clamp(10px,3vw,30px)}
+.stats strong{display:block;color:white;font-size:clamp(24px,4vw,34px);font-variant-numeric:tabular-nums}
+h2{font-size:21px;letter-spacing:-.025em;margin:24px 0 12px}
+a{color:var(--accent);text-underline-offset:3px}
+html{scrollbar-gutter:stable}
+form{display:flex;gap:10px;flex-wrap:wrap}
+input,select,button{border:1px solid var(--control);border-radius:9px;background:var(--surface);
+  padding:11px 14px;font:inherit;color:inherit;min-width:0;max-width:100%}
+input{flex:1 1 260px;accent-color:var(--accent)}
+input::placeholder{color:var(--muted)}
+button{background:var(--accent);color:var(--surface);cursor:pointer;font-weight:600}
+button:hover:not(:disabled){filter:brightness(1.08)}
+.check{display:flex;align-items:center;gap:8px;padding:0 8px}
+.check input{flex:none;width:18px;height:18px;margin:0}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow-wrap:anywhere}
+details[open]{border-color:var(--control);box-shadow:0 6px 20px #13243a0a}
+summary{cursor:pointer;padding:16px;font-weight:600}
+summary::marker{color:var(--accent)}
+summary:hover{background:var(--well);border-radius:12px}
+.tag{display:inline-block;background:var(--alert);color:var(--amber);padding:3px 10px;
+  border-radius:7px;font-size:14px;margin-right:12px}
+code{display:block;margin:6px 0 0 20px;color:var(--muted);white-space:pre-wrap;font:400 15px/1.55 ui-monospace,monospace}
+.preview{margin:0;padding:16px 22px 4px;background:var(--well);border-top:1px solid var(--line)}
+.preview dt{font-size:13px;font-weight:600;color:var(--muted)}
 .preview dd{margin:4px 0 12px}
-.preview code{margin:0;padding:9px;border-radius:6px;background:#feecea;color:#803529;user-select:all}
-.preview dd:last-child code{background:#dbf5ed;color:#145947}
-.route{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 24px 16px;
-background:#f7f9fc;margin:0}.route div{padding:10px 14px;border-radius:8px;background:#e4ecf4}
-.route div:nth-child(2){background:#fff0db;color:#783605}.route div:last-child{background:#dbf5ed;color:#145947}
-.route dt{font-size:14px}.route dd{margin:0;font-weight:700}
-@media(max-width:540px){.route{grid-template-columns:1fr}.route div{display:flex;justify-content:space-between;gap:8px}}
-details p{margin:0;padding:16px 24px;background:#edf7f5;border-radius:0 0 12px 12px}
+.preview code{margin:0;padding:9px 12px;border-radius:7px;background:var(--surface);color:var(--text);user-select:all}
+[data-reason='missing anchor'] .preview dd:first-of-type code{background:var(--error);color:var(--red)}
+.preview dd:last-child code{background:var(--soft);color:var(--ink)}
+[data-reason='possible section move'] .preview{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+[data-reason='possible section move'] .preview dt{grid-row:1}
+.route{display:grid;grid-template-columns:1fr 1fr;gap:12px 72px;align-items:center;
+  padding:20px 24px;margin:0;background:radial-gradient(#8295af26 1px,transparent 1px) 0 0 / 16px 16px,#101b2d}
+.route div{position:relative;min-width:0;border-radius:10px;background:#1a2940;color:#dae8fa;
+  padding:12px 16px;border:1px solid #526988;display:flex;align-items:center;justify-content:space-between;
+  gap:8px;flex-wrap:wrap}
+.route div:first-child{grid-row:1 / 3}
+.route div:nth-child(2){background:#352825;color:#ffc095;border-color:#b8754e}
+.route div:last-child{background:#103634;color:#8af2d4;border-color:#37967f}
+.route div+div::before{content:"";position:absolute;right:100%;width:36px;height:calc(50% + 7px);
+  border-left:2px solid currentColor}
+@media(min-width:621px){
+  .route div:nth-child(2)::before{top:50%;border-top:2px dashed;border-top-left-radius:12px;border-left-style:dashed}
+  .route div:last-child::before{bottom:50%;border-bottom:2px solid;border-bottom-left-radius:12px}
+  .route div:first-child::after{content:"";position:absolute;left:100%;width:37px;border-top:2px solid #a8bdd9}
+}
+.route dt{font-size:14px}.route dd{margin:0;font:700 16px/1.5 ui-monospace,monospace}
+details p{margin:0;padding:16px 22px;background:var(--well);border-radius:0 0 12px 12px}
 #results-nav:not([hidden]){display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 #results-nav button{padding:6px 12px}
-#results-nav button:disabled{background:#63717d;cursor:default}
-#status,footer{color:#4b6177;font-size:14px}footer{margin-top:28px}
-@media(max-width:600px){.tag{display:block;width:fit-content;margin:4px 0}summary{list-style:none}code{margin-left:0}}
-#map{margin:32px 0;border-top:1px solid #cfd8df}.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+#results-nav button:disabled{background:var(--well);color:var(--muted);cursor:default}
+#status,footer,.scope{color:var(--muted);font-size:14px}footer{margin-top:28px}
+@media(max-width:620px){
+  .tag{display:block;width:fit-content;max-width:calc(100% - 24px);margin:4px 0}code{margin-left:0}
+  #results summary{position:relative;list-style:none}
+  #results summary::-webkit-details-marker{display:none}
+  #results summary::after{content:"";position:absolute;right:21px;top:27px;width:8px;height:8px;
+    border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+  #results details[open] summary::after{transform:rotate(45deg)}
+  .stats{font-size:12px}.brand{font-size:11px}
+  .route{grid-template-columns:1fr;gap:10px;padding:14px}
+  .route div:first-child{grid-row:auto}
+  .route div+div{margin-left:24px}
+  .route div+div::before{width:12px;height:calc(100% + 12px);bottom:50%;
+    border-bottom:2px solid;border-radius:0 0 0 8px}
+  .route div:nth-child(2)::before{height:calc(50% + 11px);border-style:none none dashed dashed}
+  .preview{padding:14px 14px 2px}
+  [data-reason='possible section move'] .preview{display:block}
+}
+#map{margin:32px 0;border-top:1px solid var(--line)}.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
 .flow h3,.focus label{display:block;font-size:14px;font-weight:700;margin:0 0 10px}
-#map button{width:100%;text-align:left;background:white;color:#173956;border:1px solid #c2d5de;
+#map button{width:100%;text-align:left;background:var(--surface);color:var(--text);border:1px solid var(--control);
 overflow-wrap:anywhere;margin-bottom:8px;font-weight:600}
-#map button:hover{border-color:#096454;background:#e4f8f3}
-.flow small{display:block;font-weight:400;color:#476076;margin-top:4px}
-.focus{padding:18px;background:#124e4b;color:white;border-radius:14px}
-#page{width:100%;color:#172940}#page-matches{position:relative;max-height:220px;overflow:auto;margin:8px 0;padding:4px;
-background:#e8eef3;color:#173956;border-radius:10px}#page-matches button{margin-bottom:4px}#page-matches button:last-child{margin-bottom:0}
-#page-matches button[aria-selected=true]{color:white;background:#096454;border-color:#096454}
+#map button:hover{border-color:#096454;background:var(--soft)}
+.flow small{display:block;font-weight:400;color:var(--muted);margin-top:4px}
+.focus{padding:18px;background:#123f40;color:white;border-radius:14px}
+#page{width:100%;color:var(--text)}#page-matches{position:relative;max-height:220px;overflow:auto;margin:8px 0;padding:4px;
+background:var(--well);color:var(--text);border-radius:10px}#page-matches button{margin-bottom:4px}#page-matches button:last-child{margin-bottom:0}
+#page-matches button[aria-selected=true]{color:white;background:#086752;border-color:#096454}
 #page-help{display:block;margin-top:8px;color:#c3ebe3}
-#impact{margin:12px 0 0;font-size:15px}.quickstart{padding:16px 22px;background:#e4f8f3;border-radius:12px}
+#impact{margin:12px 0 0;font-size:15px}.quickstart{padding:16px 22px;background:var(--soft);border-radius:12px}
 .quickstart h2{margin-top:0}.quickstart h3{font-size:16px;margin:18px 0 4px}.quickstart ol{margin-bottom:0}
-.quickstart code{display:block;margin:4px 0 10px;padding:8px;background:white;border-radius:6px;overflow-wrap:anywhere}
+.quickstart code{display:block;margin:4px 0 10px;padding:8px;background:var(--surface);border-radius:6px;overflow-wrap:anywhere}
 .links{height:clamp(240px,38vh,420px);overflow:auto;scrollbar-gutter:stable;padding:5px;
-border-radius:12px;background:#e8eef3;overflow-anchor:none}
+border-radius:12px;background:var(--well);overflow-anchor:none}
 #map .pager{display:flex;align-items:center;justify-content:space-between;margin:6px 0;font-size:13px}
 #map .pager button{width:auto;padding:5px 12px;margin:0}
 #map button:disabled{opacity:.55;cursor:default}
 .flow .focus button{margin:0;text-align:center;padding:7px}
 #unlinked{margin-top:16px;padding:0 16px 8px}
-#unlinked summary{padding:12px 0}#unlinked p{padding:0;margin:0 0 12px;background:white}
+#unlinked summary{padding:12px 0}#unlinked p{padding:0;margin:0 0 12px;background:var(--surface)}
 #unlinked-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));column-gap:8px}
 #impact{min-height:3.2em}
-.caption{color:#4b6177;font-size:14px}
+.caption{color:var(--muted);font-size:14px}
 @media(max-width:700px){.flow{grid-template-columns:minmax(0,1fr)}.focus{grid-row:1}.links{height:200px}}
 </style></head><body><main>
-<header><div class="brand">Codex OSS Starter · $mode</div><h1>Documentation review</h1>
+<header><div class="brand">
+<svg aria-hidden="true" width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.5">
+<path d="M6 9v14m0-3C6 10 25 20 25 9"/><circle cx="6" cy="5" r="3.5"/>
+<circle cx="6" cy="27" r="3.5"/><circle cx="25" cy="5" r="3.5"/></svg>
+Codex OSS Starter · $mode</div><h1>Documentation review</h1>
 <div class="stats">$stats</div></header>
 $body
 <footer>Offline snapshot · Local links and anchors only. Review paths and targets before sharing this file.</footer>
@@ -133,7 +200,8 @@ function showResults(offset) {
   nav.hidden = filtered.length <= pageSize;
   document.getElementById('range').textContent = (start + 1) + '–' + end + ' of ' + filtered.length;
   document.getElementById('status').textContent = filtered.length ?
-    filtered.length + ' of ' + rows.length + ' findings. Expand a row for repair guidance.' :
+    filtered.length + ' of ' + rows.length + (rows.length === 1 ?
+      ' finding. Select the row to toggle details.' : ' findings. Expand a row for guidance.') :
     'No matches. Clear the filters to see all findings.';
 }
 function filterRows() {
@@ -508,13 +576,14 @@ def scan_report(root, include_map, previews=None):
     return count, findings, {"pages": pages, "links": links} if pages else None
 
 
-def detail(source, line, reason, target, hint, extra="", *, repair=False, position=None):
+def detail(source, line, reason, target, hint, extra="", *, repair=False, position=None, expanded=False):
     label = escape(reason)
     location = escape(display_text(source)) + (f" · line {line}" if line else "")
     if position is not None:
         location += f" · link {position:d}"
     address = f"\n<code>{escape(display_text(target))}</code>" if target else ""
-    return (f'<details data-reason="{label}" data-preview="{str(repair).lower()}">'
+    state = " open" if expanded else ""
+    return (f'<details data-reason="{label}" data-preview="{str(repair).lower()}"{state}>'
             f'<summary><span class="tag">{label}</span> '
             f'{location}{address}</summary>{extra}<p>{escape(hint)}</p></details>')
 
@@ -597,12 +666,12 @@ def render(count, findings, demo=False, network=None, previews=None):
 MOVE = "possible section move"
 
 
-def change_row(item):
+def change_row(item, *, expanded=False):
     if "suggested_target" in item:
         proposed = escape(display_text(item["suggested_target"]))
         extra = f'<dl class="preview"><dt>Identical file at a new path</dt><dd><code>{proposed}</code></dd></dl>'
         return detail(item["source"], item["line"], item["reason"], item["target"],
-                      "Check the new location before updating this link.", extra)
+                      "Check the new location before updating this link.", extra, repair=True)
     if "suggested_anchor" not in item:
         return finding_row(Finding(**item), None)
 
@@ -634,7 +703,7 @@ def change_row(item):
     else:
         hint += " Run again with --explain to see the heading lines."
     return detail(item["source"], item["line"], MOVE, item["target"], hint, extra,
-                  position=item.get("link_position"))
+                  position=item.get("link_position"), repair=True, expanded=expanded)
 
 
 def render_review(result):
@@ -647,7 +716,7 @@ def render_review(result):
         old = "Empty tree" if result.get("base_kind") == "empty" else result["base_commit"][:12]
         new = "Staged changes" if result.get("head_kind") == "index" else result["head_commit"][:12]
         mode = f"{old} → {new}"
-    body = (f'<p>Markdown files before the change <b>{result["before_files"]}</b> · '
+    body = (f'<p class="scope">Markdown files before the change <b>{result["before_files"]}</b> · '
             f'After <b>{result["after_files"]}</b> · '
             f'Total problems after the change <b>{result["current_problems"]}</b>')
     if "bookmark_count" in result:
@@ -657,7 +726,11 @@ def render_review(result):
         kinds = Counter(item["reason"] for item in problems)
         if moves:
             kinds[MOVE] = len(moves)
-        body += results_panel(kinds, (change_row(item) for group in (problems, moves) for item in group))
+        # Keep the filtering controls useful and put a lone explanation in view.
+        suggested = len(moves) + sum("suggested_target" in item for item in problems)
+        single = not problems and len(moves) == 1 and bool(moves[0].get("evidence"))
+        rows = (change_row(item, expanded=single) for item in chain(problems, moves))
+        body += results_panel(kinds, rows, repairs=0 < suggested < len(problems) + len(moves))
     else:
         body += "<h2>No new problems or possible section moves</h2>"
     if result["current_problems"] > len(problems):

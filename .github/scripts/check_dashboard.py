@@ -191,6 +191,14 @@ COMPARISON_PROBE = """
   const input = document.querySelector('input');
   const rows = () => document.querySelectorAll('details');
   if (rows().length !== 2) throw new Error('comparison findings');
+  const suggestions = document.getElementById('repairable');
+  suggestions.checked = true;
+  suggestions.dispatchEvent(new Event('change'));
+  if (rows().length !== 1 || rows()[0].dataset.reason !== 'possible section move')
+    throw new Error('comparison suggestion filter');
+  select.value = 'missing';
+  select.dispatchEvent(new Event('change'));
+  if (rows().length) throw new Error('suggestion and reason intersection');
   select.value = 'possible section move';
   select.dispatchEvent(new Event('change'));
   if (rows().length !== 1) throw new Error('comparison filter');
@@ -203,11 +211,15 @@ COMPARISON_PROBE = """
   const lines = Array.from(document.querySelectorAll('.route dd'), element => element.textContent);
   if (lines.join() !== 'Line 1,Line 1,Line 5' || !document.querySelector('.route').offsetHeight)
     throw new Error('comparison heading evidence');
+  const [before, now, candidate] = Array.from(document.querySelectorAll('.route div'),
+                                             node => node.getBoundingClientRect());
+  if (now.bottom > candidate.top || (innerWidth > 620 ? before.right > now.left : before.bottom > now.top))
+    throw new Error('comparison route layout');
   input.value = 'missing.md';
   input.dispatchEvent(new Event('input'));
   if (rows().length) throw new Error('comparison intersections');
   document.querySelector('form button').click();
-  if (rows().length !== 2 || !document.querySelector('details[open] .route'))
+  if (suggestions.checked || rows().length !== 2 || !document.querySelector('details[open] .route'))
     throw new Error('comparison reset');
   if (document.documentElement.scrollWidth > innerWidth || performance.getEntriesByType('resource').length)
     throw new Error('comparison viewport or external resource');
@@ -246,6 +258,7 @@ def check_in_chrome(page, name):
     page.write_text(html, encoding="utf-8")
     for width in (375, 1280):
         result = subprocess.run(["google-chrome", "--headless", "--disable-gpu",
+                                 *(["--force-dark-mode"] if width == 375 else []),
                                  "--no-first-run", "--disable-background-networking",
                                  f"--user-data-dir={page.parent}/{page.stem}-{width}",
                                  f"--window-size={width},850", "--dump-dom", page.as_uri()],

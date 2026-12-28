@@ -57,7 +57,7 @@ Try the included example with Python 3.10 or newer. From the extracted project f
 python . review examples/before examples/after --explain --html changes.html
 ~~~
 
-Open `changes.html` and expand **possible section move**. The server link still opens line 1 in `guide.md`, which now describes the client. The original server instructions are on line 5. Check the suggested `#setup-1` against the page before editing. The command returns 1 because it found the intended warning.
+Open `changes.html`. A single explained move opens automatically. Follow the dashed line to **Now opens**. Line 1 of `guide.md` now describes the client. The solid line leads to **Check instead**, where the server instructions moved to line 5. Check the suggested `#setup-1` against the page before editing. The command returns 1 because it found the intended warning.
 
 Run the same review on two folders, a branch or the files you have staged for commit.
 
@@ -67,7 +67,7 @@ python review_git.py --repo ../my-project --merge-base main HEAD --explain --htm
 python review_git.py --repo ../my-project --staged --find-renames --explain --html staged.html
 ~~~
 
-Search by source, target or suggestion, or filter by issue type. Try `#setup-1` in `changes.html` to find the proposed anchor before expanding the row. Search also looks inside destination document names and suggested rename paths.
+Try searching for `#setup-1` in `changes.html`. Search includes source files, targets, destination documents and suggested rename paths, even in collapsed rows. When only some findings have a candidate, select **Suggested repairs only** to narrow the list. **Reset** restores all findings. Reports follow your system’s light or dark theme.
 
 The report lists new problems and possible moves. It counts older problems that still exist without listing them again. Add `--explain` for heading lines and match details. The HTML comes from the same comparison as the terminal output, so you can also use `--format json` or `--format markdown`. The usual `--fail-on` policy still applies.
 
