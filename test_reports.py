@@ -32,6 +32,7 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("index.md:1 (link 1): check guide.md#go", result.stdout)
         self.assertIn("index.md · line 1 · link 1", path.read_text(encoding="utf-8"))
+        self.assertIn('data-position="1"', path.read_text(encoding="utf-8"))
         self.assertIn("index.md:1 (link 1)", self.cli("--format", "markdown").stdout)
         warning, = json.loads(self.cli("--format", "json").stdout)["possible_retargets"]
         self.assertEqual(warning["link_position"], 1)
@@ -128,6 +129,7 @@ class ReportTests(unittest.TestCase):
         self.assertIn("Total problems after the change <b>1</b>", page)
         self.assertNotIn("old.md", page)
         self.assertNotIn('id="results"', page)
+        self.assertNotIn('<dialog', page)
         summary = page.split('<textarea id="counts"', 1)[1].split('>', 1)[1].split('</textarea>', 1)[0]
         self.assertIn("Folder comparison", summary)
         self.assertNotIn("git diff --cached", page)
@@ -147,7 +149,9 @@ class ReportTests(unittest.TestCase):
         for kind, mode in (("commit", "Git comparison"), ("index", "Staged comparison")):
             page = render_review(dict(report, head_kind=kind))
             self.assertEqual("git diff --cached" in page, kind == "index")
-            self.assertEqual(page.count("</textarea>"), 1)
+            self.assertEqual(page.count("</textarea>"), 2)
+            self.assertNotIn("<img", page)
+            self.assertIn('id="markdown" aria-label="Markdown for this finding" rows="12" readonly></textarea>', page)
             snippet = page.split('<textarea id="counts"', 1)[1].split('>', 1)[1].split('</textarea>', 1)[0]
             self.assertEqual(snippet.splitlines(), [
                 "Codex OSS Starter · " + mode, "New problems: 1", "Possible moves: 1",
@@ -232,6 +236,21 @@ class ReportTests(unittest.TestCase):
     def test_advisory_still_reports_input_errors(self):
         (self.after / "index.md").unlink()
         self.assertEqual(self.cli("--fail-on", "never").returncode, 2)
+
+    def test_share_individual_findings_beyond_the_markdown_limit(self):
+        (self.after / "index.md").write_text("".join(f"[x](file{i}.md)\n" for i in range(1, 52)))
+        path = self.before.parent / "share.html"
+        result = self.cli("--format", "markdown", "--html", path, "--fail-on", "never")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("file51.md", result.stdout)
+        page = path.read_text(encoding="utf-8")
+        self.assertEqual(page.count('<dialog id="share"'), 1)
+        self.assertEqual(page.count('class="share-finding"'), 1)
+        self.assertIn('aria-haspopup="dialog" aria-controls="share"', page)
+        last = page.split('data-location="index.md:51"', 1)[1].split("</details>", 1)[0]
+        self.assertIn("file51.md", last)
+        self.assertIn('class="hint"', last)
+        self.assertNotIn('navigator.clipboard', page)
 
     def test_summary_limits_and_cleared_count(self):
         (self.after / "index.md").write_text("".join(f"[x](file{i}.md)\n" for i in range(52)))

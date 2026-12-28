@@ -26,6 +26,11 @@ expect(visible() === 1 && moreResults.disabled, "last finding");
 search.value = "unique-final-link";
 search.dispatchEvent(new Event("input"));
 expect(visible() === 1 && document.querySelector("#results summary").textContent.includes("unique-final-link"), "search all pages");
+document.querySelector('#results summary').click();
+expect(document.querySelectorAll('#results .share-finding').length === 1, 'one button after filtering last page');
+document.querySelector('#results .share-finding').click();
+expect(document.getElementById('markdown').value.includes('last.md:1001'), 'share a later page');
+document.getElementById('close-share').click();
 search.value = '  readme.MD:1  ';
 search.dispatchEvent(new Event('input'));
 expect(visible() === 1 && document.querySelector('#results summary').textContent.includes('guide.md#install'),
@@ -62,6 +67,12 @@ expect(preview.querySelector('dd:first-of-type code').textContent === 'guide.md#
 expect(preview.querySelector('dd:last-child code').textContent === 'guide.md#quick-install', 'after');
 preview.querySelector('.select-destination').click();
 expect(window.getSelection().toString() === 'guide.md#quick-install', 'select only the suggested URL');
+document.querySelector('#results .share-finding').click();
+const note = document.getElementById('markdown').value;
+expect(note.includes('README.md:1') && note.includes('Target: guide.md#install') &&
+       note.includes('Suggested destination: guide.md#quick-install') &&
+       !note.includes('Quick install') && !note.includes('Select destination'), 'one repair without heading text');
+document.getElementById('close-share').click();
 expect(document.querySelectorAll('.preview').length === 1, 'no speculative alternatives');
 search.value = 'unmatched';
 search.dispatchEvent(new Event('input'));
@@ -190,7 +201,7 @@ document.body.dataset.passed = "yes";
 </script>
 """
 
-COMPARISON_PROBE = """
+COMPARISON_PROBE = r"""
 <script>
 (() => {
   const select = document.querySelector('select');
@@ -227,6 +238,19 @@ COMPARISON_PROBE = """
                                              node => node.getBoundingClientRect());
   if (now.bottom > candidate.top || (innerWidth > 620 ? before.right > now.left : before.bottom > now.top))
     throw new Error('comparison route layout');
+  const trigger = rows()[0].querySelector('.share-finding');
+  trigger.click();
+  const dialog = document.getElementById('share');
+  const box = document.getElementById('markdown');
+  if (!dialog.open || !box.readOnly || !box.offsetHeight || dialog.scrollWidth > dialog.clientWidth ||
+      !box.value.includes('index.md:1') || !box.value.includes('Suggested destination: ' + proposed) ||
+      !box.value.includes('Now opens: Line 1') || !box.value.includes('Check instead: Line 5') ||
+      box.value.includes('missing.md')) throw new Error('single move preview');
+  document.getElementById('select-markdown').click();
+  if (document.activeElement !== box || box.selectionStart || box.selectionEnd !== box.value.length)
+    throw new Error('select Markdown');
+  document.getElementById('close-share').click();
+  if (dialog.open || document.activeElement !== trigger) throw new Error('return to finding');
   input.value = 'missing.md';
   input.dispatchEvent(new Event('input'));
   if (rows().length) throw new Error('comparison intersections');
@@ -249,6 +273,13 @@ COMPARISON_PROBE = """
   window.getSelection().removeAllRanges();
   destination.click();
   if (window.getSelection().toString() !== proposed) throw new Error('select after reset');
+  const broken = document.querySelector('#results [data-reason="missing"]');
+  broken.querySelector('summary').click();
+  broken.querySelector('.share-finding').click();
+  if (!dialog.open || !box.value.includes('Target: missing.md') || box.value.includes('index.md') ||
+      !box.value.includes('````text') || !box.value.includes('new```file.md:1') || !box.value.includes('\n````\n'))
+    throw new Error('replace previous preview and protect Markdown fence');
+  document.getElementById('close-share').click();
   if (document.documentElement.scrollWidth > innerWidth || performance.getEntriesByType('resource').length)
     throw new Error('comparison viewport or external resource');
   document.body.dataset.passed = 'yes';
@@ -358,7 +389,8 @@ with TemporaryDirectory() as tmp:
     # Extend the synthetic demo in the disposable browser fixture only.
     extra = ''.join(f'<details data-reason="missing"><summary data-location="README.md:{i}">'
                     f'issue-{i}</summary></details>' for i in range(10, 1005))
-    extra += '<details data-reason="missing"><summary>unique-final-link</summary></details>'
+    extra += ('<details data-reason="missing"><summary data-location="last.md:1001">'
+              'last.md<code>unique-final-link</code></summary><p><span class="hint">Check the path.</span></p></details>')
     boundary = html.index('</div>', html.index('<div id="results">'))
     html = html[:boundary] + extra + html[boundary:]
     # Stress the map without changing the sample findings or the shipped report.
@@ -382,7 +414,7 @@ with TemporaryDirectory() as tmp:
     for folder in (before, after):
         (folder / "guide.md").rename(folder / "API guide.md")
         (folder / "index.md").write_text("[Go](API%20guide.md?v=2&lang=en#setup)", encoding="utf-8")
-    (after / "new.md").write_text("[broken](missing.md)", encoding="utf-8")
+    (after / "new```file.md").write_text("[broken](missing.md)", encoding="utf-8")
     page = Path(tmp) / "changes.html"
     subprocess.run([sys.executable, ".", "review", before, after, "--explain",
                     "--fail-on", "never", "--html", page], check=True)

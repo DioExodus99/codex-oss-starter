@@ -75,6 +75,16 @@ The report lists new problems and possible moves. It counts older problems that 
 
 Use a new `.html` filename each time. An existing or unwritable output returns 2. The report works offline and includes paths and link targets. Review it before sharing. For a single folder with all existing problems, use the [snapshot dashboard](#explore-findings-in-a-browser).
 
+### Share one finding in a pull request
+
+~~~sh
+python . review examples/before examples/after --explain --fail-on never --html comment.html
+~~~
+
+Open `comment.html` and choose **Share this finding** under the diagram. Check the Markdown preview for private paths and query parameters. Choose **Select Markdown**, then press Ctrl+C or Cmd+C. Press Escape to return to the same finding. Nothing is sent automatically.
+
+In this example the note identifies `index.md:3`, shows where `guide.md#setup` lands now (line 1) and suggests checking `guide.md#setup-1` (line 5). On larger reviews, search for any finding, even beyond the first 50 entries per group in `--format markdown`. The preview includes only that row. This also works in snapshot, Git and staged HTML reports in browsers with JavaScript and dialog support.
+
 ### Share a result without filenames
 
 ~~~sh

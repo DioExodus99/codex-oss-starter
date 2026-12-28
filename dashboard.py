@@ -121,15 +121,25 @@ details p{margin:0;padding:16px 22px;background:var(--well);border-radius:0 0 12
 #feedback{margin:18px 0;background:var(--surface)}
 #feedback summary{font-size:15px;color:var(--accent);padding:12px 16px}
 #feedback label{display:block;color:var(--muted);font-size:14px;padding:0 16px 16px}
-#select-counts,.select-destination{padding:8px 14px;font-size:14px}
+#select-counts,.select-destination,.share-finding,#share button{padding:8px 14px;font-size:14px}
 #select-counts{margin:0 16px 16px}
+.share-finding{display:block;margin-top:12px}
+.share-finding,#close-share{color:var(--accent);background:var(--surface)}
+#share{width:min(620px,92%);padding:clamp(16px,4vw,26px);border:1px solid var(--control);
+  border-radius:16px;color:var(--text);background:var(--surface);box-shadow:0 20px 70px #0004}
+#share:not([open]){display:none}
+#share::backdrop{background:#071222b3}
+#share h2{margin:0 0 8px}
+#share p{margin:0;color:var(--muted);font-size:14px}
+#share .actions{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#close-share{margin-left:auto}
 .select-destination{margin:8px 10px 0 0}
 .preview small{color:var(--muted)}
 .index-note summary{padding:12px 16px;font-size:15px}
 .index-note p{font-size:15px}
 .index-note code{display:inline;margin:0;color:var(--ink);font-size:inherit}
 @media(scripting:none){#select-counts,.select-destination,.select-destination+small{display:none}}
-#counts{display:block;resize:vertical;margin-top:10px;padding:14px;width:100%;min-height:100px;
+#counts,#markdown{display:block;resize:vertical;margin-top:10px;padding:14px;width:100%;min-height:100px;
   border:1px solid var(--control);border-radius:8px;background:var(--well);
   font:14px/1.5 ui-monospace,monospace;color:var(--text)}
 @media(max-width:620px){
@@ -187,7 +197,17 @@ $body
 </main></body></html>"""
 
 
-SCRIPT = """
+SCRIPT = r"""
+<template id="share-button"><button type="button" class="share-finding"
+ aria-haspopup="dialog" aria-controls="share">Share this finding</button></template>
+<dialog id="share" aria-labelledby="share-title" aria-describedby="share-note">
+<h2 id="share-title">Share one finding</h2>
+<p id="share-note">Check paths and link targets for private details before sharing.
+For totals without filenames, use <b>Share counts only</b> instead.</p>
+<textarea id="markdown" aria-label="Markdown for this finding" rows="12" readonly></textarea>
+<div class="actions"><button type="button" id="select-markdown" aria-controls="markdown">Select Markdown</button>
+<p>Ctrl+C or ⌘C to copy</p><button type="button" id="close-share">Close</button></div>
+</dialog>
 <script>
 const results = document.getElementById('results');
 const rows = Array.from(results.children, element => ({
@@ -196,19 +216,29 @@ const rows = Array.from(results.children, element => ({
   preview: element.dataset.preview === 'true',
   // Index closed previews once. Keep search terms inside one field and skip generic advice.
   searchable: Array.from(element.querySelectorAll('summary, .preview code'), field => field.textContent)
-    .join('\\n').toLowerCase()
+    .join('\n').toLowerCase()
 }));
 const search = document.querySelector('input'), category = document.querySelector('select');
 const repairable = document.getElementById('repairable');
 const nav = document.getElementById('results-nav');
 const previous = document.getElementById('previous-results');
 const more = document.getElementById('next-results');
+const share = document.getElementById('share');
+const markdown = document.getElementById('markdown');
+const shareButton = document.getElementById('share-button');
 const pageSize = 25;
 let filtered = rows, start = 0;
 function showResults(offset) {
   start = offset;
   const end = Math.min(start + pageSize, filtered.length);
   const batch = filtered.slice(start, end);
+  // Add controls once, only for rows a reviewer visits.
+  if (share.showModal) {
+    for (const {element} of batch) {
+      const hint = element.querySelector('.hint:only-child');
+      if (hint) hint.after(shareButton.content.cloneNode(true));
+    }
+  }
   results.replaceChildren(...batch.map(row => row.element));
   previous.disabled = !start;
   more.disabled = end === filtered.length;
@@ -229,7 +259,39 @@ function filterRows() {
 }
 previous.onclick = () => showResults(start - pageSize);
 more.onclick = () => showResults(start + pageSize);
+function findingMarkdown(row) {
+  const summary = row.querySelector('summary');
+  const {location, source, position} = summary.dataset;
+  const lines = [(location || source) + (position ? ' (link ' + position + ')' : '')];
+  const target = summary.querySelector('code');
+  if (target) lines.push('Target: ' + target.textContent);
+  // Only include marked destinations and line evidence, never heading text or button labels.
+  for (const term of row.querySelectorAll('.preview dt[data-share], .route dt')) {
+    const field = term.nextElementSibling;
+    lines.push(term.textContent + ': ' + (field.querySelector('code') || field).textContent);
+  }
+  const text = lines.join('\n');
+  // A filename or target can itself contain a Markdown fence.
+  let fence = '```';
+  for (const run of text.matchAll(/`{3,}/g)) {
+    if (run[0].length >= fence.length) fence = run[0] + '`';
+  }
+  return ['**Documentation review · ' + row.dataset.reason + '**', '',
+          fence + 'text', text, fence, '', row.querySelector('.hint').textContent].join('\n');
+}
+document.getElementById('select-markdown').onclick = () => {
+  markdown.focus();
+  markdown.select();
+};
+document.getElementById('close-share').onclick = () => share.close();
 results.addEventListener('click', event => {
+  if (event.target.matches('.share-finding')) {
+    markdown.value = findingMarkdown(event.target.closest('details'));
+    event.target.focus();
+    share.showModal();
+    markdown.setSelectionRange(0, 0);
+    markdown.scrollTop = 0;
+  }
   if (event.target.matches('.select-destination')) {
     event.target.focus();
     window.getSelection().selectAllChildren(event.target.previousElementSibling);
@@ -600,20 +662,21 @@ def scan_report(root, include_map, previews=None):
 def detail(source, line, reason, target, hint, extra="", *, repair=False, position=None, expanded=False):
     label = escape(reason)
     filename = escape(display_text(source))
-    lookup = f' data-location="{filename}:{line}"' if line else ""
+    lookup = f' data-location="{filename}:{line}"' if line else f' data-source="{filename}"'
     location = filename + (f" · line {line}" if line else "")
     if position is not None:
         location += f" · link {position:d}"
+        lookup += f' data-position="{position:d}"'
     address = f"\n<code>{escape(display_text(target))}</code>" if target else ""
     state = " open" if expanded else ""
     return (f'<details data-reason="{label}" data-preview="{str(repair).lower()}"{state}>'
             f'<summary{lookup}><span class="tag">{label}</span> '
-            f'{location}{address}</summary>{extra}<p>{escape(hint)}</p></details>')
+            f'{location}{address}</summary>{extra}<p><span class="hint">{escape(hint)}</span></p></details>')
 
 
 def destination_field(label, target):
     """Select just the proposed address, without writing to the clipboard."""
-    return (f'<dt>{label}</dt><dd><code>{escape(display_text(target))}</code>'
+    return (f'<dt data-share>{label}</dt><dd><code>{escape(display_text(target))}</code>'
             '<button type="button" class="select-destination">Select destination</button>'
             '<small>Ctrl+C or ⌘C to copy</small></dd>')
 
@@ -743,8 +806,8 @@ def change_row(item, *, expanded=False):
         address = item["target"].partition("#")[0]
         target = copyable_destination(address + "#" + anchor)
     field = (destination_field("Suggested destination", target) if target else
-             f'<dt>Anchor to review</dt><dd><code>#{escape(anchor)}</code></dd>')
-    extra = f'<dl class="preview"><dt>Destination document</dt><dd><code>{document}</code></dd>{field}</dl>'
+             f'<dt data-share>Anchor to review</dt><dd><code>#{escape(display_text(anchor))}</code></dd>')
+    extra = f'<dl class="preview"><dt data-share>Destination document</dt><dd><code>{document}</code></dd>{field}</dl>'
     hint = "The link still resolves. Check which section the reader needs."
     if evidence:
         steps = (("Before the edit", "before_line"), ("Now opens", "landing_line"),
