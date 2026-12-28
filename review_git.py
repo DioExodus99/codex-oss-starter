@@ -30,12 +30,23 @@ def isolate_hook_environment(repo, env, git_dir):
     # A shallow boundary can hide parents even in a full clone of the same
     # project. Discover the selected repository without the hook's overrides.
     overrides = {key: env.pop(key) for key in keys if key in env}
-    result = subprocess.run(["git", "--no-pager", "-C", str(repo), "rev-parse", "--git-common-dir"],
-                            capture_output=True, env=env)
-    if not result.returncode:
-        # Linked worktrees share their incoming objects through the common dir.
-        selected = Path(repo) / os.fsdecode(result.stdout.removesuffix(b"\n"))
-        if selected.resolve() == caller:
+
+    def common_dir(*options):
+        result = subprocess.run(["git", "--no-pager", *options, "rev-parse", "--git-common-dir"],
+                                capture_output=True, env=env)
+        if not result.returncode:
+            return os.fsdecode(result.stdout.removesuffix(b"\n"))
+
+    selected = common_dir("-C", str(repo))
+    if not selected:
+        return
+    shared = (Path(repo) / selected).resolve()
+    # Either side can be a linked worktree. Git understands both its private
+    # directory and the .git file pointing there. Compare the common stores.
+    if shared == caller:
+        env.update(overrides)
+    elif origin := common_dir(f"--git-dir={caller}"):
+        if Path(origin).resolve() == shared:
             env.update(overrides)
 
 

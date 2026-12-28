@@ -356,10 +356,11 @@ Use `python docs.pyz git --staged --repo ../my-project --format markdown --fail-
 
 From a receive hook, use `python review_git.py --repo ../other-project --staged` to review a separate checkout. Git can give the hook temporary access to incoming objects and limit how far back it sees history. When the hook sets `GIT_DIR`, the reviewer and tracer keep those settings for the receiving repository and ignore them for a separate clone.
 
-For example, a hook on a shallow clone can still review `HEAD~1` in a full clone. The selected checkout must have the parent locally. Run this example from the checker folder to try a merge-base review, a staged comparison and a history trace in temporary repositories.
+For example, a hook on a shallow clone can still review `HEAD~1` in a full clone. The selected checkout must have the parent locally. Linked worktrees of the same repository share its history limits, even when the hook starts in a linked worktree. Try both cases from the checker folder using temporary repositories.
 
 ~~~sh
 python -m unittest -v test_git.GitReviewTests.test_foreign_hook_history_does_not_hide_a_parent
+python -m unittest -v test_git.GitReviewTests.test_receiving_repository_keeps_its_shallow_boundary
 ~~~
 
 If your Git configuration points `diff.orderFile` at a missing file, staged review still works. The reviewer ignores that display order for its own command and leaves your settings alone. To inspect the staged filenames with the same override, run this in your project.

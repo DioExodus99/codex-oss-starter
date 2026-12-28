@@ -384,11 +384,18 @@ class GitReviewTests(unittest.TestCase):
         from unittest.mock import patch
         self.write("index.md", "Updated")
         head = self.save()
+        linked = self.root.parent / "linked worktree"
+        self.run_git("worktree", "add", "-q", "--detach", str(linked), "HEAD")
+        private = self.run_git("-C", str(linked), "rev-parse", "--absolute-git-dir")
         boundary = self.root / ".git" / "incoming shallow"
         boundary.write_text(head + "\n", encoding="ascii")
-        with patch.dict(os.environ, GIT_DIR=str(self.root / ".git"), GIT_SHALLOW_FILE=str(boundary)):
-            self.assertEqual(self.cli("HEAD~1", "HEAD").returncode, 2)
-            self.assertEqual(self.cli("HEAD", "HEAD").returncode, 0)
+        for caller in (self.root / ".git", os.fsdecode(private.removesuffix(b"\n")), linked / ".git"):
+            with patch.dict(os.environ, GIT_DIR=str(caller), GIT_SHALLOW_FILE=str(boundary)):
+                for checkout in (self.root, linked):
+                    with self.subTest(caller=caller, checkout=checkout):
+                        with self.assertRaisesRegex(ValueError, "Cannot resolve the base"):
+                            review_commits(checkout, "HEAD~1")
+                        self.assertEqual(review_commits(checkout, "HEAD")["head_commit"], head)
         self.assertEqual(self.cli("HEAD~1", "HEAD").returncode, 0)
 
     def test_same_repository_can_use_incoming_objects_and_alternates(self):
