@@ -148,6 +148,12 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(item["suggested_anchor"], "東京-1")
         self.assertEqual(item["target"], "guide.md#東京")
 
+    def test_html_destination_keeps_the_searchable_heading(self):
+        page = self.root / "changes.html"
+        result = self.cli("review_docs.py", self.before, self.after, "--html", page)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("guide.md#東京-1</code>", page.read_text(encoding="utf-8"))
+
     def test_compare_sections(self):
         result = self.cli("compare_sections.py", self.before / "guide.md", self.after / "guide.md")
         self.assertEqual(result.returncode, 1)

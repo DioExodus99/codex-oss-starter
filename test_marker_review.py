@@ -187,6 +187,8 @@ class StagedMarkerTests(unittest.TestCase):
         page = html.read_text(encoding="utf-8")
         self.assertIn("The marker and its original text disagree", page)
         self.assertIn("#setup-1", page)
+        self.assertEqual(page.count("Anchor to review</dt>"), 2)
+        self.assertNotIn("Select destination", page)
         self.run_git("commit", "-qm", "Swap only the instructions")
         committed = self.cli(base, "HEAD", *options)
         self.assertEqual(committed.returncode, 1, committed.stderr)

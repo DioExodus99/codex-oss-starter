@@ -12,7 +12,7 @@
 python . review examples/before examples/after --explain --fail-on never --html changes.html
 ~~~
 
-Open `changes.html`. Look for **0 new problems** and **1 possible move**. Both guides have two headings named Setup. The link at `index.md:3` still opens the first one. The reviewer found the original instructions under the second. Check the suggested destination before editing. Use a fresh report name for each run.
+Open `changes.html`. Look for **0 new problems** and **1 possible move**. Search for `index.md:3` from the terminal output. The link still opens the first Setup heading, but the server instructions moved to the second. Check the suggested destination before editing. Use a fresh report name for each run.
 
 **[Try the repair challenge](#which-link-survives-the-next-edit)** · [Check your docs](TRY.md) · [Review staged files](#check-what-you-are-about-to-commit) · [Add a PR check](#review-a-pull-request-in-ci) · [Share feedback](https://github.com/DioExodus99/codex-oss-starter/issues/1)
 
@@ -67,7 +67,9 @@ python review_git.py --repo ../my-project --merge-base main HEAD --explain --htm
 python review_git.py --repo ../my-project --staged --find-renames --explain --html staged.html
 ~~~
 
-Try searching for `#setup-1` in `changes.html`. Search includes source files, targets, destination documents and suggested rename paths, even in collapsed rows. When only some findings have a candidate, select **Suggested repairs only** to narrow the list. **Reset** restores all findings. Reports follow your system’s light or dark theme.
+Try searching for `index.md:3` or `guide.md#setup-1` in `changes.html`. Search covers all pages, including collapsed rows. A source location matches the complete path and line number, so line 3 won’t match line 30. Text in targets and previews remains searchable. When only some findings have a candidate, select **Suggested repairs only** to narrow the list. **Reset** restores all findings. Reports follow your system’s light or dark theme.
+
+Check the heading lines, then choose **Select destination** and press Ctrl+C or Cmd+C. For this example, paste `guide.md#setup-1` inside the Markdown link’s parentheses. The proposed address keeps the original relative path and query. For example, `../API%20guide.md?v=2#setup` becomes `../API%20guide.md?v=2#setup-1`. For section moves involving a saved bookmark, conflicting markers or a destination that cannot be pasted safely, review the anchor instead. The report never edits your files or writes to your clipboard.
 
 The report lists new problems and possible moves. It counts older problems that still exist without listing them again. Add `--explain` for heading lines and match details. The HTML comes from the same comparison as the terminal output, so you can also use `--format json` or `--format markdown`. The usual `--fail-on` policy still applies.
 
@@ -390,13 +392,16 @@ Git reviews skip Markdown inside `node_modules`, `.venv`, `__pycache__` and `.gi
 
 Git commits what you stage. If a warning surprises you, inspect `git diff --cached` for staged changes and `git diff` for edits that still need review. Stage only the fixes you want to include.
 
-Run this from your project with the path to a trusted copy of the reviewer. Stage files as usual before you run it.
+Stage files as usual, then run either command from your project with the path to a trusted copy of the reviewer.
 
 ~~~sh
 python ../codex-oss-starter/review_git.py --staged --explain
+python ../codex-oss-starter/review_git.py --staged --explain --html ../staged-review.html
 ~~~
 
-This compares the Git index with `HEAD`. If you stage a broken link and fix it only in your editor, the warning remains until you stage the repair. Untracked files, unstaged edits and intent-to-add placeholders do not count. A genuinely staged empty file does count. The command reads the local index without writing a tree, switching branches or changing what is staged.
+For the second command, open `../staged-review.html` and expand **Staged snapshot**. If your editor already shows the fix, use the two Git commands there to check which edits are still unstaged. After staging the intended fix, run the review again with a new output name.
+
+Both commands compare the Git index with `HEAD`. A fix saved only in your editor leaves the warning in place. Untracked files, unstaged edits and intent-to-add placeholders do not count. A genuinely staged empty file does count. The command reads the local index without writing a tree, switching branches or changing what is staged.
 
 Use `python docs.pyz git --staged --repo ../my-project --format markdown --fail-on new` from a folder containing the portable tool. To compare with a different local base, use `python review_git.py --staged main`. The staged mode cannot take a second revision or `--merge-base`. It requires a non-bare repository, an existing base commit and a resolved index. In this default mode both versions need at least one Markdown file. It reads the repository's normal index and ignores an alternate `GIT_INDEX_FILE`.
 

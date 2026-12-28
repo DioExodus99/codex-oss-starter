@@ -26,6 +26,10 @@ expect(visible() === 1 && moreResults.disabled, "last finding");
 search.value = "unique-final-link";
 search.dispatchEvent(new Event("input"));
 expect(visible() === 1 && document.querySelector("#results summary").textContent.includes("unique-final-link"), "search all pages");
+search.value = '  readme.MD:1  ';
+search.dispatchEvent(new Event('input'));
+expect(visible() === 1 && document.querySelector('#results summary').textContent.includes('guide.md#install'),
+       'terminal location finds line 1 but not line 10');
 search.value = "";
 
 category.value = 'missing anchor';
@@ -56,6 +60,8 @@ expect(document.querySelector('details[open] p').offsetHeight > 0, "guidance");
 const preview = document.querySelector('details[open] .preview');
 expect(preview.querySelector('dd:first-of-type code').textContent === 'guide.md#install', 'before');
 expect(preview.querySelector('dd:last-child code').textContent === 'guide.md#quick-install', 'after');
+preview.querySelector('.select-destination').click();
+expect(window.getSelection().toString() === 'guide.md#quick-install', 'select only the suggested URL');
 expect(document.querySelectorAll('.preview').length === 1, 'no speculative alternatives');
 search.value = 'unmatched';
 search.dispatchEvent(new Event('input'));
@@ -202,12 +208,18 @@ COMPARISON_PROBE = """
   select.value = 'possible section move';
   select.dispatchEvent(new Event('change'));
   if (rows().length !== 1) throw new Error('comparison filter');
-  for (const term of ['API%20guide.md', 'API guide.md', '#setup-1']) {
+  const proposed = 'API%20guide.md?v=2&lang=en#setup-1';
+  for (const term of ['API%20guide.md', 'API guide.md', '#setup-1', 'index.md:1', proposed]) {
     input.value = term;
     input.dispatchEvent(new Event('input'));
     if (rows().length !== 1) throw new Error('comparison search: ' + term);
   }
   document.querySelector('#results summary').click();
+  const destination = document.querySelector('#results .select-destination');
+  destination.focus();
+  if (document.activeElement !== destination) throw new Error('destination not keyboard accessible');
+  destination.click();
+  if (window.getSelection().toString() !== proposed) throw new Error('path or query lost');
   const lines = Array.from(document.querySelectorAll('.route dd'), element => element.textContent);
   if (lines.join() !== 'Line 1,Line 1,Line 5' || !document.querySelector('.route').offsetHeight)
     throw new Error('comparison heading evidence');
@@ -234,6 +246,9 @@ COMPARISON_PROBE = """
   document.querySelector('form button').click();
   if (suggestions.checked || rows().length !== 2 || !document.querySelector('details[open] .route'))
     throw new Error('comparison reset');
+  window.getSelection().removeAllRanges();
+  destination.click();
+  if (window.getSelection().toString() !== proposed) throw new Error('select after reset');
   if (document.documentElement.scrollWidth > innerWidth || performance.getEntriesByType('resource').length)
     throw new Error('comparison viewport or external resource');
   document.body.dataset.passed = 'yes';
@@ -313,8 +328,8 @@ with TemporaryDirectory() as tmp:
     subprocess.run([sys.executable, ".", "dashboard", "--demo", "--output", page], check=True)
     html = page.read_text(encoding="utf-8").replace("</body>", PROBE + "</body>")
     # Extend the synthetic demo in the disposable browser fixture only.
-    extra = ''.join(f'<details data-reason="missing"><summary>issue-{i}</summary></details>'
-                    for i in range(995))
+    extra = ''.join(f'<details data-reason="missing"><summary data-location="README.md:{i}">'
+                    f'issue-{i}</summary></details>' for i in range(10, 1005))
     extra += '<details data-reason="missing"><summary>unique-final-link</summary></details>'
     boundary = html.index('</div>', html.index('<div id="results">'))
     html = html[:boundary] + extra + html[boundary:]
@@ -338,7 +353,7 @@ with TemporaryDirectory() as tmp:
     after = copytree("examples/after", Path(tmp) / "after")
     for folder in (before, after):
         (folder / "guide.md").rename(folder / "API guide.md")
-        (folder / "index.md").write_text("[Go](API%20guide.md#setup)", encoding="utf-8")
+        (folder / "index.md").write_text("[Go](API%20guide.md?v=2&lang=en#setup)", encoding="utf-8")
     (after / "new.md").write_text("[broken](missing.md)", encoding="utf-8")
     page = Path(tmp) / "changes.html"
     subprocess.run([sys.executable, ".", "review", before, after, "--explain",

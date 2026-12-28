@@ -37,6 +37,50 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(warning["link_position"], 1)
         self.assertEqual(warning["suggested_anchor"], "go-1")
 
+    def test_selectable_move_preserves_relative_destination_when_pasted(self):
+        from html import unescape
+        from check_links import scan
+        from dashboard import render_review
+        from review_docs import review
+
+        for folder in (self.before, self.after):
+            (folder / "docs").mkdir()
+            (folder / "index.md").unlink()
+        for raw, expected in [
+            ("../API%20guide.md?v=2&lang=en#setup", "../API%20guide.md?v=2&lang=en#setup-1"),
+            ("<../API guide.md#setup>", "../API%20guide.md#setup-1"),
+        ]:
+            with self.subTest(raw=raw):
+                for folder, text in ((self.before, ("Server", "Client")), (self.after, ("Client", "Server"))):
+                    (folder / "API guide.md").write_text("# Setup\n{}\n# Setup\n{}".format(*text))
+                    (folder / "docs/start.md").write_text(f"[Go]({raw})")
+                result = review(self.before, self.after, explain=True)
+                page = render_review(result)
+                self.assertIn('data-location="docs/start.md:1"', page)
+                self.assertIn("Select destination", page)
+                field = page.split("Suggested destination</dt><dd><code>", 1)[1].split("</code>", 1)[0]
+                self.assertEqual(unescape(field), expected)
+                (self.after / "docs/start.md").write_text(f"[Go]({unescape(field)})")
+                links = []
+                _, errors = scan(self.after, anchors=True, on_valid_anchor=lambda *args: links.append(args))
+                self.assertEqual(errors, [])
+                self.assertEqual(links, [("docs/start.md", 1, expected,
+                                          (self.after / "API guide.md").resolve(), "setup-1")])
+                self.assertFalse(review(self.before, self.after)["possible_retargets"])
+
+    def test_move_with_unpasteable_query_or_external_bookmark_keeps_anchor_only(self):
+        from dashboard import render_review
+        from review_docs import review
+
+        bookmarks = self.before.parent / "saved.txt"
+        bookmarks.write_text("guide.md#setup")
+        for folder, body in ((self.before, "A\n# Setup\nB"), (self.after, "B\n# Setup\nA")):
+            (folder / "guide.md").write_text("# Setup\n" + body)
+            (folder / "index.md").write_text(r"[Go](guide.md?v=2\)#setup)")
+        page = render_review(review(self.before, self.after, bookmarks=bookmarks))
+        self.assertEqual(page.count("Anchor to review</dt><dd><code>#setup-1</code>"), 2)
+        self.assertNotIn("Select destination", page)
+
     def test_clean_summary(self):
         result = self.cli("--format", "markdown")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -86,6 +130,7 @@ class ReportTests(unittest.TestCase):
         self.assertNotIn('id="results"', page)
         summary = page.split('<textarea id="counts"', 1)[1].split('>', 1)[1].split('</textarea>', 1)[0]
         self.assertIn("Folder comparison", summary)
+        self.assertNotIn("git diff --cached", page)
         self.assertIn("New problems: 0", summary)
         self.assertIn("Total problems after the change: 1", summary)
         self.assertIn('id="select-counts" aria-controls="counts"', page)
@@ -101,6 +146,7 @@ class ReportTests(unittest.TestCase):
                       base_commit="abcde12345abcdef", head_commit="0123456789abcdef")
         for kind, mode in (("commit", "Git comparison"), ("index", "Staged comparison")):
             page = render_review(dict(report, head_kind=kind))
+            self.assertEqual("git diff --cached" in page, kind == "index")
             self.assertEqual(page.count("</textarea>"), 1)
             snippet = page.split('<textarea id="counts"', 1)[1].split('>', 1)[1].split('</textarea>', 1)[0]
             self.assertEqual(snippet.splitlines(), [
@@ -120,6 +166,7 @@ class ReportTests(unittest.TestCase):
         page = path.read_text(encoding="utf-8")
         self.assertIn('data-reason="possible section move" data-preview="true" open>', page)
         self.assertIn('Now opens</dt><dd>Line 1</dd>', page)
+        self.assertIn('Suggested destination</dt><dd><code>guide.md#go-1</code>', page)
         self.assertIn('Check instead</dt><dd>Line 3</dd>', page)
         self.assertNotIn("Private", page)
         self.assertNotIn('id="repairable"', page)
@@ -173,6 +220,8 @@ class ReportTests(unittest.TestCase):
                                   current_problems=1, bookmark_count=1))
         self.assertNotIn("<img", page)
         self.assertIn("&lt;bookmarks&gt;", page)
+        self.assertNotIn('data-location="</summary>', page)
+        self.assertIn('data-location="&lt;bookmarks&gt;:1"', page)
         self.assertIn("&lt;img", page)
         self.assertIn("default-src 'none'", page)
         self.assertIn("--explain", page)

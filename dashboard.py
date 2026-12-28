@@ -121,8 +121,14 @@ details p{margin:0;padding:16px 22px;background:var(--well);border-radius:0 0 12
 #feedback{margin:18px 0;background:var(--surface)}
 #feedback summary{font-size:15px;color:var(--accent);padding:12px 16px}
 #feedback label{display:block;color:var(--muted);font-size:14px;padding:0 16px 16px}
-#select-counts{margin:0 16px 16px;padding:8px 14px;font-size:14px}
-@media(scripting:none){#select-counts{display:none}}
+#select-counts,.select-destination{padding:8px 14px;font-size:14px}
+#select-counts{margin:0 16px 16px}
+.select-destination{margin:8px 10px 0 0}
+.preview small{color:var(--muted)}
+.index-note summary{padding:12px 16px;font-size:15px}
+.index-note p{font-size:15px}
+.index-note code{display:inline;margin:0;color:var(--ink);font-size:inherit}
+@media(scripting:none){#select-counts,.select-destination,.select-destination+small{display:none}}
 #counts{display:block;resize:vertical;margin-top:10px;padding:14px;width:100%;min-height:100px;
   border:1px solid var(--control);border-radius:8px;background:var(--well);
   font:14px/1.5 ui-monospace,monospace;color:var(--text)}
@@ -186,6 +192,7 @@ SCRIPT = """
 const results = document.getElementById('results');
 const rows = Array.from(results.children, element => ({
   element, reason: element.dataset.reason,
+  location: element.querySelector('summary').dataset.location?.toLowerCase(),
   preview: element.dataset.preview === 'true',
   // Index closed previews once. Keep search terms inside one field and skip generic advice.
   searchable: Array.from(element.querySelectorAll('summary, .preview code'), field => field.textContent)
@@ -216,12 +223,18 @@ function filterRows() {
   const query = search.value.trim().toLowerCase();
   const reason = category.value;
   filtered = !reason && !query && !repairable?.checked ? rows : rows.filter(row =>
-    (!reason || row.reason === reason) && row.searchable.includes(query) &&
+    (!reason || row.reason === reason) && (row.location === query || row.searchable.includes(query)) &&
     (!repairable?.checked || row.preview));
   showResults(0);
 }
 previous.onclick = () => showResults(start - pageSize);
 more.onclick = () => showResults(start + pageSize);
+results.addEventListener('click', event => {
+  if (event.target.matches('.select-destination')) {
+    event.target.focus();
+    window.getSelection().selectAllChildren(event.target.previousElementSibling);
+  }
+});
 search.addEventListener('input', filterRows);
 category.addEventListener('change', filterRows);
 repairable?.addEventListener('change', filterRows);
@@ -586,14 +599,23 @@ def scan_report(root, include_map, previews=None):
 
 def detail(source, line, reason, target, hint, extra="", *, repair=False, position=None, expanded=False):
     label = escape(reason)
-    location = escape(display_text(source)) + (f" · line {line}" if line else "")
+    filename = escape(display_text(source))
+    lookup = f' data-location="{filename}:{line}"' if line else ""
+    location = filename + (f" · line {line}" if line else "")
     if position is not None:
         location += f" · link {position:d}"
     address = f"\n<code>{escape(display_text(target))}</code>" if target else ""
     state = " open" if expanded else ""
     return (f'<details data-reason="{label}" data-preview="{str(repair).lower()}"{state}>'
-            f'<summary><span class="tag">{label}</span> '
+            f'<summary{lookup}><span class="tag">{label}</span> '
             f'{location}{address}</summary>{extra}<p>{escape(hint)}</p></details>')
+
+
+def destination_field(label, target):
+    """Select just the proposed address, without writing to the clipboard."""
+    return (f'<dt>{label}</dt><dd><code>{escape(display_text(target))}</code>'
+            '<button type="button" class="select-destination">Select destination</button>'
+            '<small>Ctrl+C or ⌘C to copy</small></dd>')
 
 
 def finding_row(item, previews):
@@ -603,11 +625,10 @@ def finding_row(item, previews):
         candidate = previews.get(item)
         if candidate:
             current = escape(display_text(item.target))
-            proposed = escape(display_text(candidate.destination))
             diff = (f'<dl class="preview"><dt>Current destination</dt><dd><code>{current}</code></dd>'
                     + (f'<dt>Matching heading</dt><dd><code>{escape(candidate.heading)} · '
                        f'line {candidate.line}</code></dd>' if candidate.heading else '')
-                    + f'<dt>Suggested destination</dt><dd><code>{proposed}</code></dd></dl>')
+                    + destination_field("Suggested destination", candidate.destination) + '</dl>')
             hint = "This heading ID occurs once on the page. Verify its text before replacing the destination."
         else:
             hint = "No clear replacement. Check the rendered heading or investigate a move with diagnose."
@@ -621,7 +642,8 @@ def results_panel(kinds, rows, *, repairs=False):
                      'Suggested repairs only</label>' if repairs else '')
     return f"""<h2>Explore findings</h2>
 <form onsubmit="return false">
-<input type="search" aria-label="Search findings" placeholder="Files, targets or suggestions">
+<input type="search" aria-label="Search findings by file, file:line, target or suggestion"
+ placeholder="File, file:line, target or suggestion">
 <select aria-label="Filter by issue"><option value="">All issue types</option>{options}</select>
 {repair_filter}<button type="button" id="reset-findings">Reset</button></form>
 <p id="status" role="status">Expand a row for repair guidance.</p>
@@ -700,19 +722,30 @@ MOVE = "possible section move"
 
 def change_row(item, *, expanded=False):
     if "suggested_target" in item:
-        proposed = escape(display_text(item["suggested_target"]))
-        extra = f'<dl class="preview"><dt>Identical file at a new path</dt><dd><code>{proposed}</code></dd></dl>'
+        proposed = destination_field("Identical file at a new path", item["suggested_target"])
+        extra = f'<dl class="preview">{proposed}</dl>'
         return detail(item["source"], item["line"], item["reason"], item["target"],
                       "Check the new location before updating this link.", extra, repair=True)
     if "suggested_anchor" not in item:
         return finding_row(Finding(**item), None)
 
-    document = escape(display_text(item["document"]))
-    anchor = escape(item["suggested_anchor"])
-    extra = (f'<dl class="preview"><dt>Destination document</dt><dd><code>{document}</code></dd>'
-             f'<dt>Anchor to review</dt><dd><code>#{anchor}</code></dd></dl>')
-    hint = "The link still resolves. Check which section the reader needs."
+    from review_docs import BOOKMARK_SOURCE
+
     evidence = item.get("evidence")
+    document = escape(display_text(item["document"]))
+    anchor = item["suggested_anchor"]
+    # Bookmarks live outside the project. A conflicting marker may need to move
+    # with its instructions instead of changing links to point at another marker.
+    conflict = evidence and evidence["match"] in ("marker_conflict", "heading_marker_conflict")
+    target = None
+    if item["source"] != BOOKMARK_SOURCE and not conflict:
+        # Keep generated slugs readable and searchable even in non-Latin scripts.
+        address = item["target"].partition("#")[0]
+        target = copyable_destination(address + "#" + anchor)
+    field = (destination_field("Suggested destination", target) if target else
+             f'<dt>Anchor to review</dt><dd><code>#{escape(anchor)}</code></dd>')
+    extra = f'<dl class="preview"><dt>Destination document</dt><dd><code>{document}</code></dd>{field}</dl>'
+    hint = "The link still resolves. Check which section the reader needs."
     if evidence:
         steps = (("Before the edit", "before_line"), ("Now opens", "landing_line"),
                  ("Check instead", "matched_line"))
@@ -759,6 +792,12 @@ def render_review(result):
         totals.append(("Saved bookmarks checked", result["bookmark_count"]))
     kinds = Counter(item["reason"] for item in problems)
     body += "</p>" + feedback_panel(feedback_mode, totals, kinds, comparison=True)
+    if result.get("head_kind") == "index":
+        body += """<details class="index-note"><summary>Staged snapshot · Why is my fix missing?</summary>
+<p>This report reads the Git index. It skips unstaged edits and untracked files.
+In the reviewed checkout, use <code>git diff</code> for unstaged edits to tracked files
+and <code>git diff --cached</code> for changes staged for the next commit.
+Stage the intended fixes, then rerun the review with a new HTML filename.</p></details>"""
     if problems or moves:
         if moves:
             kinds[MOVE] = len(moves)
