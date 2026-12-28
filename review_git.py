@@ -18,24 +18,25 @@ from review_docs import ReviewInputError, add_report_options, report_result, rev
 IGNORED_PARTS = {part.encode("utf-8") for part in IGNORE}
 
 
-def isolate_hook_objects(repo, env, git_dir):
-    """Keep incoming objects available only to the repository receiving them."""
-    keys = ("GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_QUARANTINE_PATH")
+def isolate_hook_environment(repo, env, git_dir):
+    """Scope incoming objects and temporary history boundaries to their repository."""
+    keys = ("GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_QUARANTINE_PATH",
+            "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE")
     if not git_dir or not any(key in env for key in keys):
         return
     caller = Path(git_dir).resolve()
     if caller == Path(repo).resolve():
         return
-    # A receive hook needs both the incoming objects and the ordinary store.
-    # Discover the selected repository without asking Git to use either one.
-    stores = {key: env.pop(key) for key in keys if key in env}
+    # A shallow boundary can hide parents even in a full clone of the same
+    # project. Discover the selected repository without the hook's overrides.
+    overrides = {key: env.pop(key) for key in keys if key in env}
     result = subprocess.run(["git", "--no-pager", "-C", str(repo), "rev-parse", "--git-common-dir"],
                             capture_output=True, env=env)
     if not result.returncode:
         # Linked worktrees share their incoming objects through the common dir.
         selected = Path(repo) / os.fsdecode(result.stdout.removesuffix(b"\n"))
         if selected.resolve() == caller:
-            env.update(stores)
+            env.update(overrides)
 
 
 def git(repo, *args, data=None, check_revision=False):
@@ -47,7 +48,7 @@ def git(repo, *args, data=None, check_revision=False):
                 "GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS",
                 "GIT_ICASE_PATHSPECS"):
         env.pop(key, None)
-    isolate_hook_objects(repo, env, git_dir)
+    isolate_hook_environment(repo, env, git_dir)
     config = ()
     if check_revision:
         # rev-parse --verify can succeed while choosing a tag over a branch.

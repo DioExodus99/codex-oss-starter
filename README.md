@@ -354,7 +354,13 @@ This compares the Git index with `HEAD`. If you stage a broken link and fix it o
 
 Use `python docs.pyz git --staged --repo ../my-project --format markdown --fail-on new` from a folder containing the portable tool. To compare with a different local base, use `python review_git.py --staged main`. The staged mode cannot take a second revision or `--merge-base`. It requires a non-bare repository, an existing base commit and a resolved index. In this default mode both versions need at least one Markdown file. It reads the repository's normal index and ignores an alternate `GIT_INDEX_FILE`.
 
-From a receive hook, use `python review_git.py --repo ../other-project --staged` to review a separate checkout. Git can give the hook temporary access to incoming objects. The reviewer keeps those available when reviewing the receiving repository and ignores the hook’s object directories when checking a different project.
+From a receive hook, use `python review_git.py --repo ../other-project --staged` to review a separate checkout. Git can give the hook temporary access to incoming objects and limit how far back it sees history. When the hook sets `GIT_DIR`, the reviewer and tracer keep those settings for the receiving repository and ignore them for a separate clone.
+
+For example, a hook on a shallow clone can still review `HEAD~1` in a full clone. The selected checkout must have the parent locally. Run this example from the checker folder to try a merge-base review, a staged comparison and a history trace in temporary repositories.
+
+~~~sh
+python -m unittest -v test_git.GitReviewTests.test_foreign_hook_history_does_not_hide_a_parent
+~~~
 
 If your Git configuration points `diff.orderFile` at a missing file, staged review still works. The reviewer ignores that display order for its own command and leaves your settings alone. To inspect the staged filenames with the same override, run this in your project.
 

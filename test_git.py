@@ -357,6 +357,40 @@ class GitReviewTests(unittest.TestCase):
             self.assertEqual(self.cli(foreign, foreign).returncode, 2)
             self.assertEqual(os.environ["GIT_OBJECT_DIRECTORY"], str(incoming))
 
+    def test_foreign_hook_history_does_not_hide_a_parent(self):
+        from unittest.mock import patch
+        from trace_section import trace
+
+        self.write("index.md", "[Broken](gone.md)")
+        head = self.save()
+        other = self.root.parent / "other.git"
+        self.run_git("init", "-q", "--bare", str(other))
+        # Both a shallow boundary and a parentless graft can hide HEAD's parent.
+        boundary = other / "incoming history"
+        boundary.write_text(head + "\n", encoding="ascii")
+        for key in ("GIT_SHALLOW_FILE", "GIT_GRAFT_FILE"):
+            hook = {"GIT_DIR": str(other), key: str(boundary)}
+            with self.subTest(key=key), patch.dict(os.environ, hook):
+                report = review_commits(self.root, self.first, merge_base=True)
+                self.assertEqual(report["base_commit"], self.first)
+                self.assertEqual(report["introduced"][0]["target"], "gone.md")
+                staged = review_commits(self.root, "HEAD~1", staged=True)
+                self.assertEqual(staged["introduced"], report["introduced"])
+                history = trace(self.root, "guide.md", "setup", "HEAD~1")
+                self.assertEqual(history["commits_checked"], 2)
+                self.assertEqual(os.environ[key], str(boundary))
+
+    def test_receiving_repository_keeps_its_shallow_boundary(self):
+        from unittest.mock import patch
+        self.write("index.md", "Updated")
+        head = self.save()
+        boundary = self.root / ".git" / "incoming shallow"
+        boundary.write_text(head + "\n", encoding="ascii")
+        with patch.dict(os.environ, GIT_DIR=str(self.root / ".git"), GIT_SHALLOW_FILE=str(boundary)):
+            self.assertEqual(self.cli("HEAD~1", "HEAD").returncode, 2)
+            self.assertEqual(self.cli("HEAD", "HEAD").returncode, 0)
+        self.assertEqual(self.cli("HEAD~1", "HEAD").returncode, 0)
+
     def test_same_repository_can_use_incoming_objects_and_alternates(self):
         from unittest.mock import patch
         linked = self.root.parent / "linked worktree"
