@@ -132,13 +132,21 @@ In the dashboard demo, scroll to **Page connections**. The map starts on `guide.
 python . dashboard ../my-project --map --output connections.html
 ~~~
 
-Type part of a path in **Find or select a page**. Use ↑ and ↓ to choose from up to 20 matches, Enter to open a page, or Esc to restore the current path. When more pages match, the control says it is showing the first 20; keep typing to narrow the list. Without an arrow selection, Enter opens the exact path if present, otherwise the first match. In the demo, type `api`, press ↓ and Enter, then choose **Back** to return to the guide. Selecting the current page closes the search without adding a history entry.
+To find pages that are hard to reach, try the demo from this checkout.
+
+~~~sh
+python . dashboard --demo --output page-map.html
+~~~
+
+In **Page connections**, expand **Pages with no incoming links**. The demo lists `README.md` and `changes.md`. Select either page to see its link to `guide.md`. This list includes scanned pages with no links from other scanned pages. A README or a page linked from another site can belong here. The list adds no warnings and stays hidden when empty.
+
+Clear **Find or select a page** or press ↓ in the field to browse without knowing a filename. Type part of a path to search the whole map. The picker shows up to 20 matches at a time. Use ↑ and ↓ to choose, Enter to open a page, or Esc to restore the current path. With a search term and no arrow selection, Enter opens the exact path if present, otherwise the first match. In the demo, type `api`, press ↓ and Enter, then choose **Back** to return. Selecting the current page closes the search without adding a history entry.
 
 Use the arrows below each link list to browse up to 20 connected pages at a time. The two lists scroll independently. Follow a link, then choose **Back** inside the map to return to the same page of results and scroll position. Navigation history lasts until you reload the report. Regenerate older reports to get these controls.
 
 Choose any scanned Markdown page, including one with no links. The map groups direct links by page and lists the source line numbers. Several links on one line share a line number. A missing or excluded destination is marked **Unscanned**. A connection can still have a broken heading, so check the findings before changing files.
 
-The map excludes links within the same page, external URLs and non-Markdown targets. It shows one step at a time and cannot predict which links will break after a move. JavaScript is required for map navigation. Real scans include the map only with `--map` because it reveals paths even for clean documents. This feature requires the current checkout or a freshly built archive.
+The map excludes links within the same page, external URLs and non-Markdown targets. An existing folder named `archive.md/` stays out of the map. Its pages, such as `archive.md/guide.md`, still appear. JavaScript is required for map navigation. Real scans include the map only with `--map` because it reveals paths even for clean documents. This feature requires the current checkout or a freshly built archive.
 
 ## Investigate a broken link
 

@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 PROBE = """
 <script>
 (() => {
-const visible = () => document.querySelectorAll("details:not([hidden])").length;
+const visible = () => document.querySelectorAll("#results details:not([hidden])").length;
 function expect(condition, label) {
   if (!condition) throw new Error(label);
 }
@@ -72,6 +72,35 @@ const typePath = value => {
 const press = key => pagePicker.dispatchEvent(new KeyboardEvent('keydown', {key}));
 expect(pagePicker.value === 'guide.md', "most incoming pages");
 expect(document.querySelectorAll('#page-matches button').length === 0, 'bounded page chooser starts empty');
+press('ArrowDown');
+expect(!list.hidden && list.children.length === 20 &&
+       list.firstChild.getAttribute('aria-selected') === 'true', 'browse without a filename');
+document.querySelector('#map-title').click();
+expect(list.hidden && pagePicker.value === 'guide.md', 'outside click closes browse list');
+typePath('');
+press('Enter');
+expect(!list.hidden && list.children.length === 20 && !pagePicker.value, 'clear to browse without navigating');
+press('Tab');
+expect(list.hidden && pagePicker.value === 'guide.md', 'cancel empty search');
+const unlinked = document.getElementById('unlinked');
+const noIncoming = document.getElementById('unlinked-list');
+expect(!unlinked.hidden && document.getElementById('unlinked-count').textContent === '10003' &&
+       !noIncoming.childElementCount, 'count scanned pages with no incoming links, defer buttons');
+unlinked.open = true;
+unlinked.dispatchEvent(new Event('toggle'));
+expect(noIncoming.childElementCount === 20 && noIncoming.firstChild.textContent === 'README.md',
+       'show entry points and isolated pages');
+document.querySelector('#unlinked-pager button:last-child').click();
+const isolated = noIncoming.firstChild;
+expect(isolated.textContent === 'archive/page-00019.md', 'next unlinked pages');
+isolated.click();
+expect(pagePicker.value === isolated.textContent &&
+       document.querySelector('#outgoing').textContent === 'No direct links', 'inspect isolated page');
+document.querySelector('#back').click();
+expect(pagePicker.value === 'guide.md' && noIncoming.firstChild === isolated, 'back preserves page list');
+document.querySelector('#unlinked-pager button').click();
+expect(noIncoming.firstChild.textContent === 'README.md', 'previous unlinked pages');
+unlinked.open = false;
 typePath('gui');
 press('Enter');
 expect(pagePicker.value === 'guide.md' && list.hidden && document.getElementById('back').disabled,

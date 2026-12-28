@@ -38,7 +38,8 @@ class DashboardTests(unittest.TestCase):
             "Markdown files: 4. Findings: 5.",
         ])
         self.assertIn("Synthetic demo", page)
-        self.assertEqual(page.count("<details "), 5)
+        self.assertEqual(page.count("<details data-reason="), 5)
+        self.assertIn("Pages with no incoming links", page)
         self.assertIn("ambiguous anchor", page)
         self.assertIn("Try this offline demo", page)
         self.assertIn("Next: scan your project", page)
@@ -300,10 +301,42 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(network["links"], [("doc.md", "lost file.md", 3)] * 2)
         self.assertIsNone(scan_report(self.root, False)[2])
 
+    def test_map_skips_markdown_named_directories_but_keeps_their_pages(self):
+        folder = self.root / "archive.md"
+        folder.mkdir()
+        (folder / "page.md").touch()
+        (self.root / "index.md").write_text(
+            "[folder](archive.md/) [also a folder](archive.md)\n"
+            "[page](archive.md/page.md) [lost](absent.md)")
+        count, issues, network = scan_report(self.root, True)
+        self.assertEqual(count, 2)
+        self.assertEqual([item.target for item in issues], ["absent.md"])
+        self.assertEqual(network["links"], [
+            ("index.md", "archive.md/page.md", 2), ("index.md", "absent.md", 2)])
+
+    def test_map_classifies_each_destination_once_and_preserves_lines(self):
+        dest = self.root.resolve() / "target.md"
+        dest.write_text("# Setup")
+        (self.root / "home.md").write_text("[go](target.md#setup)\n" * 50)
+        checks = []
+        is_dir = Path.is_dir
+
+        def observe(path, **kwargs):
+            if path == dest:
+                checks.append(path)
+            return is_dir(path, **kwargs)
+
+        with patch.object(Path, "is_dir", observe):
+            _, issues, network = scan_report(self.root, True)
+        self.assertEqual(issues, [])
+        self.assertEqual(checks, [dest])
+        self.assertEqual(network["links"], [("home.md", "target.md", i) for i in range(1, 51)])
+
     def test_map_is_opt_in_on_clean_project(self):
         (self.root / "private-name.md").touch()
         self.run_report(0, ".")
         self.assertNotIn("private-name.md", self.out.read_text(encoding="utf-8"))
+        self.assertNotIn("Pages with no incoming links", self.out.read_text(encoding="utf-8"))
         self.out.unlink()
         self.run_report(0, ".", "--map", archive=True)
         self.assertIn("private-name.md", self.out.read_text(encoding="utf-8"))

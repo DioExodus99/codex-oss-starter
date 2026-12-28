@@ -74,9 +74,9 @@ details p{margin:0;padding:16px 24px;background:#edf7f5;border-radius:0 0 12px 1
 @media(max-width:600px){.tag{display:block;width:fit-content;margin:4px 0}summary{list-style:none}code{margin-left:0}}
 #map{margin:32px 0;border-top:1px solid #cfd8df}.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
 .flow h3,.focus label{display:block;font-size:14px;font-weight:700;margin:0 0 10px}
-.flow button{width:100%;text-align:left;background:white;color:#173956;border:1px solid #c2d5de;
+#map button{width:100%;text-align:left;background:white;color:#173956;border:1px solid #c2d5de;
 overflow-wrap:anywhere;margin-bottom:8px;font-weight:600}
-.flow button:hover{border-color:#096454;background:#e4f8f3}
+#map button:hover{border-color:#096454;background:#e4f8f3}
 .flow small{display:block;font-weight:400;color:#476076;margin-top:4px}
 .focus{padding:18px;background:#124e4b;color:white;border-radius:14px}
 #page{width:100%;color:#172940}#page-matches{position:relative;max-height:220px;overflow:auto;margin:8px 0;padding:4px;
@@ -88,10 +88,13 @@ background:#e8eef3;color:#173956;border-radius:10px}#page-matches button{margin-
 .quickstart code{display:block;margin:4px 0 10px;padding:8px;background:white;border-radius:6px;overflow-wrap:anywhere}
 .links{height:clamp(240px,38vh,420px);overflow:auto;scrollbar-gutter:stable;padding:5px;
 border-radius:12px;background:#e8eef3;overflow-anchor:none}
-.flow .pager{display:flex;align-items:center;justify-content:space-between;margin:6px 0;font-size:13px}
-.flow .pager button{width:auto;padding:5px 12px;margin:0}
-.flow button:disabled{opacity:.55;cursor:default}
+#map .pager{display:flex;align-items:center;justify-content:space-between;margin:6px 0;font-size:13px}
+#map .pager button{width:auto;padding:5px 12px;margin:0}
+#map button:disabled{opacity:.55;cursor:default}
 .flow .focus button{margin:0;text-align:center;padding:7px}
+#unlinked{margin-top:16px;padding:0 16px 8px}
+#unlinked summary{padding:12px 0}#unlinked p{padding:0;margin:0 0 12px;background:white}
+#unlinked-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));column-gap:8px}
 #impact{min-height:3.2em}
 .caption{color:#4b6177;font-size:14px}
 @media(max-width:700px){.flow{grid-template-columns:minmax(0,1fr)}.focus{grid-row:1}.links{height:200px}}
@@ -172,7 +175,7 @@ MAP = """
 aria-controls="page-matches" aria-expanded="false" aria-autocomplete="list"
 aria-describedby="page-help" placeholder="Type a filename">
 <div id="page-matches" role="listbox" aria-label="Matching pages" hidden></div>
-<small id="page-help">↑ ↓ to choose · Enter to open · Esc to cancel</small>
+<small id="page-help">↑ ↓ to browse · Enter to open · Esc to cancel</small>
 <p id="impact" role="status"></p>
 <button type="button" id="back" disabled>← Back</button></div>
 <div><h3>Links to</h3><div id="outgoing" class="links" role="group" aria-label="Links to"></div>
@@ -181,6 +184,15 @@ aria-describedby="page-help" placeholder="Type a filename">
 <span role="status"></span>
 <button type="button" aria-label="Next outgoing links">›</button></div></div>
 </div>
+<details id="unlinked" hidden>
+<summary>Pages with no incoming links (<span id="unlinked-count"></span>)</summary>
+<p>These pages may be entry points or linked from outside this scan. Select one to inspect its outgoing links.</p>
+<div id="unlinked-list"></div>
+<div class="pager" id="unlinked-pager">
+<button type="button" aria-label="Previous pages with no incoming links">‹</button>
+<span role="status"></span>
+<button type="button" aria-label="Next pages with no incoming links">›</button></div>
+</details>
 <p class="caption">Direct Markdown links only. “Unscanned” can mean a missing or excluded page. Check findings for details.</p>
 </section>
 <script type="application/json" id="network">DATA</script>
@@ -208,9 +220,12 @@ aria-describedby="page-help" placeholder="Type a filename">
   const help = byId('page-help');
   const defaultHelp = help.textContent;
   const names = [...nodes.keys()].sort();
+  const unlinked = [];
   let first = pages[0];
   for (const name of names) {
-    if (scanned.has(name) && node(name).incoming.size > node(first).incoming.size) first = name;
+    if (!scanned.has(name)) continue;
+    if (!node(name).incoming.size) unlinked.push(name);
+    if (node(name).incoming.size > node(first).incoming.size) first = name;
   }
   const limit = 20;
   const matchLimit = 20;
@@ -261,11 +276,11 @@ aria-describedby="page-help" placeholder="Type a filename">
     if (option.offsetTop < matches.scrollTop) matches.scrollTop = option.offsetTop;
     else if (bottom > matches.scrollTop + matches.clientHeight) matches.scrollTop = bottom - matches.clientHeight;
   }
-  function searchPages() {
+  function searchPages(browse = false) {
     closeMatches();
     const query = nodes.has(picker.value) ? picker.value : picker.value.trim();
-    if (!query || picker.value === current.name) return;
-    const found = findPages(query);
+    if (!browse && picker.value === current.name) return;
+    const found = findPages(browse ? '' : query);
     pageResults = found.pages;
     if (found.truncated) help.textContent = 'Showing first 20 matches · keep typing to narrow';
     const fragment = document.createDocumentFragment();
@@ -289,20 +304,43 @@ aria-describedby="page-help" placeholder="Type a filename">
     matches.scrollTop = 0;
     picker.setAttribute('aria-expanded', 'true');
   }
+  function updatePager(id, size, offset, turn) {
+    const [prev, counter, next] = byId(id + '-pager').children;
+    const end = Math.min(offset + limit, size);
+    prev.disabled = offset === 0;
+    next.disabled = end === size;
+    counter.textContent = size ? (offset + 1) + '–' + end + ' of ' + size : '0 links';
+    prev.onclick = () => turn(offset - limit);
+    next.onclick = () => turn(offset + limit);
+    return end;
+  }
+  function showUnlinked(offset) {
+    const end = updatePager('unlinked', unlinked.length, offset, showUnlinked);
+    const buttons = unlinked.slice(offset, end).map(name => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name;
+      button.onclick = () => {
+        visit(name);
+        picker.focus();
+      };
+      return button;
+    });
+    byId('unlinked-list').replaceChildren(...buttons);
+  }
+  const unlinkedPanel = byId('unlinked');
+  unlinkedPanel.hidden = !unlinked.length;
+  byId('unlinked-count').textContent = unlinked.length;
+  unlinkedPanel.ontoggle = () => {
+    if (unlinkedPanel.open && !byId('unlinked-list').childElementCount) showUnlinked(0);
+  };
   function column(id, group, offset, scroll) {
     const panel = byId(id);
-    const pager = byId(id + '-pager');
-    const [prev, counter, next] = pager.children;
-    const end = Math.min(offset + limit, group.size);
-    prev.disabled = offset === 0;
-    next.disabled = end === group.size;
-    counter.textContent = group.size ? (offset + 1) + '–' + end + ' of ' + group.size : '0 links';
+    const end = updatePager(id, group.size, offset, turn);
     function turn(start) {
       current[id] = start;
       column(id, group, start, 0);
     }
-    prev.onclick = () => turn(offset - limit);
-    next.onclick = () => turn(offset + limit);
     const fragment = document.createDocumentFragment();
     if (!group.size) fragment.append('No direct links');
     if (!entries.has(group)) entries.set(group, [...group]);
@@ -344,7 +382,7 @@ aria-describedby="page-help" placeholder="Type a filename">
     column('incoming', incoming, state.incoming, state.left);
     column('outgoing', outgoing, state.outgoing, state.right);
   }
-  picker.oninput = searchPages;
+  picker.oninput = () => searchPages();
   picker.onfocus = () => picker.select();
   picker.onkeydown = event => {
     if (event.isComposing) return;
@@ -353,11 +391,13 @@ aria-describedby="page-help" placeholder="Type a filename">
       cancelSearch();
     } else if (event.key === 'Tab') {
       cancelSearch();
-    } else if (pageResults.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (matches.hidden) searchPages(true);
+      if (!pageResults.length) return;
       event.preventDefault();
       moveSelection(event.key === 'ArrowDown' ? 1 : -1);
     } else if (event.key === 'Enter') {
-      const fallback = nodes.has(picker.value) ? picker.value : pageResults[0];
+      const fallback = nodes.has(picker.value) ? picker.value : picker.value.trim() && pageResults[0];
       const chosen = active === -1 ? fallback : pageResults[active];
       if (chosen) {
         event.preventDefault();
@@ -366,7 +406,7 @@ aria-describedby="page-help" placeholder="Type a filename">
     }
   };
   document.addEventListener('click', event => {
-    if (event.target !== picker && !matches.contains(event.target) && picker.value !== current.name) {
+    if (event.target !== picker && !matches.contains(event.target) && !matches.hidden) {
       cancelSearch();
     }
   });
@@ -446,12 +486,21 @@ def scan_report(root, include_map, previews=None):
         return (*scan(root, anchors=True, on_missing_anchor=observe), None)
     root = root.resolve()
     pages, links = [], []
+    destinations = {}
 
     def record(source, line, target, dest, fragment):
-        if dest.suffix.lower() == ".md":
+        if dest.suffix.lower() != ".md":
+            return
+        # Classify each spelling once for the map. The scanner still checks
+        # every link, including repeated destinations and symlink components.
+        key = str(dest)
+        if key not in destinations:
             path = dest.relative_to(root).as_posix()
-            if path != source:
-                links.append((display_text(source), display_text(path), line))
+            destinations[key] = None if dest.is_dir() else display_text(path)
+        page = destinations[key]
+        source = display_text(source)
+        if page is not None and page != source:
+            links.append((source, page, line))
 
     count, findings = scan(root, anchors=True, on_reference=record,
                            on_document=lambda path: pages.append(display_text(path)),
