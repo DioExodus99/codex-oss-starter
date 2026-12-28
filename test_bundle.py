@@ -124,6 +124,25 @@ class BundleTests(unittest.TestCase):
         self.assertIn("index.md:3: check guide.md#setup (review #setup-1)", result.stdout)
         self.assertIn("New problems: 0. No longer reported: 0. Possible retargets: 1.", result.stdout)
 
+    def test_readme_quickstart_and_counts_distinguish_a_clean_control(self):
+        # Never run arbitrary README text. Check the published command against reviewed arguments.
+        args = ["review", "examples/before", "examples/after", "--explain",
+                "--fail-on", "never", "--html", "changes.html"]
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("~~~sh\npython . " + " ".join(args) + "\n~~~", readme)
+        for version in ("before", "after"):
+            shutil.copytree(ROOT / "examples" / version, self.work / "examples" / version)
+        output = self.work / "changes.html"
+        for moves in (1, 0):
+            if not moves:
+                shutil.copyfile(self.work / "examples/before/guide.md", self.work / "examples/after/guide.md")
+            result = self.invoke(*args, program=ROOT)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(f"Possible retargets: {moves}.", result.stdout)
+            html = output.read_text(encoding="utf-8")
+            self.assertIn(f"Possible moves: {moves}", html)
+            output.unlink()
+
     def test_review_html_from_archive_with_bookmarks(self):
         examples = ROOT / "examples"
         report = self.invoke("review", examples / "before", examples / "after",

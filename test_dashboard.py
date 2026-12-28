@@ -377,3 +377,15 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(page.count("</script>"), 1)
         self.assertIn("&lt;img", page)
         self.assertIn("default-src 'none'", page)
+
+    def test_share_counts_only_uses_known_categories_and_marks_demo_data(self):
+        private = "customerXYZ"
+        findings = [Finding(private, 1, "missing", private), Finding(private, 2, private, private)]
+        for demo, expected in ((False, "Local scan"), (True, "Synthetic demo")):
+            page = render(2, findings, demo=demo)
+            snippet = page.split('<textarea id="counts"', 1)[1].split('>', 1)[1].split('</textarea>', 1)[0]
+            self.assertEqual(snippet.splitlines(), [
+                "Codex OSS Starter · " + expected, "Markdown files: 2", "Findings: 2",
+                "Affected sources: 1", "Findings by type", "- missing: 1", "- other: 1",
+            ])
+        self.assertIn("Findings: 0", render(3, []))

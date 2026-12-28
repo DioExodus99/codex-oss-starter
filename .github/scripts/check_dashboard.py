@@ -25,7 +25,7 @@ for (let i = 0; i < 40; i++) moreResults.click();
 expect(visible() === 1 && moreResults.disabled, "last finding");
 search.value = "unique-final-link";
 search.dispatchEvent(new Event("input"));
-expect(visible() === 1 && document.querySelector("summary").textContent.includes("unique-final-link"), "search all pages");
+expect(visible() === 1 && document.querySelector("#results summary").textContent.includes("unique-final-link"), "search all pages");
 search.value = "";
 
 category.value = 'missing anchor';
@@ -38,7 +38,7 @@ expect(visible() === 1, "suggested repairs only");
 for (const term of ['#QUICK-install', 'Quick install']) {
   search.value = term;
   search.dispatchEvent(new Event('input'));
-  expect(visible() === 1 && document.querySelector('summary').textContent.includes('README.md'),
+  expect(visible() === 1 && document.querySelector('#results summary').textContent.includes('README.md'),
          'search closed repair preview by ' + term);
 }
 for (const term of ['line 1guide.md', 'installQuick', 'verify its text']) {
@@ -51,7 +51,7 @@ repairable.dispatchEvent(new Event('change'));
 search.value = 'readme';
 search.dispatchEvent(new Event('input'));
 expect(visible() === 1, "search");
-document.querySelector('details:not([hidden]) summary').click();
+document.querySelector('#results details:not([hidden]) summary').click();
 expect(document.querySelector('details[open] p').offsetHeight > 0, "guidance");
 const preview = document.querySelector('details[open] .preview');
 expect(preview.querySelector('dd:first-of-type code').textContent === 'guide.md#install', 'before');
@@ -189,7 +189,7 @@ COMPARISON_PROBE = """
 (() => {
   const select = document.querySelector('select');
   const input = document.querySelector('input');
-  const rows = () => document.querySelectorAll('details');
+  const rows = () => document.querySelectorAll('#results details');
   if (rows().length !== 2) throw new Error('comparison findings');
   const suggestions = document.getElementById('repairable');
   suggestions.checked = true;
@@ -207,7 +207,7 @@ COMPARISON_PROBE = """
     input.dispatchEvent(new Event('input'));
     if (rows().length !== 1) throw new Error('comparison search: ' + term);
   }
-  document.querySelector('summary').click();
+  document.querySelector('#results summary').click();
   const lines = Array.from(document.querySelectorAll('.route dd'), element => element.textContent);
   if (lines.join() !== 'Line 1,Line 1,Line 5' || !document.querySelector('.route').offsetHeight)
     throw new Error('comparison heading evidence');
@@ -218,6 +218,13 @@ COMPARISON_PROBE = """
   input.value = 'missing.md';
   input.dispatchEvent(new Event('input'));
   if (rows().length) throw new Error('comparison intersections');
+  document.querySelector('#feedback summary').click();
+  const counts = document.getElementById('counts');
+  counts.focus();
+  if (!counts.readOnly || !counts.offsetHeight || counts.selectionStart ||
+      counts.selectionEnd !== counts.value.length || counts.value.includes('.md') ||
+      !counts.value.includes('Possible moves: 1') || !counts.value.includes('- missing: 1'))
+    throw new Error('select full counts from an empty filtered view');
   document.querySelector('form button').click();
   if (suggestions.checked || rows().length !== 2 || !document.querySelector('details[open] .route'))
     throw new Error('comparison reset');

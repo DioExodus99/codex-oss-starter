@@ -118,6 +118,12 @@ details p{margin:0;padding:16px 22px;background:var(--well);border-radius:0 0 12
 #results-nav button{padding:6px 12px}
 #results-nav button:disabled{background:var(--well);color:var(--muted);cursor:default}
 #status,footer,.scope{color:var(--muted);font-size:14px}footer{margin-top:28px}
+#feedback{margin:18px 0;background:var(--surface)}
+#feedback summary{font-size:15px;color:var(--accent);padding:12px 16px}
+#feedback label{display:block;color:var(--muted);font-size:14px;padding:0 16px 16px}
+#counts{display:block;resize:vertical;margin-top:10px;padding:14px;width:100%;min-height:100px;
+  border:1px solid var(--control);border-radius:8px;background:var(--well);
+  font:14px/1.5 ui-monospace,monospace;color:var(--text)}
 @media(max-width:620px){
   .tag{display:block;width:fit-content;max-width:calc(100% - 24px);margin:4px 0}code{margin-left:0}
   #results summary{position:relative;list-style:none}
@@ -631,9 +637,29 @@ def report_page(mode, stats, body, *, title="Documentation review", scripts=True
                                      scripts="'unsafe-inline'" if scripts else "'none'", extra_style=extra_style)
 
 
+def feedback_panel(mode, stats, kinds, *, comparison=False):
+    """Build from aggregate counts only. Never redact or copy raw finding strings."""
+    allowed = HINTS.keys() | {"unreadable file", "unreadable directory", "expected Markdown file"}
+    totals = Counter()
+    for kind, count in kinds.items():
+        totals[kind if kind in allowed else "other"] += count
+    lines = ["Codex OSS Starter · " + mode]
+    lines.extend(f"{label}: {count:d}" for label, count in stats)
+    if totals:
+        lines.append("New problems by type" if comparison else "Findings by type")
+        lines.extend(f"- {kind}: {count:d}" for kind, count in sorted(totals.items()))
+    snippet = escape("\n".join(lines))
+    return f"""<details id="feedback"><summary>Share counts only</summary>
+<label><span id="counts-note">Full report, regardless of filters. Check the counts before copying.
+The rest of this file may contain private paths and targets.</span>
+<textarea id="counts" aria-label="Full report counts" aria-describedby="counts-note" readonly rows="{min(10, len(lines))}"
+ onfocus="this.select()" onclick="this.select()">{snippet}</textarea></label></details>"""
+
+
 def render(count, findings, demo=False, network=None, previews=None):
+    kinds = Counter(item.reason for item in findings)
     if findings:
-        body = results_panel(Counter(item.reason for item in findings),
+        body = results_panel(kinds,
                              (finding_row(item, previews) for item in findings),
                              repairs=previews and any(previews.values()))
     elif count:
@@ -661,7 +687,8 @@ def render(count, findings, demo=False, network=None, previews=None):
                 "rel=\"noreferrer\">Get the reviewer on GitHub</a></section>" + body)
     stats = [("Markdown files", count), ("Findings", len(findings)),
              ("Affected sources", len({item.source for item in findings}))]
-    return report_page("Synthetic demo" if demo else "Local scan", stats, body)
+    mode = "Synthetic demo" if demo else "Local scan"
+    return report_page(mode, stats, feedback_panel(mode, stats, kinds) + body)
 
 
 MOVE = "possible section move"
@@ -713,18 +740,22 @@ def render_review(result):
     stats = [("New problems", len(problems)), ("Possible moves", len(moves)),
              ("No longer reported", result["no_longer_reported"])]
     mode = "Folder comparison"
+    feedback_mode = mode
     if "base_commit" in result:
+        feedback_mode = "Staged comparison" if result.get("head_kind") == "index" else "Git comparison"
         old = "Empty tree" if result.get("base_kind") == "empty" else result["base_commit"][:12]
         new = "Staged changes" if result.get("head_kind") == "index" else result["head_commit"][:12]
         mode = f"{old} → {new}"
     body = (f'<p class="scope">Markdown files before the change <b>{result["before_files"]}</b> · '
             f'After <b>{result["after_files"]}</b> · '
             f'Total problems after the change <b>{result["current_problems"]}</b>')
+    totals = stats + [("Total problems after the change", result["current_problems"])]
     if "bookmark_count" in result:
         body += f' · Saved bookmarks checked <b>{result["bookmark_count"]}</b>'
-    body += "</p>"
+        totals.append(("Saved bookmarks checked", result["bookmark_count"]))
+    kinds = Counter(item["reason"] for item in problems)
+    body += "</p>" + feedback_panel(feedback_mode, totals, kinds, comparison=True)
     if problems or moves:
-        kinds = Counter(item["reason"] for item in problems)
         if moves:
             kinds[MOVE] = len(moves)
         # Keep the filtering controls useful and put a lone explanation in view.

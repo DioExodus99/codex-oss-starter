@@ -84,6 +84,28 @@ class ReportTests(unittest.TestCase):
         self.assertIn("Total problems after the change <b>1</b>", page)
         self.assertNotIn("old.md", page)
         self.assertNotIn('id="results"', page)
+        summary = page.split('<textarea id="counts"', 1)[1].split('>', 1)[1].split('</textarea>', 1)[0]
+        self.assertIn("Folder comparison", summary)
+        self.assertIn("New problems: 0", summary)
+        self.assertIn("Total problems after the change: 1", summary)
+
+    def test_feedback_includes_counts_without_project_or_revision_details(self):
+        from dashboard import render_review
+        name = "Private&lt;name&gt;\n</textarea><img src=x>"
+        problem = dict(source=name, target=name, line=1, reason="missing", suggested_target=name)
+        move = dict(source=name, target=name, line=1, document=name, suggested_anchor=name)
+        report = dict(before_files=2, after_files=3, no_longer_reported=4, introduced=[problem],
+                      possible_retargets=[move], current_problems=5, bookmark_count=6,
+                      base_commit="abcde12345abcdef", head_commit="0123456789abcdef")
+        for kind, mode in (("commit", "Git comparison"), ("index", "Staged comparison")):
+            page = render_review(dict(report, head_kind=kind))
+            self.assertEqual(page.count("</textarea>"), 1)
+            snippet = page.split('<textarea id="counts"', 1)[1].split('>', 1)[1].split('</textarea>', 1)[0]
+            self.assertEqual(snippet.splitlines(), [
+                "Codex OSS Starter · " + mode, "New problems: 1", "Possible moves: 1",
+                "No longer reported: 4", "Total problems after the change: 5",
+                "Saved bookmarks checked: 6", "New problems by type", "- missing: 1",
+            ])
 
     def test_single_explained_move_opens_on_the_evidence_without_section_text(self):
         for folder, bodies in ((self.before, ("Private A", "Private B")),
@@ -115,7 +137,7 @@ class ReportTests(unittest.TestCase):
         self.assertEqual((plain.returncode, result.returncode), (1, 0), result.stderr)
         self.assertEqual(result.stdout, plain.stdout)
         page = path.read_text(encoding="utf-8")
-        self.assertEqual(page.count("<details "), 2)
+        self.assertEqual(page.count("<details data-reason="), 2)
         self.assertIn('id="repairable"', page)
         self.assertEqual(page.count('data-preview="true"'), 1)
         self.assertNotIn(' open>', page)
