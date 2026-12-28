@@ -79,7 +79,7 @@ Use a new `.html` filename each time. An existing or unwritable output returns 2
 python . review examples/before examples/after --explain --fail-on never --html feedback.html
 ~~~
 
-Open **Share counts only**. Click inside the box and copy the text with Ctrl+C or Cmd+C. This example reports one possible move and zero new problems, even if you filter out every row. With scripts disabled, select the text manually.
+Open **Share counts only**. Choose **Select counts** and copy the text with Ctrl+C or Cmd+C. This example reports one possible move and zero new problems, even if you filter out every row. With scripts disabled, select the text manually.
 
 The box contains the review type and totals for the full report. It omits paths, targets, headings, search terms and commit IDs. The HTML file itself still contains project details. Review the counts before sharing them. If you [send feedback](https://github.com/DioExodus99/codex-oss-starter/issues/1), add what you expected and whether the warning helped. Nothing is sent automatically.
 

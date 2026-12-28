@@ -88,6 +88,8 @@ class ReportTests(unittest.TestCase):
         self.assertIn("Folder comparison", summary)
         self.assertIn("New problems: 0", summary)
         self.assertIn("Total problems after the change: 1", summary)
+        self.assertIn('id="select-counts" aria-controls="counts"', page)
+        self.assertNotIn('id="reset-findings"', page)
 
     def test_feedback_includes_counts_without_project_or_revision_details(self):
         from dashboard import render_review
@@ -138,6 +140,7 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result.stdout, plain.stdout)
         page = path.read_text(encoding="utf-8")
         self.assertEqual(page.count("<details data-reason="), 2)
+        self.assertIn('id="reset-findings"', page)
         self.assertIn('id="repairable"', page)
         self.assertEqual(page.count('data-preview="true"'), 1)
         self.assertNotIn(' open>', page)

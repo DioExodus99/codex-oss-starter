@@ -121,6 +121,8 @@ details p{margin:0;padding:16px 22px;background:var(--well);border-radius:0 0 12
 #feedback{margin:18px 0;background:var(--surface)}
 #feedback summary{font-size:15px;color:var(--accent);padding:12px 16px}
 #feedback label{display:block;color:var(--muted);font-size:14px;padding:0 16px 16px}
+#select-counts{margin:0 16px 16px;padding:8px 14px;font-size:14px}
+@media(scripting:none){#select-counts{display:none}}
 #counts{display:block;resize:vertical;margin-top:10px;padding:14px;width:100%;min-height:100px;
   border:1px solid var(--control);border-radius:8px;background:var(--well);
   font:14px/1.5 ui-monospace,monospace;color:var(--text)}
@@ -223,7 +225,7 @@ more.onclick = () => showResults(start + pageSize);
 search.addEventListener('input', filterRows);
 category.addEventListener('change', filterRows);
 repairable?.addEventListener('change', filterRows);
-document.querySelector('button').addEventListener('click', () => {
+document.getElementById('reset-findings').addEventListener('click', () => {
   search.value = category.value = '';
   if (repairable) repairable.checked = false;
   filterRows();
@@ -621,7 +623,7 @@ def results_panel(kinds, rows, *, repairs=False):
 <form onsubmit="return false">
 <input type="search" aria-label="Search findings" placeholder="Files, targets or suggestions">
 <select aria-label="Filter by issue"><option value="">All issue types</option>{options}</select>
-{repair_filter}<button type="button">Reset</button></form>
+{repair_filter}<button type="button" id="reset-findings">Reset</button></form>
 <p id="status" role="status">Expand a row for repair guidance.</p>
 <nav id="results-nav" aria-label="Findings pages" hidden>
 <button type="button" id="previous-results">Previous</button>
@@ -652,8 +654,10 @@ def feedback_panel(mode, stats, kinds, *, comparison=False):
     return f"""<details id="feedback"><summary>Share counts only</summary>
 <label><span id="counts-note">Full report, regardless of filters. Check the counts before copying.
 The rest of this file may contain private paths and targets.</span>
-<textarea id="counts" aria-label="Full report counts" aria-describedby="counts-note" readonly rows="{min(10, len(lines))}"
- onfocus="this.select()" onclick="this.select()">{snippet}</textarea></label></details>"""
+<textarea id="counts" aria-label="Full report counts" aria-describedby="counts-note" readonly
+ rows="{min(10, len(lines))}">{snippet}</textarea></label>
+<button type="button" id="select-counts" aria-controls="counts"
+ onclick="const box=document.getElementById('counts'); box.focus(); box.select()">Select counts</button></details>"""
 
 
 def render(count, findings, demo=False, network=None, previews=None):

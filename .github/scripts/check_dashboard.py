@@ -60,7 +60,7 @@ expect(document.querySelectorAll('.preview').length === 1, 'no speculative alter
 search.value = 'unmatched';
 search.dispatchEvent(new Event('input'));
 expect(!visible() && document.querySelector('#status').textContent.includes("No matches"), "empty");
-document.querySelector("button").click();
+document.getElementById("reset-findings").click();
 expect(visible() === 25 && prevResults.disabled, "reset");
 expect(document.querySelector('details[open] .preview'), 'preserve expansion');
 const pagePicker = document.querySelector('#page');
@@ -220,11 +220,17 @@ COMPARISON_PROBE = """
   if (rows().length) throw new Error('comparison intersections');
   document.querySelector('#feedback summary').click();
   const counts = document.getElementById('counts');
-  counts.focus();
-  if (!counts.readOnly || !counts.offsetHeight || counts.selectionStart ||
-      counts.selectionEnd !== counts.value.length || counts.value.includes('.md') ||
-      !counts.value.includes('Possible moves: 1') || !counts.value.includes('- missing: 1'))
-    throw new Error('select full counts from an empty filtered view');
+  if (!counts.readOnly || !counts.offsetHeight) throw new Error('counts box hidden or editable');
+  if (counts.value.includes('.md') || !counts.value.includes('Possible moves: 1') ||
+      !counts.value.includes('- missing: 1')) throw new Error('wrong counts after filtering');
+  const pick = document.getElementById('select-counts');
+  pick.click();
+  if (counts.selectionStart || counts.selectionEnd !== counts.value.length)
+    throw new Error('selection length ' + (counts.selectionEnd - counts.selectionStart) + ' of ' + counts.value.length);
+  counts.setSelectionRange(1, 2);
+  pick.click();
+  if (counts.selectionStart || counts.selectionEnd !== counts.value.length)
+    throw new Error('select counts again with focus inside the box');
   document.querySelector('form button').click();
   if (suggestions.checked || rows().length !== 2 || !document.querySelector('details[open] .route'))
     throw new Error('comparison reset');
