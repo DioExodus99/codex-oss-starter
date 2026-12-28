@@ -1,12 +1,27 @@
 # Codex OSS Starter
 
-A link can still work after a change and send readers to the wrong instructions. Compare two versions of a documentation folder to find those links, check for missing files and flag newly broken headings. Everything runs offline with Python’s standard library.
+**Catch Markdown links that still work but send readers to the wrong section.** Compare folders, commits or staged changes offline with Python 3.10+. No packages, account or API key required.
 
-**[Try it on your docs](TRY.md)** · [Walk through examples](examples/README.md) · [Preview a pull request](#review-a-pull-request-in-ci) · [Download the ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/refs/heads/main.zip) · [Share a result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md)
+[![The same #setup link now opens the client instructions at line 1. The server instructions moved to #setup-1 at line 5.](examples/section-move.svg)](#why-did-this-link-get-flagged)
 
-**See the wrong turn in 30 seconds.** Try the [two-click example on GitHub](#why-did-this-link-get-flagged) or open [setup-swap.html](examples/setup-swap.html) from the extracted ZIP. Select **Swap**, then **Repair** to see how the same working link can land on client instructions and how a named anchor fixes it. The offline illustration needs no Python or JavaScript.
+**Try the link on GitHub** · [Before the edit](examples/before/guide.md#setup) · [After the edit](examples/after/guide.md#setup) · [Where the server went](examples/after/guide.md#setup-1)
 
-To run the actual comparison, use `python demo.py` in the project folder with Python 3.10 or newer. It checks the warning and verifies the repair in temporary files. [Would this warning help on your pull requests?](https://github.com/DioExodus99/codex-oss-starter/issues/1)
+[Download and extract the ZIP](https://github.com/DioExodus99/codex-oss-starter/archive/refs/heads/main.zip), then run this in the project folder.
+
+~~~sh
+python . review examples/before examples/after --explain --fail-on never --html changes.html
+~~~
+
+Open `changes.html`. Look for **0 new problems** and **1 possible move**. Both guides have two headings named Setup. The link at `index.md:3` still opens the first one. The reviewer found the original instructions under the second. Check the suggested destination before editing. Use a fresh report name for each run.
+
+**[Check your docs](TRY.md)** · [Review staged files](#check-what-you-are-about-to-commit) · [Add a PR check](#review-a-pull-request-in-ci) · [Share feedback](https://github.com/DioExodus99/codex-oss-starter/issues/1)
+
+<details>
+<summary>Browse all commands and examples</summary>
+
+Prefer a permanent name? Open [setup-swap.html](examples/setup-swap.html) from the extracted ZIP and select **Swap**, then **Repair**. This example uses an explicit `#server` marker that moves with the instructions. Run `python demo.py` to check the warning and verify the repair in temporary files.
+
+[Walk through examples](examples/README.md) · [Send a review result](https://github.com/DioExodus99/codex-oss-starter/issues/new?template=review-feedback.md)
 
 | What you want to check | Command |
 | --- | --- |
@@ -29,6 +44,8 @@ To run the actual comparison, use `python demo.py` in the project folder with Py
 | Find broken paths and missing or ambiguous Markdown anchors | `python check_links.py . --anchors` |
 | See what a proposed change introduces | `python review_docs.py before/ after/` |
 | Inspect section moves in one guide | `python compare_sections.py old.md new.md` |
+
+</details>
 
 [Read the findings](research/RESULTS.md) or [inspect the 22 public README comparisons](research/READMES.md). This independent project includes [instructions for Codex](AGENTS.md) and a [pull request template](.github/pull_request_template.md).
 

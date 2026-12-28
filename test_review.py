@@ -46,6 +46,30 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual((count, issues, resolve.call_count), (2, [], 2))
         self.assertEqual(links, {("index.md", "guide.md", "go"): [(1, target), (2, target)]})
 
+    def test_readme_diagram_follows_the_bundled_example(self):
+        from xml.etree import ElementTree
+
+        examples = Path(__file__).resolve().parent / "examples"
+        before, after = examples / "before", examples / "after"
+        report = review(before, after, explain=True)
+        self.assertFalse(report["introduced"])
+        move, = report["possible_retargets"]
+        svg = ElementTree.parse(examples / "section-move.svg").getroot()
+        labels = ["".join(node.itertext()) for node in svg.findall(".//{*}text")]
+        self.assertIn(move["target"], labels)
+        fragment = move["target"].split("#")[1]
+        steps = ((before, "before_line", fragment), (after, "landing_line", fragment),
+                 (after, "matched_line", move["suggested_anchor"]))
+        expected = []
+        bodies = []
+        for folder, key, anchor in steps:
+            line = move["evidence"][key]
+            expected.append(f"Line {line} · #{anchor}")
+            lines = (folder / move["document"]).read_text(encoding="utf-8").splitlines()
+            bodies.append(lines[line + 1])
+        self.assertEqual([s for s in labels if s.startswith("Line ")], expected)
+        self.assertEqual([s for s in labels if s in bodies], bodies)
+
     def test_offline_illustration_matches_the_reviewed_example(self):
         from demo import demonstrate
         original, repaired = demonstrate()

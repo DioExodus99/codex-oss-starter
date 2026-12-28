@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 426" width="1080" height="426"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Same link. Different landing.</title>
+  <desc id="desc">The link in index.md on line 3 still opens guide.md#setup at line 1.
+  It used to start the server. Now it connects the client. The server instructions moved to line 5, #setup-1.</desc>
+  <defs>
+    <linearGradient id="surface" x2="1" y2="1">
+      <stop stop-color="#151e30"/><stop offset="1" stop-color="#0a101c"/>
+    </linearGradient>
+    <radialGradient id="wash">
+      <stop stop-color="#1b8576" stop-opacity=".25"/><stop offset="1" stop-color="#148c7d" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#7696ac" opacity=".26"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1080" height="426" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1080" height="426" fill="url(#surface)"/>
+    <ellipse cx="1015" cy="372" rx="540" ry="410" fill="url(#wash)"/>
+    <rect width="1080" height="426" fill="url(#dots)"/>
+    <path d="M40 112H1040" stroke="#35435b"/>
+  </g>
+  <g font-family="system-ui, sans-serif">
+    <g transform="translate(42 37)" fill="none" stroke="#66ebbb" stroke-width="4" stroke-linecap="round">
+      <path d="M8 10V30M8 26C8 14 32 25 32 10"/>
+      <circle cx="8" cy="5" r="5"/><circle cx="8" cy="35" r="5"/><circle cx="32" cy="5" r="5"/>
+    </g>
+    <text x="107" y="71" font-weight="700" font-size="40" letter-spacing="-1.3" fill="#f4f7ff">Same link. Different landing.</text>
+    <g font-family="ui-monospace, 'DejaVu Sans Mono', monospace">
+      <rect x="753" y="36" width="282" height="48" rx="10" fill="#1e2c42" stroke="#40506c"/>
+      <text x="894" y="68" font-size="24" text-anchor="middle" fill="#e2ebfa">guide.md<tspan fill="#81ddff">#setup</tspan></text>
+    </g>
+    <g font-size="17" letter-spacing="2.3" font-weight="700" fill="#a6b9d3">
+      <text x="45" y="162">BEFORE</text>
+      <text x="612" y="162">AFTER THE EDIT</text>
+    </g>
+    <g stroke-width="1.5">
+      <rect x="45" y="194" width="411" height="155" rx="16" fill="#18263b" stroke="#475d7e"/>
+      <rect x="612" y="185" width="423" height="94" rx="14" fill="#302424" stroke="#ad6745"/>
+      <rect x="612" y="299" width="423" height="94" rx="14" fill="#10312f" stroke="#2b917d"/>
+    </g>
+    <g fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="4">
+      <path stroke="#fdac76" stroke-dasharray="7 9" d="M456 266H496C540 266 523 232 567 232H597"/>
+      <path stroke="#fdac76" d="m588 223 10 9-10 9"/>
+      <path stroke="#64e8ba" d="M456 266H496C545 266 520 346 569 346H598m-10-9 10 9-10 9"/>
+      <circle cx="456" cy="266" r="8" fill="#152139" stroke="#b5c6e2"/>
+    </g>
+    <g font-weight="700" fill="#f1f6ff">
+      <text x="76" y="254" font-size="31">Start the server.</text>
+      <text x="639" y="225" font-size="27">Connect the client.</text>
+      <text x="639" y="339" font-size="27">Start the server.</text>
+    </g>
+    <g font-family="ui-monospace, 'DejaVu Sans Mono', monospace" font-size="21">
+      <text x="76" y="303" fill="#c1d3ed">Line 1 · #setup</text>
+      <text x="639" y="258" fill="#ffc49b">Line 1 · #setup</text>
+      <text x="639" y="372" fill="#83f0cc">Line 5 · #setup-1</text>
+    </g>
+    <g stroke-linecap="round" stroke-width="3" fill="none">
+      <circle cx="987" cy="232" r="19" stroke="#ffae72"/>
+      <path d="M987 222v11m0 8v-1" stroke="#ffae72"/>
+      <circle cx="987" cy="346" r="19" stroke="#5de7bd"/>
+      <path d="m978 346 6 6 12-13" stroke="#5de7bd"/>
+    </g>
+  </g>
+</svg>
