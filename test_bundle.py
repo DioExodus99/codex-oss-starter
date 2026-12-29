@@ -168,24 +168,34 @@ class BundleTests(unittest.TestCase):
         self.assertIn("index.md:3: check guide.md#setup (review #setup-1)", result.stdout)
         self.assertIn("New problems: 0. No longer reported: 0. Possible retargets: 1.", result.stdout)
 
-    def test_readme_quickstart_and_counts_distinguish_a_clean_control(self):
+    def test_readme_quickstart_reports_problems_and_moves_independently(self):
         # Never run arbitrary README text. Check the published command against reviewed arguments.
         args = ["review", "examples/before", "examples/after", "--explain",
                 "--fail-on", "never", "--html", "changes.html"]
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("~~~sh\npython . " + " ".join(args) + "\n~~~", readme)
+        examples = self.work / "examples"
         for version in ("before", "after"):
-            shutil.copytree(ROOT / "examples" / version, self.work / "examples" / version)
+            shutil.copytree(ROOT / "examples" / version, examples / version)
         output = self.work / "changes.html"
-        for moves in (1, 0):
-            if not moves:
-                shutil.copyfile(self.work / "examples/before/guide.md", self.work / "examples/after/guide.md")
-            result = self.invoke(*args, program=ROOT)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn(f"Possible retargets: {moves}.", result.stdout)
-            html = output.read_text(encoding="utf-8")
-            self.assertIn(f"Possible moves: {moves}", html)
-            output.unlink()
+        # All four cases exit zero with --fail-on never. A move can coexist with a broken link.
+        for problems, moves in ((0, 1), (0, 0), (1, 1), (1, 0)):
+            with self.subTest(problems=problems, moves=moves):
+                output.unlink(missing_ok=True)
+                source = "after" if moves else "before"
+                shutil.copyfile(ROOT / "examples" / source / "guide.md", examples / "after/guide.md")
+                shutil.copyfile(ROOT / "examples/after/index.md", examples / "after/index.md")
+                if problems:
+                    with (examples / "after/index.md").open("a", encoding="utf-8") as index:
+                        index.write("\n[Missing](missing.md)\n")
+
+                result = self.invoke(*args, program=ROOT)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"New problems: {problems}.", result.stdout)
+                self.assertIn(f"Possible retargets: {moves}.", result.stdout)
+                html = output.read_text(encoding="utf-8")
+                self.assertIn(f"New problems: {problems}", html)
+                self.assertIn(f"Possible moves: {moves}", html)
 
     def test_review_html_from_archive_with_bookmarks(self):
         examples = ROOT / "examples"
