@@ -207,24 +207,31 @@ COMPARISON_PROBE = r"""
   const select = document.querySelector('select');
   const input = document.querySelector('input');
   const rows = () => document.querySelectorAll('#results details');
-  if (rows().length !== 2) throw new Error('comparison findings');
+  if (rows().length !== 3) throw new Error('comparison findings');
+  const tip = document.getElementById(input.getAttribute('aria-describedby'));
+  if (!tip?.textContent.includes('file:line (link 2)')) throw new Error('link search guidance');
   const suggestions = document.getElementById('repairable');
   suggestions.checked = true;
   suggestions.dispatchEvent(new Event('change'));
-  if (rows().length !== 1 || rows()[0].dataset.reason !== 'possible section move')
+  if (rows().length !== 2 || Array.from(rows()).some(row => row.dataset.reason !== 'possible section move'))
     throw new Error('comparison suggestion filter');
   select.value = 'missing';
   select.dispatchEvent(new Event('change'));
   if (rows().length) throw new Error('suggestion and reason intersection');
   select.value = 'possible section move';
   select.dispatchEvent(new Event('change'));
-  if (rows().length !== 1) throw new Error('comparison filter');
+  if (rows().length !== 2) throw new Error('comparison filter');
   const proposed = 'API%20guide.md?v=2&lang=en#setup-1';
-  for (const term of ['API%20guide.md', 'API guide.md', '#setup-1', 'index.md:1', proposed]) {
+  function find(term, expected) {
     input.value = term;
     input.dispatchEvent(new Event('input'));
-    if (rows().length !== 1) throw new Error('comparison search: ' + term);
+    if (rows().length !== expected) throw new Error('comparison search: ' + term);
   }
+  for (const term of ['API%20guide.md', 'API guide.md', '#setup-1', 'index.md:1']) find(term, 2);
+  find('index.md:1 (link 10)', 0);
+  find('  INDEX.md:1 (LINK 2)  ', 1);
+  if (rows()[0].querySelector('summary').dataset.position !== '2') throw new Error('wrong link');
+  find(proposed, 1);
   document.querySelector('#results summary').click();
   const destination = document.querySelector('#results .select-destination');
   destination.focus();
@@ -244,7 +251,7 @@ COMPARISON_PROBE = r"""
   const box = document.getElementById('markdown');
   if (!box.value.startsWith('**Documentation review') || !dialog.open || !box.readOnly ||
       !box.offsetHeight || dialog.scrollWidth > dialog.clientWidth ||
-      !box.value.includes('index.md:1') || !box.value.includes('Suggested destination: ' + proposed) ||
+      !box.value.includes('index.md:1 (link 1)') || !box.value.includes('Suggested destination: ' + proposed) ||
       !box.value.includes('Now opens: Line 1') || !box.value.includes('Check instead: Line 5') ||
       box.value.includes('missing.md')) throw new Error('single move preview');
   document.getElementById('select-markdown').click();
@@ -252,13 +259,13 @@ COMPARISON_PROBE = r"""
     throw new Error('select Markdown');
   document.getElementById('close-share').click();
   if (dialog.open || document.activeElement !== trigger) throw new Error('return to finding');
-  input.value = 'missing.md';
-  input.dispatchEvent(new Event('input'));
-  if (rows().length) throw new Error('comparison intersections');
+  find(box.value.split('\n').find(line => line.startsWith('index.md:')), 1);
+  if (!rows()[0].contains(trigger)) throw new Error('shared location selected another link');
+  find('missing.md', 0);
   document.querySelector('#feedback summary').click();
   const counts = document.getElementById('counts');
   if (!counts.readOnly || !counts.offsetHeight) throw new Error('counts box hidden or editable');
-  if (counts.value.includes('.md') || !counts.value.includes('Possible moves: 1') ||
+  if (counts.value.includes('.md') || !counts.value.includes('Possible moves: 2') ||
       !counts.value.includes('- missing: 1')) throw new Error('wrong counts after filtering');
   const pick = document.getElementById('select-counts');
   pick.click();
@@ -269,7 +276,7 @@ COMPARISON_PROBE = r"""
   if (counts.selectionStart || counts.selectionEnd !== counts.value.length)
     throw new Error('select counts again with focus inside the box');
   document.querySelector('form button').click();
-  if (suggestions.checked || rows().length !== 2 || !document.querySelector('details[open] .route'))
+  if (suggestions.checked || rows().length !== 3 || !document.querySelector('details[open] .route'))
     throw new Error('comparison reset');
   window.getSelection().removeAllRanges();
   destination.click();
@@ -439,7 +446,8 @@ with TemporaryDirectory() as tmp:
     after = copytree("examples/after", Path(tmp) / "after")
     for folder in (before, after):
         (folder / "guide.md").rename(folder / "API guide.md")
-        (folder / "index.md").write_text("[Go](API%20guide.md?v=2&lang=en#setup)", encoding="utf-8")
+        (folder / "index.md").write_text(
+            "[Go](API%20guide.md?v=2&lang=en#setup) [Client](API%20guide.md#setup-1)", encoding="utf-8")
     (after / "new```file.md").write_text("[broken](missing.md)", encoding="utf-8")
     page = Path(tmp) / "changes.html"
     subprocess.run([sys.executable, ".", "review", before, after, "--explain",

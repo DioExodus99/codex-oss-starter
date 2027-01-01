@@ -941,6 +941,27 @@ Suppose two Setup sections swap places in `guide.md`. The original navigation ro
 
 Run `python review_docs.py before/ after/ --explain`. If the row is on line 1 of `index.md`, the warning says `index.md:1 (link 2)` and suggests `#setup`. Update only the client link. The HTML report also shows the link number. In JSON, `link_position` counts from 1 on that line.
 
+To find that link in a shared report, paste `index.md:1 (link 2)` from the terminal or **Share this finding** into **Explore findings**. Search for `index.md:1` to see every finding on the line. To try both searches, run this in a POSIX shell from the repository root, then open `menu.html`. The example leaves both links unrepaired in temporary copies.
+
+~~~sh
+python - <<'PY'
+from pathlib import Path
+from shutil import copytree
+from tempfile import TemporaryDirectory
+from review_docs import review
+from dashboard import render_review
+
+with TemporaryDirectory() as tmp:
+    for name in ("before", "after"):
+        folder = copytree(Path("examples", name), Path(tmp, name))
+        menu = "[Server](guide.md#setup) | [Client](guide.md#setup-1)"
+        (folder / "index.md").write_text(menu, encoding="utf-8")
+    result = review(Path(tmp, "before"), Path(tmp, "after"), explain=True)
+    with open("menu.html", "x", encoding="utf-8") as output:
+        output.write(render_review(result))
+PY
+~~~
+
 A menu can link to several guides. Keep the same labels, order, surrounding text and destination document at each position. Each link needs a distinct label and a verified section. You can mix inline links with references such as `[Server][srv]`, `[Client][]` and `[Home]`. Keep the reference names unchanged and update the URLs in their definitions. The warning points to the link in the menu, even when the definition appears later.
 
 For example, add `# Home` to `manual.md` in both folders and put `[Home](manual.md#home)` before the two links in the original row. After the partial repair, the row looks like this.

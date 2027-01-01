@@ -210,15 +210,30 @@ For totals without filenames, use <b>Share counts only</b> instead.</p>
 </dialog>
 <script>
 const results = document.getElementById('results');
-const rows = Array.from(results.children, element => ({
-  element, reason: element.dataset.reason,
-  location: element.querySelector('summary').dataset.location?.toLowerCase(),
-  preview: element.dataset.preview === 'true',
-  // Index closed previews once. Keep search terms inside one field and skip generic advice.
-  searchable: Array.from(element.querySelectorAll('summary, .preview code'), field => field.textContent)
-    .join('\n').toLowerCase()
-}));
+function findingLocation({location, source, position}) {
+  return (location || source) + (position ? ' (link ' + position + ')' : '');
+}
+const rows = Array.from(results.children, element => {
+  const data = element.querySelector('summary').dataset;
+  return {
+    element, reason: element.dataset.reason,
+    location: data.location?.toLowerCase(),
+    linkLocation: data.position ? findingLocation(data).toLowerCase() : null,
+    preview: element.dataset.preview === 'true',
+    // Index closed previews once. Keep search terms inside one field and skip generic advice.
+    searchable: Array.from(element.querySelectorAll('summary, .preview code'), field => field.textContent)
+      .join('\n').toLowerCase()
+  };
+});
 const search = document.querySelector('input'), category = document.querySelector('select');
+if (rows.some(row => row.linkLocation)) {
+  const tip = document.createElement('p');
+  tip.className = 'scope';
+  tip.id = 'link-search-tip';
+  tip.textContent = 'Paste file:line (link 2) for one link or file:line for all findings on that line.';
+  search.form.before(tip);
+  search.setAttribute('aria-describedby', tip.id);
+}
 const repairable = document.getElementById('repairable');
 const nav = document.getElementById('results-nav');
 const previous = document.getElementById('previous-results');
@@ -253,7 +268,8 @@ function filterRows() {
   const query = search.value.trim().toLowerCase();
   const reason = category.value;
   filtered = !reason && !query && !repairable?.checked ? rows : rows.filter(row =>
-    (!reason || row.reason === reason) && (row.location === query || row.searchable.includes(query)) &&
+    (!reason || row.reason === reason) &&
+    (row.location === query || row.linkLocation === query || row.searchable.includes(query)) &&
     (!repairable?.checked || row.preview));
   showResults(0);
 }
@@ -261,8 +277,7 @@ previous.onclick = () => showResults(start - pageSize);
 more.onclick = () => showResults(start + pageSize);
 function findingMarkdown(row) {
   const summary = row.querySelector('summary');
-  const {location, source, position} = summary.dataset;
-  const lines = [(location || source) + (position ? ' (link ' + position + ')' : '')];
+  const lines = [findingLocation(summary.dataset)];
   const target = summary.querySelector('code');
   if (target) lines.push('Target: ' + target.textContent);
   // Only include marked destinations and line evidence, never heading text or button labels.
