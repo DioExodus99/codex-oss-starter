@@ -1,6 +1,7 @@
 """Review local commits or staged documentation without changing the index."""
 import argparse
 from bisect import bisect_left
+import codecs
 from functools import lru_cache
 import os
 from pathlib import Path, PureWindowsPath
@@ -16,6 +17,41 @@ from review_docs import ReviewInputError, add_report_options, report_result, rev
 
 
 IGNORED_PARTS = {part.encode("utf-8") for part in IGNORE}
+QUOTED_ALTERNATE = re.compile(r'"(?:[^"\\]|\\(?:[abtnvfr"\\]|[0-3][0-7]{2}))*"')
+
+
+def hook_alternates(value):
+    """Keep Git's alternate object paths relative to the hook, even across git -C."""
+    # Git permits C-quoted entries containing the list separator. Decode
+    # octal escapes as bytes, since several escapes can encode a single letter.
+    entries = []
+    start = 0
+    while start <= len(value):
+        if value.startswith('"', start):
+            match = QUOTED_ALTERNATE.match(value, start)
+            if not match or (match.end() < len(value) and value[match.end()] != os.pathsep):
+                return value  # Leave malformed quoting to Git.
+            end = match.end()
+            try:
+                path = os.fsdecode(codecs.escape_decode(os.fsencode(value[start + 1:end - 1]))[0])
+            except UnicodeError:
+                return value
+            if "\0" in path:
+                return value
+        else:
+            end = value.find(os.pathsep, start)
+            if end < 0:
+                end = len(value)
+            path = value[start:end]
+            if path.startswith("#"):
+                path = ""  # Git ignores unquoted comment entries.
+        entry = value[start:end]
+        if path and not os.path.isabs(path):
+            path = os.path.join(os.getcwd(), path)
+            entry = '"' + path.replace("\\", "\\\\").replace('"', '\\"') + '"'
+        entries.append(entry)
+        start = end + 1
+    return os.pathsep.join(entries)
 
 
 def isolate_hook_environment(repo, env, git_dir):
@@ -25,12 +61,14 @@ def isolate_hook_environment(repo, env, git_dir):
     if not git_dir or not any(key in env for key in keys):
         return
     # A receive hook starts in its Git directory. Keep the caller's meaning
-    # of relative history files when git -C changes to the selected checkout.
+    # of relative paths when git -C changes to the selected checkout.
     # An empty GIT_SHALLOW_FILE has its own meaning and must stay empty.
-    for key in ("GIT_SHALLOW_FILE", "GIT_GRAFT_FILE"):
+    for key in ("GIT_SHALLOW_FILE", "GIT_GRAFT_FILE", "GIT_OBJECT_DIRECTORY", "GIT_QUARANTINE_PATH"):
         path = env.get(key)
         if path and not os.path.isabs(path):
             env[key] = os.path.join(os.getcwd(), path)
+    if alternates := env.get("GIT_ALTERNATE_OBJECT_DIRECTORIES"):
+        env["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = hook_alternates(alternates)
     caller = Path(git_dir).resolve()
     if caller == Path(repo).resolve():
         return

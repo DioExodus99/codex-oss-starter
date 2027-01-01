@@ -441,6 +441,50 @@ class GitReviewTests(unittest.TestCase):
         with patch.dict(os.environ, {"GIT_ALTERNATE_OBJECT_DIRECTORIES": str(incoming)}):
             self.assertEqual(self.cli("HEAD", proposed).returncode, 0)
 
+    def test_hook_relative_objects_follow_the_caller_only_in_the_receiving_repo(self):
+        linked = self.root.parent / "linked"
+        self.run_git("worktree", "add", "-q", "--detach", str(linked), "HEAD")
+        other = self.root.parent / "other"
+        self.run_git("clone", "--quiet", "--local", str(self.root), str(other))
+        (linked / "index.md").write_text("[Broken](gone.md)", encoding="utf-8")
+        self.run_git("-C", str(linked), "add", "index.md")
+        git_dir = self.root / ".git"
+        incoming = "objects/incoming" + os.pathsep + "objects"
+        (git_dir / incoming).mkdir()
+        hook = dict(os.environ, GIT_DIR=".", GIT_OBJECT_DIRECTORY=incoming,
+                    GIT_ALTERNATE_OBJECT_DIRECTORIES="objects")
+        proposed = subprocess.check_output(
+            ["git", "-c", "user.name=Example", "-c", "user.email=test@example.invalid",
+             "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Incoming"],
+            cwd=git_dir, env=hook, text=True).strip()
+        quoted = r'"objects/\151ncoming' + os.pathsep + 'objects"'
+        alternates = dict(os.environ, GIT_DIR=".",
+                          GIT_ALTERNATE_OBJECT_DIRECTORIES=os.pathsep.join(["objects", quoted]))
+        for env in (hook, alternates):
+            subprocess.run(["git", "cat-file", "-e", proposed], cwd=git_dir, env=env, check=True)
+            for checkout, args, expected in (
+                    (self.root, ["HEAD", proposed], 0),
+                    (linked, ["--staged", proposed], 1),
+                    (other, ["HEAD", proposed], 2)):
+                with self.subTest(checkout=checkout, incoming="GIT_OBJECT_DIRECTORY" in env):
+                    command = [sys.executable, str(Path(__file__).resolve().with_name("review_git.py")),
+                               "--repo", str(checkout), *args]
+                    result = subprocess.run(command, cwd=git_dir, env=env, text=True, capture_output=True)
+                    self.assertEqual(result.returncode, expected, result.stderr)
+                    if checkout == linked:
+                        self.assertIn("gone.md", result.stdout)
+
+    def test_hook_alternates_preserve_git_quoting_and_empty_entries(self):
+        from review_git import hook_alternates
+
+        quoted = r'"keep\"this\\path"'
+        absolute = os.path.join(os.getcwd(), 'keep"this\\path')
+        expected = '"' + absolute.replace("\\", "\\\\").replace('"', '\\"') + '"'
+        value = os.pathsep.join(["", "#ignored", quoted, ""])
+        self.assertEqual(hook_alternates(value), os.pathsep.join(["", "#ignored", expected, ""]))
+        for invalid in (r'"truncated', r'"bad\q"', r'"nul\000byte"', r'"bad"suffix'):
+            self.assertEqual(hook_alternates(invalid), invalid)
+
     def test_branch_tag_collision_requires_a_qualified_revision(self):
         name = "private-release"
         self.run_git("branch", name, self.first)

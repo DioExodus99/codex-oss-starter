@@ -450,6 +450,12 @@ A hook can supply a relative `GIT_SHALLOW_FILE` or `GIT_GRAFT_FILE`. The path st
 python -m unittest -v test_git.GitReviewTests.test_relative_hook_history_follows_the_caller_across_worktrees
 ~~~
 
+The same rule applies to incoming commits. A hook can use relative paths in `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES`, including a Git-quoted alternate that contains the list separator. This example creates a temporary incoming commit, checks a linked worktree for a staged broken link and confirms that a separate clone cannot see the incoming commit.
+
+~~~sh
+python -m unittest -v test_git.GitReviewTests.test_hook_relative_objects_follow_the_caller_only_in_the_receiving_repo
+~~~
+
 If your Git configuration points `diff.orderFile` at a missing file, staged review still works. The reviewer ignores that display order for its own command and leaves your settings alone. To inspect the staged filenames with the same override, run this in your project.
 
 ~~~sh
