@@ -398,6 +398,30 @@ class GitReviewTests(unittest.TestCase):
                         self.assertEqual(review_commits(checkout, "HEAD")["head_commit"], head)
         self.assertEqual(self.cli("HEAD~1", "HEAD").returncode, 0)
 
+    def test_relative_hook_history_follows_the_caller_across_worktrees(self):
+        self.write("index.md", "Updated")
+        head = self.save()
+        linked = self.root.parent / "linked worktree"
+        self.run_git("worktree", "add", "-q", "--detach", str(linked), "HEAD")
+        boundary = self.root / ".git" / "incoming history"
+        boundary.write_text(head + "\n", encoding="ascii")
+        for key in ("GIT_SHALLOW_FILE", "GIT_GRAFT_FILE"):
+            env = dict(os.environ, GIT_DIR=".")
+            env[key] = boundary.name
+            for script, checkout, args in (
+                    ("review_git.py", self.root, ["--staged", "HEAD~1", "--fail-on", "never"]),
+                    ("trace_section.py", linked, ["guide.md", "setup", "HEAD~1"])):
+                with self.subTest(key=key, script=script):
+                    command = [sys.executable, str(Path(__file__).resolve().with_name(script)),
+                               "--repo", str(checkout), *args]
+                    result = subprocess.run(command, cwd=boundary.parent, env=env,
+                                            text=True, capture_output=True)
+                    self.assertEqual(result.returncode, 2, result.stdout)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn("local history", result.stderr)
+                    self.assertNotIn(str(boundary), result.stderr)
+        self.assertEqual(boundary.read_text(encoding="ascii"), head + "\n")
+
     def test_same_repository_can_use_incoming_objects_and_alternates(self):
         from unittest.mock import patch
         linked = self.root.parent / "linked worktree"

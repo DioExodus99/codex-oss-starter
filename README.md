@@ -444,6 +444,12 @@ python -m unittest -v test_git.GitReviewTests.test_foreign_hook_history_does_not
 python -m unittest -v test_git.GitReviewTests.test_receiving_repository_keeps_its_shallow_boundary
 ~~~
 
+A hook can supply a relative `GIT_SHALLOW_FILE` or `GIT_GRAFT_FILE`. The path starts in the hook's working directory, even when `--repo` selects a linked worktree. Run this example to see both staged review and bookmark tracing reject a parent hidden by the hook. Both commands exit with 2 and leave the history file unchanged.
+
+~~~sh
+python -m unittest -v test_git.GitReviewTests.test_relative_hook_history_follows_the_caller_across_worktrees
+~~~
+
 If your Git configuration points `diff.orderFile` at a missing file, staged review still works. The reviewer ignores that display order for its own command and leaves your settings alone. To inspect the staged filenames with the same override, run this in your project.
 
 ~~~sh

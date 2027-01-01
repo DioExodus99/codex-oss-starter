@@ -24,6 +24,13 @@ def isolate_hook_environment(repo, env, git_dir):
             "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE")
     if not git_dir or not any(key in env for key in keys):
         return
+    # A receive hook starts in its Git directory. Keep the caller's meaning
+    # of relative history files when git -C changes to the selected checkout.
+    # An empty GIT_SHALLOW_FILE has its own meaning and must stay empty.
+    for key in ("GIT_SHALLOW_FILE", "GIT_GRAFT_FILE"):
+        path = env.get(key)
+        if path and not os.path.isabs(path):
+            env[key] = os.path.join(os.getcwd(), path)
     caller = Path(git_dir).resolve()
     if caller == Path(repo).resolve():
         return
