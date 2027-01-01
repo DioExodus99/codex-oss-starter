@@ -115,6 +115,14 @@ class DashboardTests(unittest.TestCase):
                 self.assertEqual(errors, [])
                 self.assertEqual(verified, [("index.md", 1, proposal, guide.resolve(), "install")])
 
+    def test_preview_uses_unpadded_html_destination(self):
+        (self.root / "guide.md").write_text("# Install")
+        (self.root / "index.md").write_text('<a href=" guide.md?lang=en#instal ">Install</a>')
+        previews = {}
+        _, (issue,), _ = scan_report(self.root, True, previews)
+        self.assertEqual(issue.target, " guide.md?lang=en#instal ")
+        self.assertEqual(previews[issue].destination, "guide.md?lang=en#install")
+
     def test_preview_skips_a_query_that_would_close_the_link(self):
         (self.root / "guide.md").write_text("## Install")
         (self.root / "index.md").write_text(r"[Read](guide.md?v=2\)#instal)")

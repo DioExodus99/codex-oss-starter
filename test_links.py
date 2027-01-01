@@ -162,6 +162,21 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(self.scan("Title\n![graph](fig.png)"),
                          ["docs/guide.md:2: missing: fig.png"])
 
+    def test_html_url_padding_only_affects_resolution(self):
+        from check_links import scan
+
+        (self.root / "docs" / "guide book.png").touch()
+        self.page.write_text(
+            '# Setup\n\nSee <a href=" #setup&#32;">setup</a> and <img src=" guide book.png ">.\n\n'
+            '<div>\n<img src="guide book.png \n ">\n<a href="#setup%20">encoded</a>\n</div>\n\n'
+            '[Markdown](<#setup >) <a href="#setup&nbsp;">literal</a>\n'
+            '<a href=" missing.md ">missing</a>', encoding="utf-8")
+        verified = []
+        _, issues = scan(self.root, anchors=True, on_valid_anchor=lambda *args: verified.append(args[2]))
+        self.assertEqual(verified, [" #setup "])
+        self.assertEqual([(item.line, item.target) for item in issues], [
+            (8, "#setup%20"), (11, "#setup "), (11, "#setup\u00a0"), (12, " missing.md ")])
+
     def test_picture_fallback_does_not_hide_missing_variant(self):
         (self.root / "docs" / "light.svg").touch()
         doc = '<picture>\n<source srcset="dark.svg 1x, https://example.org/image 2x">\n<img src="light.svg">\n</picture>'

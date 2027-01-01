@@ -166,8 +166,17 @@ def image_candidates(value):
                 in_parens = False
 
 
-class _HTMLImage(str):
+class _HTMLTarget(str):
+    """Preserve the attribute value for display and the HTML origin for lookup."""
+
+
+class _HTMLImage(_HTMLTarget):
     """Keep the URL's origin through inline sorting and image-description removal."""
+
+
+def lookup_url(target):
+    """Trim HTML URL padding before decoding, never encoded or Markdown spaces."""
+    return target.strip(" \t\n\r\f") if isinstance(target, _HTMLTarget) else target
 
 
 class RawLinks(HTMLParser):
@@ -197,9 +206,8 @@ class RawLinks(HTMLParser):
             if value is None:
                 continue
             urls = image_candidates(value) if name == "srcset" else (value,)
-            if self.mark_images and (tag == "img" or name == "srcset"):
-                urls = map(_HTMLImage, urls)
-            self.links.extend((self.getpos()[0], url) for url in urls)
+            kind = _HTMLImage if self.mark_images and (tag == "img" or name == "srcset") else _HTMLTarget
+            self.links.extend((self.getpos()[0], kind(url)) for url in urls)
 
 
 def raw_links(text, anchors=None, *, mark_images=False):
@@ -923,7 +931,7 @@ def enters_watched_folder(root, source, dest, folders):
 def problem(root, source, target, sections_cache=None, *, tracked=None, on_destination=None,
             on_valid_anchor=None, expect_file=None, resolve_path=None):
     try:
-        url = urlsplit(target)
+        url = urlsplit(lookup_url(target))
         if url.scheme or url.netloc:
             return None
         check_fragment = url.fragment and (sections_cache is not None or on_destination is not None)
@@ -1029,7 +1037,7 @@ def directory_image(root, source, line, target):
     """Simulate a page/ URL for a raw image that already passed its source check."""
     if source.stem.lower() in ("index", "readme"):
         return None
-    url = urlsplit(target)
+    url = urlsplit(lookup_url(target))
     if url.scheme or url.netloc or not url.path:
         return None
     path = decode_component(url.path)

@@ -38,6 +38,19 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(warning["link_position"], 1)
         self.assertEqual(warning["suggested_anchor"], "go-1")
 
+    def test_padded_html_link_keeps_original_spelling_and_reports_section_move(self):
+        from dashboard import render_review
+        from review_docs import review
+
+        for folder, content in ((self.before, "A\n# Go\nB"), (self.after, "B\n# Go\nA")):
+            (folder / "guide.md").write_text("# Go\n" + content)
+            (folder / "index.md").write_text('<a href=" guide.md#go ">Follow A</a>')
+        result = review(self.before, self.after, explain=True)
+        warning, = result["possible_retargets"]
+        self.assertEqual(warning["target"], " guide.md#go ")
+        self.assertEqual(result["current_problems"], 0)
+        self.assertIn("Suggested destination</dt><dd><code>guide.md#go-1</code>", render_review(result))
+
     def test_selectable_move_preserves_relative_destination_when_pasted(self):
         from html import unescape
         from check_links import scan

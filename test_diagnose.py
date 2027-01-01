@@ -52,6 +52,12 @@ class DiagnosticTests(unittest.TestCase):
             self.assertEqual(result.stderr, "")
         self.assertEqual(self.run_guide("", ".", "--demo").returncode, 2)
 
+    def test_padded_html_typo_uses_the_fragment_for_matching(self):
+        self.page.write_text('<a href="#instal     ">Read</a>\n\n# Install')
+        result = self.run_guide("1\n1\n", archive=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("#install", result.stdout)
+
     def test_ambiguous_ids_are_not_suggestions(self):
         self.page.write_text('[a](#star)\n\n## Start\n\n<a id="start"></a>')
         self.assertIn("No similar unique", self.run_guide("1\n1\n").stdout)

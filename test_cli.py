@@ -46,6 +46,19 @@ class CommandTests(unittest.TestCase):
             dict(source="SECURITY.md", line=1, target="/README.md#%69nstall")])
         self.assertEqual(report["findings"][0]["reason"], "missing anchor")
 
+    def test_directory_urls_resolve_html_padding_and_keep_original_backlinks(self):
+        (self.root / "photo.png").touch()
+        (self.root / "page.md").write_text('<img src=" photo.png ">')
+        args = ("--directory-urls", "--backlinks", "photo.png")
+        result = self.report(1, *args)
+        self.assertEqual(result["backlinks"], [dict(source="page.md", line=1, target=" photo.png ")])
+        self.assertEqual(result["findings"], [
+            dict(source="page.md", line=1, reason="missing at directory URL",
+                 target=" photo.png ", site_path="page/photo.png")])
+        (self.root / "page").mkdir()
+        (self.root / "page" / "photo.png").touch()
+        self.assertEqual(self.report(0, *args)["findings"], [])
+
     def test_directory_urls_warn_only_for_images_lost_after_the_move(self):
         images = self.root / "images"
         images.mkdir()

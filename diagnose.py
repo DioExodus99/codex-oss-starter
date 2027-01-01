@@ -6,7 +6,7 @@ import re
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
-from check_links import anchor_counts, display_text, local_path, print_output, scan
+from check_links import anchor_counts, display_text, local_path, lookup_url, print_output, scan
 
 
 def choose(question, options):
@@ -55,7 +55,7 @@ def compatible_slug(fragment, candidate, score):
 
 def alternatives(root, item):
     """Return compatible unique IDs and, for generated headings, their lines."""
-    url = urlsplit(item.target)
+    url = urlsplit(lookup_url(item.target))
     fragment = unquote(url.fragment)
     if not 3 <= len(fragment) <= 128:
         return []

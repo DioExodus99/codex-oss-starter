@@ -12,7 +12,7 @@ from pathlib import Path
 from string import Template
 from tempfile import TemporaryDirectory
 
-from check_links import Finding, copyable_destination, display_text, scan
+from check_links import Finding, copyable_destination, display_text, lookup_url, scan
 from diagnose import compatible_slug
 
 
@@ -637,7 +637,7 @@ def scan_report(root, include_map, previews=None):
             matches[key] = suggested_id(fragment, counts, groups=groups.get(dest))
         replacement = matches[key]
         if replacement:
-            address = item.target.partition("#")[0]
+            address = lookup_url(item.target).partition("#")[0]
             target = copyable_destination(address + "#" + quote(replacement, safe=""))
             if target is None:
                 return
@@ -819,7 +819,7 @@ def change_row(item, *, expanded=False):
     target = None
     if item["source"] != BOOKMARK_SOURCE and not conflict:
         # Keep generated slugs readable and searchable even in non-Latin scripts.
-        address = item["target"].partition("#")[0]
+        address = lookup_url(item["target"]).partition("#")[0]
         target = copyable_destination(address + "#" + anchor)
     field = (destination_field("Suggested destination", target) if target else
              f'<dt data-share>Anchor to review</dt><dd><code>#{escape(display_text(anchor))}</code></dd>')

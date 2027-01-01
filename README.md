@@ -1235,6 +1235,19 @@ Expect one missing file on line 3, `guide.md#setup`. The checker treats `verifie
 
 If `latest` is a symlink to `version-2`, a link to `latest/guide.md#setup` now produces a `symlink path` warning. The checker stops at the symlink even if its target is inside the project. Link directly to `version-2/guide.md#setup` to check that heading. The same rule applies to symlinks to individual files. With `--anchors-only`, these destinations count as omitted path warnings. Git reviews omit symlinks from their snapshots, so they can appear as missing paths there.
 
+### Spaces in HTML link and image URLs
+
+Raw HTML URLs can have spaces inside the quotes. The checker ignores surrounding ASCII whitespace for lookup and keeps the original attribute value in findings and backlinks. Interior spaces, `%20` and nonbreaking spaces still count. This rule leaves Markdown destinations and HTML anchor IDs unchanged.
+
+Try this from the checkout in a POSIX shell. Both the image and the heading should resolve. The backlink points to line 3. Replace `#setup ` with `#setup%20` to try a different heading ID and see a missing anchor.
+
+~~~sh
+docs=$(mktemp -d)
+touch "$docs/start here.png"
+printf '%s\n' '# Setup' '' '<a href=" #setup ">Start</a>' '<img src=" start here.png ">' > "$docs/index.md"
+python check_links.py "$docs" --anchors --backlinks 'index.md#setup'
+~~~
+
 ### Check responsive images
 
 ~~~html

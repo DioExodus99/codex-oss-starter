@@ -27,6 +27,12 @@ class RenameTests(unittest.TestCase):
         report = review_commits(self.root, base or self.first, staged=True, find_renames=True)
         return [item.get("suggested_target") for item in report["introduced"]]
 
+    def test_staged_rename_resolves_padded_html_path(self):
+        self.write("index.md", '<a href=" guide.md ">Setup</a>')
+        base = self.save()
+        self.move()
+        self.assertEqual(self.suggestions(base), ["new.md"])
+
     def test_html_shows_staged_rename_without_modifying_index(self):
         self.move("manual/guide one.md")
         self.write("manual/guide one.md", "Unstaged change")

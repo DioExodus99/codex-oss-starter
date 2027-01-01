@@ -12,7 +12,7 @@ import sys
 from tempfile import TemporaryDirectory
 from urllib.parse import quote, unquote, urlsplit
 
-from check_links import IGNORE, copyable_destination, local_path, problem
+from check_links import IGNORE, copyable_destination, local_path, lookup_url, problem
 from review_docs import ReviewInputError, add_report_options, report_result, review, write_html_report
 
 
@@ -316,7 +316,7 @@ def suggest_renames(report, root, before, after):
     renames = renamed_documents(before, after)
     cache = {}
     for item in missing_links:
-        url = urlsplit(item["target"])
+        url = urlsplit(lookup_url(item["target"]))
         path = unquote(url.path)
         source = root / item["source"]
         base = root if path.startswith("/") else source.parent
