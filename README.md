@@ -1248,6 +1248,20 @@ printf '%s\n' '# Setup' '' '<a href=" #setup ">Start</a>' '<img src=" start here
 python check_links.py "$docs" --anchors --backlinks 'index.md#setup'
 ~~~
 
+### Ampersands in HTML URLs
+
+In an HTML image tag, `src="photo&notebook.png"` and `src="photo&amp;notebook.png"` both point to the file `photo&notebook.png`. The checker keeps the literal ampersand in `&notebook` and in query parameters such as `&copy=1`. It still decodes complete references like `&copy;` to ©. This also applies to HTML anchor IDs and responsive image paths.
+
+Try this in a POSIX shell from the checkout. Both images should pass and the backlink on line 3 should keep `&copy=1`. Rename the image file and run the check again to see both missing paths.
+
+~~~sh
+docs=$(mktemp -d)
+touch "$docs/photo&notebook.png"
+printf '%s\n' '<img src="photo&notebook.png">' '<img src="photo&amp;notebook.png">' \
+  '<a href="index.md?lang=en&copy=1">Read</a>' > "$docs/index.md"
+python check_links.py "$docs" --backlinks index.md
+~~~
+
 ### Check responsive images
 
 ~~~html

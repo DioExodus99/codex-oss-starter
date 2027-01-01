@@ -33,6 +33,12 @@ class RenameTests(unittest.TestCase):
         self.move()
         self.assertEqual(self.suggestions(base), ["new.md"])
 
+    def test_staged_html_rename_keeps_query_parameter_names(self):
+        self.write("index.md", '<a href="guide.md?lang=en&copy=1#setup">Setup</a>')
+        base = self.save()
+        self.move()
+        self.assertEqual(self.suggestions(base), ["new.md?lang=en&copy=1#setup"])
+
     def test_html_shows_staged_rename_without_modifying_index(self):
         self.move("manual/guide one.md")
         self.write("manual/guide one.md", "Unstaged change")

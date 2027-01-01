@@ -177,6 +177,24 @@ class LinkTests(unittest.TestCase):
         self.assertEqual([(item.line, item.target) for item in issues], [
             (8, "#setup%20"), (11, "#setup "), (11, "#setup\u00a0"), (12, " missing.md ")])
 
+    def test_html_image_checks_the_literal_filename_even_when_a_decoy_exists(self):
+        image = self.page.parent / "photo&notebook.png"
+        image.touch()
+        tag = '<img src="photo&notebook.png">'
+        self.assertEqual(self.scan(tag), [])
+        image.rename(self.page.parent / "photo¬ebook.png")
+        self.assertEqual(self.scan(tag), ["docs/guide.md:1: missing: photo&notebook.png"])
+
+    def test_html_ids_and_name_keep_ampersands_before_words_and_equals(self):
+        from check_links import scan
+
+        self.page.write_text(
+            '<div>\n<a id="x&copy=1" name="x&notebook"></a>\n</div>\n\n'
+            '[one](#x&copy=1) [two](#x&notebook) [wrong](#x%C2%A9=1)', encoding="utf-8")
+        _, errors = scan(self.root, anchors=True)
+        self.assertEqual([(f.line, f.reason, f.target) for f in errors],
+                         [(5, "missing anchor", "#x%C2%A9=1")])
+
     def test_picture_fallback_does_not_hide_missing_variant(self):
         (self.root / "docs" / "light.svg").touch()
         doc = '<picture>\n<source srcset="dark.svg 1x, https://example.org/image 2x">\n<img src="light.svg">\n</picture>'
@@ -710,6 +728,14 @@ class ParserTests(unittest.TestCase):
         for doc in ('<a srcset="a.png">x</a>', '<span srcset="b.png">', '<img srcset="">',
                     '<source srcset="   , ,">', '<img srcset>'):
             self.assertEqual(self.extract(doc), [])
+
+    def test_html_attribute_entity_boundaries(self):
+        doc = ('See <a href="a&copy=1&amp;lang=en">guide</a>\n\n'
+               '<picture>\n<source srcset="a&notin.png 1x, b&notin;.png 2x">\n'
+               '<img src="x&amp;copy;&#38;copy=2" srcset="a&copy2.png, b&copy.png">\n</picture>')
+        self.assertEqual(self.extract(doc), [
+            (1, "a&copy=1&lang=en"), (4, "a&notin.png"), (4, "b∉.png"),
+            (5, "x&copy;&copy=2"), (5, "a&copy2.png"), (5, "b©.png")])
 
     def test_srcset_entities_and_media(self):
         self.assertEqual(self.extract('<source src="clip.mp4">\n<img srcset="a&amp;b.png">'),

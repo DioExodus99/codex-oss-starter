@@ -210,9 +210,26 @@ class RawLinks(HTMLParser):
             self.links.extend((self.getpos()[0], kind(url)) for url in urls)
 
 
+HTML_REFERENCE = re.compile(r"&([A-Za-z][A-Za-z0-9]*;?)")
+
+
+def protect_literal_ampersand(match):
+    """Match the full ASCII name so a shorter legacy entity cannot consume its prefix."""
+    name = match[1]
+    if name in html.entities.html5 and (
+            name.endswith(";") or not match.string.startswith("=", match.end())):
+        return match[0]
+    return "&amp;" + name
+
+
 def raw_links(text, anchors=None, *, mark_images=False):
     parser = RawLinks(mark_images)
     try:
+        # HTMLParser unescapes attributes using text rules. Only attributes
+        # matter here. Protect literal ampersands before its single decoding
+        # pass so &notebook and &copy=1 survive, but &notin; still decodes.
+        if "&" in text:
+            text = HTML_REFERENCE.sub(protect_literal_ampersand, text)
         parser.feed(text)
         parser.close()
     except (AssertionError, ValueError):
