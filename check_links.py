@@ -832,7 +832,14 @@ def section_levels(lines):
         heading = HEADING.match(text)
         if heading:
             level = heading[0].count("#")
-            title = re.sub(r"[ \t]+#+[ \t]*$", "", text[heading.end():]).strip()
+            # Scan the suffix once instead of retrying a pattern at every
+            # space. The opener already consumed a separator in "# ###".
+            title = text[heading.end():].rstrip(" \t")
+            if title.endswith("#"):
+                prefix = title.rstrip("#")
+                if not prefix or prefix.endswith((" ", "\t")):
+                    title = prefix
+            title = title.strip()
         else:
             last = paragraph[-1][0]
             level = underlines.pop(group, None)

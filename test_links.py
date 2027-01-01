@@ -391,6 +391,24 @@ class ParserTests(unittest.TestCase):
         doc = "- > Guide\n  > ===\n  > [manual]: guide.md\n\n[manual]"
         self.assertEqual(self.extract(doc), [(5, "guide.md")])
 
+    def test_closing_hashes_can_leave_an_empty_heading(self):
+        from check_links import section_levels
+        lines = ["# ###", "##\t#  ", "> ### ###", "- ####    ##", "## C# ###", "## C#"]
+        parsed = [(h.title, h.anchor, level) for h, level in section_levels(lines)]
+        self.assertEqual(parsed, [
+            ("", "", 1), ("", "-1", 2), ("", "-2", 3), ("", "-3", 4),
+            ("C#", "c", 2), ("C#", "c-1", 2),
+        ])
+
+    def test_heading_padding_preserves_literal_hashes_and_interior_spaces(self):
+        from check_links import sections
+        padding = " " * 8192
+        lines = ["## Setup" + padding, "## Setup\t###" + padding,
+                 "## API" + padding + "v2 ###", r"## Setup \###", "## API#\u00a0###"]
+        self.assertEqual([h.title for h in sections(lines)], [
+            "Setup", "Setup", "API" + padding + "v2", r"Setup \###", "API#\u00a0###",
+        ])
+
     def test_section_levels_preserve_parsed_headings(self):
         from check_links import section_levels, sections
         lines = ("Guide\n=====\nAPI\n---\n~~~\n# Example\n~~~\n"

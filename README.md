@@ -786,6 +786,16 @@ Run `python check_links.py . --anchors` to check destinations such as [the contr
 
 This optional check approximates [GitHub's heading rules](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#section-links). It recognizes common Markdown headings, numbered duplicates and explicit HTML anchor names or IDs on anchor tags. Unusual punctuation, nested formatting, nonstandard HTML, generated content and differences between renderers can affect results. It checks only Markdown fragment targets. A valid anchor can still point at the wrong section if headings were reordered.
 
+Closing hashes need a space or tab before them. In `## C# ###`, the title is `C#`. In `## ###`, the title is empty. The checker scans from the end so long runs of padding in generated headings are cheap to skip.
+
+Try this in a POSIX shell from the checkout. Both links should pass. The second heading shares the first heading's ID before duplicate numbering, so its link uses `#c-1`.
+
+~~~sh
+docs=$(mktemp -d)
+printf '[First](#c) [Second](#c-1)\n\n## C# ###\n## C#%8192s\n' '' > "$docs/guide.md"
+python check_links.py "$docs" --anchors --fail-empty
+~~~
+
 For an underlined heading in a list or quote, keep the underline inside the same item or quote. Save this as `guide.md` in an empty folder and run `python check_links.py path/to/folder --anchors` from the checkout.
 
 ~~~md
