@@ -166,10 +166,15 @@ def image_candidates(value):
                 in_parens = False
 
 
+class _HTMLImage(str):
+    """Keep the URL's origin through inline sorting and image-description removal."""
+
+
 class RawLinks(HTMLParser):
     """Only inspect link-bearing attributes. No requests or script execution."""
-    def __init__(self):
+    def __init__(self, mark_images=False):
         super().__init__()
+        self.mark_images = mark_images
         self.links = []
         self.anchors = Counter()
 
@@ -192,11 +197,13 @@ class RawLinks(HTMLParser):
             if value is None:
                 continue
             urls = image_candidates(value) if name == "srcset" else (value,)
+            if self.mark_images and (tag == "img" or name == "srcset"):
+                urls = map(_HTMLImage, urls)
             self.links.extend((self.getpos()[0], url) for url in urls)
 
 
-def raw_links(text, anchors=None):
-    parser = RawLinks()
+def raw_links(text, anchors=None, *, mark_images=False):
+    parser = RawLinks(mark_images)
     try:
         parser.feed(text)
         parser.close()
@@ -209,7 +216,7 @@ def raw_links(text, anchors=None):
 
 
 def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, markup=None,
-           note_refs=None):
+           note_refs=None, mark_images=False):
     """Return destination offsets in reading order for a single paragraph."""
     if code_spans is None and "[" not in line and "<" not in line:
         return []
@@ -268,7 +275,7 @@ def inline(line, definitions, anchors=None, *, code_spans=None, comments=None, m
                     if name == "a" and active_image and anchors is not None and not tag[0].startswith("</"):
                         sink = Counter()
                         pending_anchors.append((i, sink))
-                    found.extend((i, dest) for _, dest in raw_links(tag[0], sink))
+                    found.extend((i, dest) for _, dest in raw_links(tag[0], sink, mark_images=mark_images))
                 i = tag.end()
                 continue
         if line[i] == "\\":
@@ -668,7 +675,7 @@ def document_content(lines, definitions):
     return rows
 
 
-def targets(lines):
+def targets(lines, *, mark_images=False):
     """Resolve forward references, reporting the opening line of each link."""
     definitions = {}
     body = document_content(lines, definitions)
@@ -684,10 +691,10 @@ def targets(lines):
             size += len(line) + 1
         text = "\n".join(texts)
         if group < 0:
-            for line_number, target in raw_links(text):
+            for line_number, target in raw_links(text, mark_images=mark_images):
                 yield numbers[line_number - 1], target
             continue
-        for offset, target in inline(text, definitions):
+        for offset, target in inline(text, definitions, mark_images=mark_images):
             yield numbers[bisect_right(offsets, offset) - 1], target
 
 
@@ -1007,9 +1014,51 @@ class Finding(NamedTuple):
         return f"{self.source}:{self.line}: {self.reason}: {self.target}"
 
 
+class SiteImageFinding(NamedTuple):
+    source: str
+    line: int
+    reason: str
+    target: str
+    site_path: str
+
+    def message(self):
+        return f"{self.source}:{self.line}: {self.reason}: {self.target} (check {self.site_path})"
+
+
+def directory_image(root, source, line, target):
+    """Simulate a page/ URL for a raw image that already passed its source check."""
+    if source.stem.lower() in ("index", "readme"):
+        return None
+    url = urlsplit(target)
+    if url.scheme or url.netloc or not url.path:
+        return None
+    path = decode_component(url.path)
+    if path.startswith("/"):
+        return None
+    # Include the page directory in the walk so even a symlink at that
+    # first component is rejected before looking at anything beneath it.
+    relative = source.stem + "/" + path
+    site_path = source.parent / relative
+    try:
+        dest, reason = local_path(root, source.parent, relative)
+        if reason is None:
+            site_path = dest
+            if dest.is_file():
+                if not path.endswith(("/", "/.")):
+                    return None
+                reason = "not a directory"
+            else:
+                reason = "missing" if not dest.exists() else "expected image file"
+    except (OSError, RuntimeError, ValueError):
+        # A second lookup failure must not stop the rest of this document.
+        reason = "invalid path"
+    return SiteImageFinding(source.relative_to(root).as_posix(), line, reason + " at directory URL",
+                            str(target), site_path.relative_to(root).as_posix())
+
+
 def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
          on_document=None, on_missing_anchor=None, on_valid_anchor=None, previous_links=(),
-         resolve_path=None):
+         resolve_path=None, directory_urls=False):
     """Return a deterministic file count and structured findings.
 
     With anchors enabled, on_valid_anchor receives only verified, unique local
@@ -1020,6 +1069,7 @@ def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
     fragment) keys that still need a file even if a folder took its place.
     Git snapshots can supply a per-review resolver. Ordinary scans always
     walk the live path components again, including symlink checks.
+    Use directory_urls only with real folders to simulate raw HTML image paths.
     """
     root = root.resolve()
     count = 0
@@ -1058,7 +1108,7 @@ def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
                 on_document(location)
             try:
                 with source.open(encoding="utf-8-sig") as lines:
-                    for number, target in targets(lines):
+                    for number, target in targets(lines, mark_images=directory_urls):
                         error = problem(root, source, target, cache, tracked=tracked,
                                         resolve_path=resolve_path,
                                         on_destination=record if on_reference or on_missing_anchor else None,
@@ -1071,8 +1121,13 @@ def scan(root, *, anchors=False, on_link=None, tracked=None, on_reference=None,
                                 # Use the same destination and IDs the checker just validated.
                                 dest, fragment = destination
                                 on_missing_anchor(item, dest, fragment, cache[dest])
-                        elif on_link is not None:
-                            on_link(source, number, target)
+                        else:
+                            if directory_urls and isinstance(target, _HTMLImage):
+                                issue = directory_image(root, source, number, target)
+                                if issue:
+                                    findings.append(issue)
+                            if on_link is not None:
+                                on_link(source, number, target)
             except UnicodeError:
                 findings.append(Finding(location, None, "invalid UTF-8", None))
             except OSError:
@@ -1102,6 +1157,8 @@ def main():
                         help="write a human-readable summary or a JSON report")
     parser.add_argument("--fail-empty", action="store_true",
                         help="return status 1 if no Markdown files were found")
+    parser.add_argument("--directory-urls", action="store_true",
+                        help="also check relative HTML images as if guide.md were served at guide/")
     parser.add_argument("--backlinks", action="append", metavar="PATH[#ANCHOR]",
                         help="list links to a root-relative file or section (repeatable)")
     parser.add_argument("--links-into", action="append", metavar="FOLDER",
@@ -1116,6 +1173,8 @@ def main():
     args = parser.parse_args()
     if not args.folder.is_dir():
         parser.error("expected a directory")
+    if args.directory_urls and args.anchors_only:
+        parser.error("--directory-urls checks paths and cannot be combined with --anchors-only")
     watching = args.backlinks or args.links_into
     if args.fail_on_backlinks and not watching:
         parser.error("--fail-on-backlinks requires --backlinks or --links-into")
@@ -1140,7 +1199,7 @@ def main():
             backlinks.append(dict(source=source, line=line, target=target))
 
     count, findings = scan(args.folder, anchors=args.anchors or args.anchors_only,
-                           on_reference=collect if watching else None)
+                           on_reference=collect if watching else None, directory_urls=args.directory_urls)
     omitted = 0
     if args.anchors_only:
         total = len(findings)

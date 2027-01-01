@@ -1246,6 +1246,27 @@ If `latest` is a symlink to `version-2`, a link to `latest/guide.md#setup` now p
 
 Run `python check_links.py .` to check local candidates and fallback paths. Each occurrence counts separately. A missing image is reported at the opening line of its tag. The checker does not validate image contents, viewport settings or descriptor syntax. See [the picture tests](research/PICTURES.md).
 
+### Will screenshots still load at a directory URL?
+
+Suppose `guide.md` contains `<img src="images/start.png">`. The file exists beside the guide in `images/`. When a site serves the page at `/guide/` and keeps the HTML unchanged, the browser requests `/guide/images/start.png`. This can leave a blank screenshot even when the source check passes.
+
+Try the difference in a POSIX shell from a current checkout. The placeholder file tests the path only.
+
+~~~sh
+docs=$(mktemp -d)
+mkdir "$docs/images"
+touch "$docs/images/start.png"
+printf '%s\n' '<img src="images/start.png">' > "$docs/guide.md"
+python check_links.py "$docs"
+python check_links.py "$docs" --directory-urls
+~~~
+
+Expect zero problems, then one warning on line 1 with `check guide/images/start.png` and exit code 1. Check the built page. If the generator rewrites Markdown images, try `![Start](images/start.png)` and rebuild. Another option is to publish `guide.html` beside the images folder.
+
+Run `python check_links.py docs --directory-urls --anchors --format json` against your documentation source. The extra warnings include `site_path`. Ordinary missing files appear once. Backlinks still refer to source files. Use `--anchors-only` separately.
+
+This optional simulation assumes assets keep their paths and treats `index.md` and `README.md` as folder landing pages. It checks relative HTML `img src` and `img` or `source` entries in `srcset`. It skips Markdown images, root-relative paths and external URLs for the extra check. It runs offline without reading build configuration or running site plugins. Custom routes, generated assets and rewritten HTML can change the result.
+
 ## Why the order of characters matters
 
 ~~~md

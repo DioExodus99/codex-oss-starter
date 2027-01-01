@@ -167,6 +167,50 @@ class LinkTests(unittest.TestCase):
         doc = '<picture>\n<source srcset="dark.svg 1x, https://example.org/image 2x">\n<img src="light.svg">\n</picture>'
         self.assertEqual(self.scan(doc), ["docs/guide.md:2: missing: dark.svg"])
 
+    def test_directory_urls_keep_only_rendered_html_images(self):
+        from check_links import scan
+
+        (self.page.parent / "a.png").touch()
+        tag = '<img src="a.png">'
+        self.page.write_text(
+            f'![{tag}](a.png) `{tag}` <!-- {tag} -->\n\n'
+            f'~~~html\n{tag}\n~~~\n\n'
+            '<source src="a.png">\n\n'
+            'Live <IMG SRCSET="a.png 1x, https://example.org/b.png 2x">\n\n'
+            '<picture>\n<img\n src="a.png" src="ignored.png">\n</picture>')
+        count, findings = scan(self.root, directory_urls=True)
+        self.assertEqual(count, 1)
+        self.assertEqual([(item.line, item.site_path) for item in findings],
+                         [(9, "docs/guide/a.png"), (12, "docs/guide/a.png")])
+
+    def test_directory_url_lookup_errors_do_not_hide_later_links(self):
+        from unittest.mock import patch
+        from check_links import scan
+
+        (self.page.parent / "shot.png").touch()
+        self.page.write_text('<img src="shot.png">\n\n[broken](lost.md)')
+        is_file = Path.is_file
+
+        def blocked(path):
+            if path == self.page.parent.resolve() / "guide" / "shot.png":
+                raise PermissionError
+            return is_file(path)
+
+        with patch.object(Path, "is_file", blocked):
+            _, findings = scan(self.root, directory_urls=True)
+        self.assertEqual([(item.line, item.reason) for item in findings],
+                         [(1, "invalid path at directory URL"), (3, "missing")])
+
+    def test_directory_url_keeps_trailing_slash_requirements(self):
+        from check_links import scan
+
+        (self.page.parent / "images").mkdir()
+        (self.page.parent / "guide").mkdir()
+        (self.page.parent / "guide" / "images").touch()
+        self.page.write_text('<img src="images%2F">')
+        _, findings = scan(self.root, directory_urls=True)
+        self.assertEqual([item.reason for item in findings], ["not a directory at directory URL"])
+
     def test_local(self):
         (self.root / "a b.txt").touch()
         self.assertEqual(self.scan("[a](../a%20b.txt#section) [b](</a b.txt>)"), [])

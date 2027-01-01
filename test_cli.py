@@ -46,6 +46,50 @@ class CommandTests(unittest.TestCase):
             dict(source="SECURITY.md", line=1, target="/README.md#%69nstall")])
         self.assertEqual(report["findings"][0]["reason"], "missing anchor")
 
+    def test_directory_urls_warn_only_for_images_lost_after_the_move(self):
+        images = self.root / "images"
+        images.mkdir()
+        (images / "a b.png").touch()
+        target = "images/a%20b.png?v=2#icon"
+        text = f'![A]({target})\n\nSee <img src="{target}"> and <a href="{target}">original</a>.'
+        for name in ("README.md", "index.md", "guide.md"):
+            (self.root / name).write_text(text)
+        self.assertEqual(self.report(0, "--anchors")["findings"], [])
+        flags = ("--directory-urls", "--anchors", "--backlinks", "images/a%20b.png")
+        result = self.report(1, *flags)
+        self.assertEqual(len(result["backlinks"]), 9)
+        self.assertEqual(result["findings"], [
+            dict(source="guide.md", line=3, target=target, reason="missing at directory URL",
+                 site_path="guide/images/a b.png")])
+        self.assertIn("guide/images/a b.png", self.invoke(*flags).stderr)
+        self.assertFalse((self.root / "guide").exists())
+        (self.root / "guide" / "images").mkdir(parents=True)
+        (self.root / "guide" / "images" / "a b.png").touch()
+        self.assertEqual(self.report(0, *flags)["findings"], [])
+
+    def test_directory_urls_keep_source_errors_and_handle_nested_pages(self):
+        (self.root / "docs").mkdir()
+        (self.root / "img.png").touch()
+        (self.root / "docs" / "intro.md").write_text(
+            '<picture>\n<source srcset="../img.png 1x, /img.png 2x, https://example.org/a 3x">\n'
+            '<img src="lost.png">\n</picture>')
+        result = self.report(1, "--directory-urls")
+        self.assertEqual(result["findings"], [
+            dict(source="docs/intro.md", line=2, reason="missing at directory URL",
+                 target="../img.png", site_path="docs/img.png"),
+            dict(source="docs/intro.md", line=3, reason="missing", target="lost.png")])
+        self.assertEqual(self.invoke("--directory-urls", "--anchors-only").returncode, 2)
+
+    def test_directory_urls_never_follow_a_simulated_page_symlink(self):
+        (self.root / "shot.png").touch()
+        (self.root / "guide.md").write_text('<img src="shot.png">')
+        try:
+            (self.root / "guide").symlink_to(self.root, target_is_directory=True)
+        except OSError:
+            self.skipTest("symlinks unavailable")
+        item, = self.report(1, "--directory-urls")["findings"]
+        self.assertEqual(item["reason"], "symlink path at directory URL")
+
     def test_footnote_backlink_points_to_the_link_in_the_note(self):
         (self.root / "notes.md").write_text(
             "See [^manual], [^manual] and [^status].\n\n"
